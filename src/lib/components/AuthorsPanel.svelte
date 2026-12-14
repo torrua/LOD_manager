@@ -68,9 +68,9 @@
     <tbody>
       {#each app.authors as a}
         {#if editing === a.id}
-          <tr
-            ><td colspan={app.readonly ? 3 : 4}>{@render authorForm(`Edit: ${a.initials}`)}</td></tr
-          >
+          <tr>
+            <td colspan={app.readonly ? 3 : 4}>{@render authorForm(`Edit: ${a.initials}`)}</td>
+          </tr>
         {:else}
           <tr>
             <td class="col-initials"><span class="td-name">{a.initials}</span></td>
@@ -79,12 +79,12 @@
             {#if !app.readonly}
               <td class="col-acts">
                 <div class="row-acts edit-only">
-                  <button class="btn btn-ic btn-ghost" onclick={() => startEdit(a.id)}
-                    ><Icon name="edit" size={16} /></button
-                  >
-                  <button class="btn btn-ic btn-ghost btn-r" onclick={() => deleteAuthor(a.id)}
-                    ><Icon name="delete" size={16} /></button
-                  >
+                  <button class="btn btn-ic btn-ghost" onclick={() => startEdit(a.id)}>
+                    <Icon name="edit" size={16} />
+                  </button>
+                  <button class="btn btn-ic btn-ghost btn-r" onclick={() => deleteAuthor(a.id)}>
+                    <Icon name="delete" size={16} />
+                  </button>
                 </div>
               </td>
             {/if}

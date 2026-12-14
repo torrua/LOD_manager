@@ -52,11 +52,13 @@
           onclick={() => {
             app.panel = 'event-form';
             app.editing = true;
-          }}><Icon name="edit" size={16} /></button
+          }}
         >
-        <button class="btn btn-ic btn-r" title="Delete event" onclick={() => (confirmDel = true)}
-          ><Icon name="delete" size={16} /></button
-        >
+          <Icon name="edit" size={16} />
+        </button>
+        <button class="btn btn-ic btn-r" title="Delete event" onclick={() => (confirmDel = true)}>
+          <Icon name="delete" size={16} />
+        </button>
       </div>
     {/if}
   </div>
@@ -159,8 +161,10 @@
           onclick={() => {
             confirmDel = false;
             deleteEvent(event.id);
-          }}>Delete</button
+          }}
         >
+          Delete
+        </button>
       </div>
     </div>
   </div>

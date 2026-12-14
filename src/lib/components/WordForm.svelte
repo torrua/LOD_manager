@@ -184,11 +184,11 @@
       <label for="wf-affix-inp">Affixes</label>
       <div class="tag-field">
         {#each form.affixes as a}
-          <span class="badge bd-afx"
-            >{a}
-            <button class="tag-rm" onclick={() => removeAffix(a)}
-              ><Icon name="close" size={14} /></button
-            >
+          <span class="badge bd-afx">
+            {a}
+            <button class="tag-rm" onclick={() => removeAffix(a)}>
+              <Icon name="close" size={14} />
+            </button>
           </span>
         {/each}
         <input
@@ -206,11 +206,11 @@
       <label for="wf-spell-inp">Alternate Spellings</label>
       <div class="tag-field">
         {#each form.spellings as s}
-          <span class="badge bd-spell"
-            >{s}
-            <button class="tag-rm" onclick={() => removeSpell(s)}
-              ><Icon name="close" size={14} /></button
-            >
+          <span class="badge bd-spell">
+            {s}
+            <button class="tag-rm" onclick={() => removeSpell(s)}>
+              <Icon name="close" size={14} />
+            </button>
           </span>
         {/each}
         <input

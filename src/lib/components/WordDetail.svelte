@@ -234,11 +234,13 @@
           onclick={() => {
             app.panel = 'word-form';
             app.editing = true;
-          }}><Icon name="edit" size={app.currentPlatform === 'android' ? 18 : 16} /></button
+          }}
         >
-        <button class="btn btn-ic btn-r" title="Delete word" onclick={() => (confirmDel = true)}
-          ><Icon name="delete" size={app.currentPlatform === 'android' ? 18 : 16} /></button
-        >
+          <Icon name="edit" size={app.currentPlatform === 'android' ? 18 : 16} />
+        </button>
+        <button class="btn btn-ic btn-r" title="Delete word" onclick={() => (confirmDel = true)}>
+          <Icon name="delete" size={app.currentPlatform === 'android' ? 18 : 16} />
+        </button>
       </div>
     {/if}
   </div>
@@ -323,12 +325,12 @@
             {/if}
             {#if !app.readonly}
               <div class="def-acts">
-                <button class="btn btn-ic btn-ghost" onclick={() => startEditDef(d)}
-                  ><Icon name="edit" size={app.currentPlatform === 'android' ? 18 : 16} /></button
-                >
-                <button class="btn btn-ic btn-ghost btn-r" onclick={() => deleteDef(d.id, word.id)}
-                  ><Icon name="delete" size={app.currentPlatform === 'android' ? 18 : 16} /></button
-                >
+                <button class="btn btn-ic btn-ghost" onclick={() => startEditDef(d)}>
+                  <Icon name="edit" size={app.currentPlatform === 'android' ? 18 : 16} />
+                </button>
+                <button class="btn btn-ic btn-ghost btn-r" onclick={() => deleteDef(d.id, word.id)}>
+                  <Icon name="delete" size={app.currentPlatform === 'android' ? 18 : 16} />
+                </button>
               </div>
             {/if}
           </div>
@@ -454,8 +456,10 @@
           onclick={() => {
             confirmDel = false;
             deleteWord(word.id);
-          }}>Delete</button
+          }}
         >
+          Delete
+        </button>
       </div>
     </div>
   </div>

@@ -76,18 +76,18 @@
             <td class="col-type-name"><span class="td-name">{t.name}</span></td>
             <td class="col-type-x"><span class="td-sub">{t.type_x || '—'}</span></td>
             <td class="col-type-group"><span class="td-sub">{t.group_ || '—'}</span></td>
-            <td class="col-type-words" style="text-align:right"
-              ><span class="td-sub">{t.word_count}</span></td
-            >
+            <td class="col-type-words" style="text-align:right">
+              <span class="td-sub">{t.word_count}</span>
+            </td>
             {#if !app.readonly}
               <td class="col-acts">
                 <div class="row-acts edit-only">
-                  <button class="btn btn-ic btn-ghost" onclick={() => startEdit(t.id)}
-                    ><Icon name="edit" size={16} /></button
-                  >
-                  <button class="btn btn-ic btn-ghost btn-r" onclick={() => deleteType(t.id)}
-                    ><Icon name="delete" size={16} /></button
-                  >
+                  <button class="btn btn-ic btn-ghost" onclick={() => startEdit(t.id)}>
+                    <Icon name="edit" size={16} />
+                  </button>
+                  <button class="btn btn-ic btn-ghost btn-r" onclick={() => deleteType(t.id)}>
+                    <Icon name="delete" size={16} />
+                  </button>
                 </div>
               </td>
             {/if}
