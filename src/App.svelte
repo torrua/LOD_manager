@@ -84,6 +84,7 @@
     // Initialize mobile detection
     const checkMobile = () => {
       isMobile = window.innerWidth <= 640;
+      if (!isMobile) expandMobileList();
     };
     checkMobile();
     window.addEventListener('resize', checkMobile);

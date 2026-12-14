@@ -382,7 +382,7 @@
     id="sb-list"
     bind:this={listEl}
     bind:clientHeight={clientH}
-    style={app.mobileListCollapsed ? `max-height: ${collapsedRowH}px;` : undefined}
+    style={app.mobileListCollapsed ? `--mob-row-h: ${collapsedRowH}px;` : undefined}
     onwheel={() => {
       if (app.mobileListCollapsed) expandMobileList();
     }}
@@ -889,6 +889,7 @@
     }
     .sb.mob-collapsed .sb-list {
       flex: 0 0 auto;
+      max-height: var(--mob-row-h, 44px);
     }
     .si {
       height: 44px !important;

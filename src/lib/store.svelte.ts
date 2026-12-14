@@ -381,7 +381,9 @@ export async function selectWord(id: number, pushHist = true) {
     app.curWord = word;
     app.editing = false;
     app.panel = 'word';
-    if (app.prefs.autoCollapseList) app.mobileListCollapsed = true;
+    if (app.prefs.autoCollapseList && typeof window !== 'undefined' && window.innerWidth <= 640) {
+      app.mobileListCollapsed = true;
+    }
     if (pushHist) pushHistory({ tab: 'words', id });
   } catch (error) {
     console.error('selectWord: error:', error);
@@ -541,7 +543,9 @@ export async function selectEvent(id: number, pushHist = true) {
   app.panel = 'event';
   app.tab = 'events';
   app.mobileShowList = false;
-  if (app.prefs.autoCollapseList) app.mobileListCollapsed = true;
+  if (app.prefs.autoCollapseList && typeof window !== 'undefined' && window.innerWidth <= 640) {
+    app.mobileListCollapsed = true;
+  }
   if (pushHist) pushHistory({ tab: 'events', id });
 }
 
