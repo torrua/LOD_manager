@@ -22,6 +22,7 @@
     applyFilter,
     initPlatform,
     pushHistory,
+    expandMobileList,
   } from './lib/store.svelte';
   import Icon from './lib/components/Icon.svelte';
   import type { Tab } from './types';
@@ -243,6 +244,7 @@
   let isMobile = $state(false);
 
   function mobileSplitStart(e: TouchEvent | MouseEvent) {
+    expandMobileList();
     draggingSplit = true;
     const startY = 'touches' in e ? e.touches[0]?.clientY || 0 : e.clientY;
     const startHeight = mobileSplitHeight;
@@ -330,6 +332,7 @@
 
   // ── Tab switching (from header on desktop) ────────────────────────────────
   function setTab(t: Tab) {
+    expandMobileList();
     app.tab = t;
     app.editing = false;
     app.searchQ = '';
@@ -470,9 +473,9 @@
       </button>
       {#if app.dbOpen && getActiveEvent()}
         {@const activeEvent = getActiveEvent()}
-        <span class="ev-badge" title="Filtered to: {activeEvent?.name}"
-          >{activeEvent?.annotation || activeEvent?.name}</span
-        >
+        <span class="ev-badge" title="Filtered to: {activeEvent?.name}">
+          {activeEvent?.annotation || activeEvent?.name}
+        </span>
       {/if}
       <!-- Separator + tabs run directly after logo in tbl -->
       {#if app.dbOpen}
@@ -500,14 +503,18 @@
           class="btn btn-ic btn-ghost"
           onclick={goBack}
           disabled={!canGoBack()}
-          title="Back (Alt+←)"><Icon name="arrow-left" size={18} /></button
+          title="Back (Alt+←)"
         >
+          <Icon name="arrow-left" size={18} />
+        </button>
         <button
           class="btn btn-ic btn-ghost"
           onclick={goForward}
           disabled={!canGoForward()}
-          title="Forward (Alt+→)"><Icon name="arrow-right" size={18} /></button
+          title="Forward (Alt+→)"
         >
+          <Icon name="arrow-right" size={18} />
+        </button>
         {#if canNew}
           <button class="btn btn-ic btn-g hide-compact" onclick={handleNew} title={newLabel()}>
             <Icon name="plus" size={18} />
@@ -528,9 +535,9 @@
             />{/if}
         </button>
       {/if}
-      <button class="btn btn-ic btn-ghost hide-compact" onclick={toggleTheme} title="Toggle theme"
-        ><Icon name="theme" size={18} /></button
-      >
+      <button class="btn btn-ic btn-ghost hide-compact" onclick={toggleTheme} title="Toggle theme">
+        <Icon name="theme" size={18} />
+      </button>
       <button
         class="btn btn-ic btn-ghost hide-compact"
         class:btn-active={app.toolsOpen}
@@ -570,8 +577,10 @@
                     toast(String(e), 'err');
                   }
                 })();
-              }}>Retry / Import</button
+              }}
             >
+              Retry / Import
+            </button>
           </div>
         {:else}
           <p>Open an existing database or create a new one.</p>
@@ -584,8 +593,10 @@
                   filters: [{ name: 'SQLite', extensions: ['db', 'sqlite', 'sqlite3'] }],
                 });
                 if (p) await openDb(p as string).catch((e) => toast(String(e), 'err'));
-              }}>Open DB</button
+              }}
             >
+              Open DB
+            </button>
             <button
               class="btn btn-g btn-lg"
               onclick={async () => {
@@ -595,8 +606,10 @@
                   filters: [{ name: 'SQLite', extensions: ['db'] }],
                 });
                 if (p) await createDb(p).catch((e) => toast(String(e), 'err'));
-              }}>New DB</button
+              }}
             >
+              New DB
+            </button>
           </div>
         {/if}
       </div>
@@ -609,7 +622,15 @@
       {#if !isMobile && (app.tab === 'types' || app.tab === 'authors')}
         <!-- No sidebar for types and authors in desktop mode -->
       {:else}
-        <div class="sb-wrap" style="height: {isMobile ? `${mobileSplitHeight}%` : '100%'}">
+        <div
+          class="sb-wrap"
+          class:mob-collapsed={isMobile && app.mobileListCollapsed}
+          style={isMobile && app.mobileListCollapsed
+            ? 'height: auto; min-height: 0;'
+            : isMobile
+              ? `height: ${mobileSplitHeight}%`
+              : 'height: 100%'}
+        >
           <Sidebar />
         </div>
       {/if}

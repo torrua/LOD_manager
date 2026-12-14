@@ -340,9 +340,9 @@
 <div class="td" ontouchstart={tdTouchStart} ontouchend={tdTouchEnd} role="dialog" tabindex="-1">
   <div class="td-hdr">
     <span class="td-title">Tools</span>
-    <button class="btn btn-ic btn-ghost" onclick={() => (app.toolsOpen = false)}
-      ><Icon name="close" size={16} /></button
-    >
+    <button class="btn btn-ic btn-ghost" onclick={() => (app.toolsOpen = false)}>
+      <Icon name="close" size={16} />
+    </button>
   </div>
 
   <nav class="td-tabs">
@@ -369,18 +369,18 @@
           {#if app.dbStats}
             <span class="dsl">Words</span>
             <span class="dsv">{app.dbStats.word_count.toLocaleString()}</span>
-            <span class="dsl">Definitions</span><span class="dsv"
-              >{app.dbStats.definition_count.toLocaleString()}</span
-            >
+            <span class="dsl">Definitions</span><span class="dsv">
+              {app.dbStats.definition_count.toLocaleString()}
+            </span>
             <span class="dsl">Events</span> <span class="dsv">{app.dbStats.event_count}</span>
             <span class="dsl">Types</span> <span class="dsv">{app.dbStats.type_count}</span>
             <span class="dsl">Authors</span> <span class="dsv">{app.dbStats.author_count}</span>
             <span class="dsl">Affixes</span> <span class="dsv">{app.dbStats.affix_count}</span>
             <span class="dsl">Spellings</span> <span class="dsv">{app.dbStats.spelling_count}</span>
             {#if app.dbStats.settings.length > 0}
-              <span class="dsl">Settings</span><span class="dsv"
-                >{app.dbStats.settings.length} keys</span
-              >
+              <span class="dsl">Settings</span><span class="dsv">
+                {app.dbStats.settings.length} keys
+              </span>
               {#each app.dbStats.settings.slice(0, 8) as s}
                 {#if s.key !== 'database_info'}
                   <span class="dsl dsl-sub">{s.key}</span>
@@ -396,15 +396,15 @@
           <!-- issue #1: no ellipsis on buttons -->
           {#if app.currentPlatform !== 'android'}
             <div class="td-acts">
-              <button class="btn btn-au btn-sm" onclick={handleSwitch}
-                ><Icon name="database" size={16} /> Switch DB</button
-              >
-              <button class="btn btn-g btn-sm" onclick={handleNew}
-                ><Icon name="plus" size={16} /> New DB</button
-              >
-              <button class="btn btn-r btn-sm" onclick={closeDb}
-                ><Icon name="close" size={16} /> Close</button
-              >
+              <button class="btn btn-au btn-sm" onclick={handleSwitch}>
+                <Icon name="database" size={16} /> Switch DB
+              </button>
+              <button class="btn btn-g btn-sm" onclick={handleNew}>
+                <Icon name="plus" size={16} /> New DB
+              </button>
+              <button class="btn btn-r btn-sm" onclick={closeDb}>
+                <Icon name="close" size={16} /> Close
+              </button>
             </div>
           {/if}
           <div class="db-maintenance" style="margin-top:1rem">
@@ -517,15 +517,15 @@
                   </button>
                 {/if}
               </div>
-              <button class="btn btn-ic btn-sm btn-ghost btn-r" onclick={() => rmImp(p)}
-                ><Icon name="close" size={16} /></button
-              >
+              <button class="btn btn-ic btn-sm btn-ghost btn-r" onclick={() => rmImp(p)}>
+                <Icon name="close" size={16} />
+              </button>
             </div>
           {/each}
           {#if app.currentPlatform !== 'android'}
-            <button class="btn btn-sm" style="margin-top:.3rem" onclick={pickImport}
-              >Add more…</button
-            >
+            <button class="btn btn-sm" style="margin-top:.3rem" onclick={pickImport}>
+              Add more…
+            </button>
           {/if}
         {/if}
       </div>
@@ -727,6 +727,24 @@
       <!-- E→L search results display -->
       <div class="settings-group">
         <div class="sg-title">E→L Search Results</div>
+        <label class="ck-row">
+          <input
+            type="checkbox"
+            class="ck"
+            checked={app.prefs.autoSearchLang}
+            onchange={(e) => setPref('autoSearchLang', (e.target as HTMLInputElement).checked)}
+          />
+          Auto-switch search language (A)
+        </label>
+        <label class="ck-row">
+          <input
+            type="checkbox"
+            class="ck"
+            checked={app.prefs.autoCollapseList}
+            onchange={(e) => setPref('autoCollapseList', (e.target as HTMLInputElement).checked)}
+          />
+          Auto-collapse list on select (mobile)
+        </label>
         <label class="ck-row">
           <input
             type="checkbox"

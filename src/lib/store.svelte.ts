@@ -62,6 +62,7 @@ export const app = $state({
   toolsTab: 'settings' as 'import' | 'export' | 'database' | 'settings',
   newSignal: 0,
   mobileShowList: true,
+  mobileListCollapsed: false,
   toast: null as { msg: string; kind: 'ok' | 'err' | 'info' } | null,
   searchMode: 'le' as SearchMode, // L→E or E→L
   elQuery: '',
@@ -93,6 +94,8 @@ export const app = $state({
     elShowDetails: (loadPrefs().elShowDetails ?? true) as boolean,
     eventFilter: (loadPrefs().eventFilter ?? null) as number | null,
     showTooltips: (loadPrefs().showTooltips ?? true) as boolean,
+    autoCollapseList: (loadPrefs().autoCollapseList ?? false) as boolean,
+    autoSearchLang: (loadPrefs().autoSearchLang ?? false) as boolean,
   } as {
     showTypeTag: boolean;
     showDefCount: boolean;
@@ -106,8 +109,16 @@ export const app = $state({
     elShowDetails: boolean;
     eventFilter: number | null;
     showTooltips: boolean;
+    autoCollapseList: boolean;
+    autoSearchLang: boolean;
   },
 });
+
+export function expandMobileList() {
+  app.mobileListCollapsed = false;
+}
+
+let _ftsUnlisten: (() => void) | null = null;
 
 export function setPref<K extends keyof typeof app.prefs>(k: K, v: (typeof app.prefs)[K]) {
   app.prefs[k] = v;
@@ -199,6 +210,12 @@ export async function openDb(path: string) {
     }
   }
   const { invoke } = await import('@tauri-apps/api/core');
+  if (!_ftsUnlisten) {
+    const { listen } = await import('@tauri-apps/api/event');
+    _ftsUnlisten = await listen('fts-ready', () => {
+      app.elFtsReady = true;
+    });
+  }
   const info: AppInfo = await invoke('open_database', { path: actualPath });
   app.dbOpen = true;
   app.dbPath = info.db_path;
@@ -314,18 +331,10 @@ export const getActiveEvent = () =>
 const _typeGroupCache = new Map<string, string | undefined>();
 let _typeGroupCacheStamp = 0;
 
-export function applyFilter() {
-  if (!app.words) {
-    app.filteredWords = [];
-    return;
-  }
-  const q = app.searchQ.trim().toLowerCase();
-  const tf = app.typeFilter;
-  // Fast path: no filters → assign reference directly (zero allocation)
-  if (!q && !tf) {
-    app.filteredWords = app.words;
-    return;
-  }
+function filterWordsList(qRaw: string, tf: string): WordListItem[] {
+  if (!app.words) return [];
+  const q = qRaw.trim().toLowerCase();
+  if (!q && !tf) return app.words;
   let ws = app.words;
   if (q) {
     if (q.includes('*') || q.includes('?')) {
@@ -354,7 +363,11 @@ export function applyFilter() {
       ws = ws.filter((w) => w.type_name === tf);
     }
   }
-  app.filteredWords = ws;
+  return ws;
+}
+
+export function applyFilter() {
+  app.filteredWords = filterWordsList(app.searchQ, app.typeFilter);
 }
 
 export async function selectWord(id: number, pushHist = true) {
@@ -368,6 +381,7 @@ export async function selectWord(id: number, pushHist = true) {
     app.curWord = word;
     app.editing = false;
     app.panel = 'word';
+    if (app.prefs.autoCollapseList) app.mobileListCollapsed = true;
     if (pushHist) pushHistory({ tab: 'words', id });
   } catch (error) {
     console.error('selectWord: error:', error);
@@ -527,6 +541,7 @@ export async function selectEvent(id: number, pushHist = true) {
   app.panel = 'event';
   app.tab = 'events';
   app.mobileShowList = false;
+  if (app.prefs.autoCollapseList) app.mobileListCollapsed = true;
   if (pushHist) pushHistory({ tab: 'events', id });
 }
 
@@ -767,6 +782,36 @@ export function searchEnglishDebounced(q: string) {
   _elTimer = setTimeout(() => searchEnglishNow(q), 250) as unknown as number;
 }
 
+let _autoSwitchTimer = 0;
+
+export function autoCheckLoglanFallback(q: string) {
+  clearTimeout(_autoSwitchTimer);
+  const trimmed = q.trim();
+  if (!app.prefs.autoSearchLang || !trimmed || !app.dbOpen || app.typeFilter) return;
+  if (app.searchMode !== 'le' || app.filteredWords.length > 0) return;
+  _autoSwitchTimer = setTimeout(async () => {
+    if (app.searchMode !== 'le' || app.searchQ.trim() !== trimmed || app.filteredWords.length > 0) {
+      return;
+    }
+    try {
+      const res = await adapter.searchEnglish({
+        query: trimmed,
+        use_like: app.prefs.elUseLike,
+        use_keywords_only: app.prefs.elUseKeywords,
+        limit: 300,
+      });
+      if (app.searchMode === 'le' && app.searchQ.trim() === trimmed && res.length > 0) {
+        app.searchMode = 'el';
+        app.elQuery = trimmed;
+        app.searchQ = '';
+        app.elResults = res;
+      }
+    } catch {
+      // Ignore fallback errors
+    }
+  }, 280) as unknown as number;
+}
+
 export async function searchEnglishNow(q = app.elQuery) {
   if (!q.trim() || !app.dbOpen) return;
   app.elSearching = true;
@@ -791,6 +836,25 @@ export async function searchEnglishNow(q = app.elQuery) {
     }
   } finally {
     app.elSearching = false;
+  }
+
+  // Auto-switch E→L to L→E if English returned 0 results and Loglan has matches
+  const trimmed = q.trim();
+  if (
+    app.prefs.autoSearchLang &&
+    app.searchMode === 'el' &&
+    app.elQuery.trim() === trimmed &&
+    app.elResults.length === 0 &&
+    trimmed.length > 0
+  ) {
+    const leMatches = filterWordsList(trimmed, '');
+    if (leMatches.length > 0) {
+      app.searchMode = 'le';
+      app.searchQ = trimmed;
+      app.elQuery = '';
+      app.elResults = [];
+      app.filteredWords = leMatches;
+    }
   }
 }
 

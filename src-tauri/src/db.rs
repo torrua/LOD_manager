@@ -1612,7 +1612,7 @@ pub fn search_english_fts(
                 w.name          AS word_name,
                 t.type          AS type_name,
                 NULLIF(COALESCE(CAST(d.slots AS TEXT), '') || COALESCE(d.grammar_code, ''), '') AS grammar,
-                snippet(def_fts, 0, '«', '»', '…', 10) AS snip,
+                snippet(def_fts, 0, '\u{E001}', '\u{E002}', '…', 10) AS snip,
                 fts.rank        AS rank
             FROM def_fts fts
             JOIN definitions d ON d.id  = fts.rowid
@@ -1620,7 +1620,7 @@ pub fn search_english_fts(
             LEFT JOIN types  t ON t.id  = w.type
             WHERE def_fts MATCH ?1
             ORDER BY rank
-            LIMIT ?2
+            LIMIT ?2 * 3
         ),
         agg AS (
             SELECT
@@ -1665,7 +1665,7 @@ pub fn search_english_keywords_fts(
                 w.name          AS word_name,
                 t.type          AS type_name,
                 NULLIF(COALESCE(CAST(d.slots AS TEXT), '') || COALESCE(d.grammar_code, ''), '') AS grammar,
-                snippet(def_fts, 0, '«', '»', '…', 10) AS snip,
+                snippet(def_fts, 0, '\u{E001}', '\u{E002}', '…', 10) AS snip,
                 kw.rank         AS rank
             FROM def_kw_fts kw
             JOIN definitions d ON d.id  = kw.rowid
@@ -1674,7 +1674,7 @@ pub fn search_english_keywords_fts(
             LEFT JOIN def_fts ON def_fts.rowid = d.id
             WHERE def_kw_fts MATCH ?1
             ORDER BY rank
-            LIMIT ?2
+            LIMIT ?2 * 3
         ),
         agg AS (
             SELECT
@@ -1800,12 +1800,20 @@ pub fn search_english_keywords_like(
 
 /// Sanitise a user query string into a valid FTS5 query.
 fn build_fts_query(q: &str) -> String {
-    let q_clean = q.trim().replace('"', "\"\"");
-    if q_clean.contains(' ') {
-        format!("\"{q_clean}\"")
-    } else {
-        format!("{q_clean}*")
-    }
+    q.split_whitespace()
+        .filter_map(|raw| {
+            let tok = raw.replace('"', "");
+            if tok.is_empty() {
+                return None;
+            }
+            if tok.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+                Some(format!("{tok}*"))
+            } else {
+                Some(format!("\"{tok}\"*"))
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// Check if BOTH FTS indexes are populated.

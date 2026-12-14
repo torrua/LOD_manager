@@ -8,6 +8,8 @@
     searchEnglishDebounced,
     searchEnglishNow,
     setPref,
+    expandMobileList,
+    autoCheckLoglanFallback,
   } from '../store.svelte';
   import ELResults from './ELResults.svelte';
   import Icon from './Icon.svelte';
@@ -166,15 +168,37 @@
   // ── Filter helpers ────────────────────────────────────────────────────────
   const groups = $derived([...new Set(app.types.map((t) => t.group_ || 'Other'))].sort());
 
-  // Single toggle: shows CURRENT mode
+  // Single toggle: shows CURRENT mode ('L' or 'E'), plus 'A' badge when auto-switch is enabled
   const modeLabel = $derived(app.searchMode === 'le' ? 'L' : 'E');
   const modeTitle = $derived(
-    app.searchMode === 'le' ? 'Loglan→English (current)' : 'English→Loglan (current)'
+    app.prefs.autoSearchLang
+      ? `Auto-switch (${app.searchMode === 'le' ? 'Loglan→English' : 'English→Loglan'})`
+      : app.searchMode === 'le'
+        ? 'Loglan→English (current)'
+        : 'English→Loglan (current)'
   );
   const elMode = $derived(app.tab === 'words' && app.searchMode === 'el');
   function toggleMode() {
     setSearchMode(app.searchMode === 'le' ? 'el' : 'le');
   }
+
+  let collapsedRowH = $state(44);
+
+  $effect(() => {
+    if (!app.mobileListCollapsed || !listEl) {
+      collapsedRowH = 44;
+      return;
+    }
+    const targetId = app.tab === 'words' ? app.curWord?.id : app.curEvent?.id;
+    if (!targetId) return;
+    requestAnimationFrame(() => {
+      const sel = listEl?.querySelector<HTMLElement>('.si.on, .el-row.on');
+      if (sel) {
+        collapsedRowH = Math.max(44, sel.offsetHeight + 2);
+        sel.scrollIntoView({ block: 'start' });
+      }
+    });
+  });
 
   function clearFilters() {
     app.searchQ = '';
@@ -182,6 +206,7 @@
     applyFilter();
   }
   function clearSearch() {
+    expandMobileList();
     if (elMode) searchEnglishDebounced('');
     else {
       app.searchQ = '';
@@ -221,15 +246,17 @@
   );
 
   function handleInput(v: string) {
+    expandMobileList();
     if (elMode) searchEnglishDebounced(v);
     else {
       app.searchQ = v;
       applyFilter();
+      autoCheckLoglanFallback(v);
     }
   }
 </script>
 
-<aside class="sb" style="width:{sbWidth}px">
+<aside class="sb" class:mob-collapsed={app.mobileListCollapsed} style="width:{sbWidth}px">
   <!-- Filter area -->
   {#if app.tab === 'words' || app.tab === 'events'}
     <div class="sb-filter">
@@ -243,21 +270,24 @@
             {placeholder}
             autocomplete="off"
             value={searchVal}
+            onfocus={() => expandMobileList()}
+            onpointerdown={() => expandMobileList()}
             oninput={(e) => handleInput((e.target as HTMLInputElement).value)}
             onkeydown={searchKeydown}
           />
           {#if hasQuery}
-            <button class="fi-clr" onclick={clearSearch} title="Clear"
-              ><Icon name="close" size={14} /></button
-            >
+            <button class="fi-clr" onclick={clearSearch} title="Clear">
+              <Icon name="close" size={14} />
+            </button>
           {/if}
         </div>
 
         <!-- Compact mode toggle, right of input, only for Words tab -->
         {#if app.tab === 'words'}
-          <button class="mode-btn" class:el={elMode} title={modeTitle} onclick={toggleMode}
-            >{modeLabel}</button
-          >
+          <button class="mode-btn" class:el={elMode} title={modeTitle} onclick={toggleMode}>
+            <span>{modeLabel}</span>
+            {#if app.prefs.autoSearchLang}<span class="mode-auto">A</span>{/if}
+          </button>
         {/if}
       </div>
 
@@ -316,9 +346,9 @@
             {/each}
           </select>
           {#if app.typeFilter}
-            <button class="clr-btn" onclick={clearFilters} title="Clear type filter"
-              ><Icon name="close" size={14} /></button
-            >
+            <button class="clr-btn" onclick={clearFilters} title="Clear type filter">
+              <Icon name="close" size={14} />
+            </button>
           {/if}
         </div>
       {/if}
@@ -330,9 +360,12 @@
             <span class="status-count">{statusLine}</span>
           {/if}
           {#if elMode && !app.elFtsReady && app.dbOpen}
-            <span class="fts-warn" title="FTS index not ready — open Tools → Settings → Rebuild FTS"
-              >⚠ LIKE mode</span
+            <span
+              class="fts-warn"
+              title="FTS index not ready — open Tools → Settings → Rebuild FTS"
             >
+              ⚠ LIKE mode
+            </span>
           {/if}
           {#if app.typeFilter && app.searchMode === 'le'}
             <button class="clr-all" onclick={clearFilters}>clear all ×</button>
@@ -343,11 +376,19 @@
   {/if}
 
   <!-- List — scrollbar on the LEFT via direction:rtl trick -->
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
     class="sb-list"
     id="sb-list"
     bind:this={listEl}
     bind:clientHeight={clientH}
+    style={app.mobileListCollapsed ? `max-height: ${collapsedRowH}px;` : undefined}
+    onwheel={() => {
+      if (app.mobileListCollapsed) expandMobileList();
+    }}
+    ontouchmove={() => {
+      if (app.mobileListCollapsed) expandMobileList();
+    }}
     onscroll={(e) => (scrollTop = (e.currentTarget as HTMLElement).scrollTop)}
   >
     <!-- inner wrapper restores LTR for content -->
@@ -608,6 +649,7 @@
 
   /* Mode toggle button — compact square right of input */
   .mode-btn {
+    position: relative;
     flex-shrink: 0;
     width: 28px;
     height: 28px;
@@ -637,11 +679,25 @@
     border-color: var(--gold-d);
     color: var(--gold);
   }
+  .mode-auto {
+    position: absolute;
+    top: 1px;
+    right: 2px;
+    font-size: 0.45rem;
+    line-height: 1;
+    font-weight: 700;
+    opacity: 0.85;
+  }
   @media (max-width: 640px) {
     .mode-btn {
       width: 36px;
       height: 36px;
       font-size: 1rem;
+    }
+    .mode-auto {
+      font-size: 0.55rem;
+      top: 2px;
+      right: 3px;
     }
   }
 
@@ -828,6 +884,12 @@
     text-align: center;
   }
   @media (max-width: 640px) {
+    .sb.mob-collapsed {
+      height: auto;
+    }
+    .sb.mob-collapsed .sb-list {
+      flex: 0 0 auto;
+    }
     .si {
       height: 44px !important;
     }

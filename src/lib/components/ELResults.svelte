@@ -1,28 +1,52 @@
 <!-- eslint-disable svelte/no-at-html-tags -->
 <script lang="ts">
   import { app, selectWord } from '../store.svelte';
+  import { esc } from '../text';
 
-  // Highlight «marked» tokens from FTS snippet, or the query in LIKE mode
+  /**
+   * Format snippet text for E→L search results:
+   * - Truncate long raw LIKE bodies around the first query match before HTML conversion
+   * - Apply LOD punctuation (-- → —, ... → …, % → —)
+   * - Strip `{word}` braces and style as a plain word (not a link)
+   * - Style DB `«keyword»` markers separately from FTS `\x01...\x02` match highlights
+   */
   function renderSnippet(raw: string, query: string): string {
     if (!raw) return '';
-    // FTS5 already wraps matches in «» — convert to <mark>
-    let t = raw
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/«([^»]+)»/g, '<mark>$1</mark>');
-    // If no marks yet (LIKE mode), highlight the query term
-    if (!t.includes('<mark>') && query.trim()) {
-      const q = query.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      t = t.replace(new RegExp(`(${q})`, 'gi'), '<mark>$1</mark>');
+    let src = raw;
+    const qTrim = query.trim();
+
+    // If raw text is long and has no FTS markers (\uE001), center window on first query match
+    if (!src.includes('\uE001') && src.length > 140 && qTrim) {
+      const idx = src.toLowerCase().indexOf(qTrim.toLowerCase());
+      if (idx > 40) {
+        const start = Math.max(0, idx - 35);
+        src = `…${src.slice(start, start + 140)}…`;
+      } else {
+        src = `${src.slice(0, 140)}…`;
+      }
     }
-    // Truncate long snippets: show first 120 chars
-    const plain = t.replace(/<[^>]+>/g, '');
-    if (plain.length > 120) {
-      // Keep up to first <mark>
-      const mi = t.indexOf('<mark>');
-      const start = Math.max(0, mi - 30);
-      t = `${(start > 0 ? '…' : '') + t.slice(start, start + 160)}…`;
+
+    let t = esc(src)
+      .replace(/--/g, '\u2014')
+      .replace(/\.\.\.\./g, '\u2026.')
+      .replace(/\.\.\./g, '\u2026')
+      .replace(/\s%/g, ' \u2014')
+      .replace(/^%/, '\u2014')
+      // {word} → plain styled word without curly braces or link
+      .replace(/\{([^}]+)\}/g, '<span class="el-xref">$1</span>')
+      // «keyword» from DB → teal italic span
+      .replace(/[«\u00ab]([^\u00bb»]+)[»\u00bb]/g, '<span class="el-kw">$1</span>')
+      // FTS5 snippet match markers (\uE001...\uE002) → <mark>
+      .replace(/\uE001([^\uE002]+)\uE002/g, '<mark>$1</mark>');
+
+    // If no FTS <mark> yet (LIKE mode), highlight query only in text nodes (outside HTML tags)
+    if (!t.includes('<mark>') && qTrim) {
+      const qEsc = qTrim.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const re = new RegExp(`(${qEsc})`, 'gi');
+      t = t
+        .split(/(<[^>]+>)/g)
+        .map((part) => (part.startsWith('<') ? part : part.replace(re, '<mark>$1</mark>')))
+        .join('');
     }
     return t;
   }
@@ -160,12 +184,19 @@
     -webkit-box-orient: vertical;
     line-clamp: 2;
   }
-  /* highlighted match */
+  /* highlighted match & DB formatting */
   :global(.el-snip mark) {
     background: transparent;
     color: var(--teal);
     font-weight: 600;
     font-style: italic;
+  }
+  :global(.el-snip .el-kw) {
+    color: var(--teal);
+    font-style: italic;
+  }
+  :global(.el-snip .el-xref) {
+    color: var(--sb-text);
   }
 
   .el-more {
