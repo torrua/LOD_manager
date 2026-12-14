@@ -822,8 +822,10 @@
         {/if}
         <button
           class="btn btn-ic btn-ghost btn-sm"
+          class:debug-on={app.debugVisible}
+          aria-pressed={app.debugVisible}
           onclick={() => (app.debugVisible = !app.debugVisible)}
-          title="Toggle debug log"
+          title={app.debugVisible ? 'Hide debug log' : 'Show debug log'}
         >
           <Icon name="bug" size={14} />
         </button>
@@ -833,6 +835,11 @@
 </div>
 
 <style>
+  .debug-on {
+    background: var(--gold-g) !important;
+    border-color: var(--gold-d) !important;
+    color: var(--gold) !important;
+  }
   .td-select {
     width: 100%;
     padding: 0.3rem 0.5rem;

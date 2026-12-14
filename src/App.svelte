@@ -759,6 +759,9 @@
         <button class="debug-btn" onclick={() => (app.debugVisible = false)}>Hide</button>
       </div>
       <div class="debug-content">
+        {#if app.debugLog.length === 0 && !app.impResult}
+          <div class="debug-line" style="opacity: 0.6">No debug events yet.</div>
+        {/if}
         {#each app.debugLog as line}
           <div class="debug-line">{line}</div>
         {/each}
@@ -1814,7 +1817,7 @@
     height: 180px;
     background: var(--surf);
     border-top: 1px solid var(--gold-d);
-    z-index: 50;
+    z-index: 250;
     display: flex;
     flex-direction: column;
   }
