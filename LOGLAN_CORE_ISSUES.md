@@ -16,21 +16,21 @@
 
 ## 2. Сводка выявленных проблем по приоритетам
 
-| ID        | Компонент / Файл                                    |    Серьёзность    | Статус                        | Краткое описание проблемы                                                                                        |
-| :-------- | :-------------------------------------------------- | :---------------: | :---------------------------- | :--------------------------------------------------------------------------------------------------------------- |
-| **LC-13** | `loglan_core/definition.py`, `relationships.py`     | **P0 (Critical)** | **Fixed (v0.6.0 / v0.6.1)**   | Отсутствие `ondelete="CASCADE"` у всех `ForeignKey` (плюс `passive_deletes=True` в v0.6.1)                       |
-| **LC-2**  | `loglan_core/addons/definition_selector.py`         | **P0 (Critical)** | **Fixed (v0.6.0)**            | `DefinitionSelector.by_event`: потеря 40 определений без ключевых слов (селекторы удалены в v0.7.0)              |
-| **LC-6**  | `loglan_core/word.py`                               | **P0 (Critical)** | **Fixed (v0.6.1)**            | Колонка `words.notes` сериализует Python `None` в `'null'` (`JSON(none_as_null=True)`)                           |
-| **LC-11** | `loglan_convert/app/models/exporter.py`             | **P0 (Critical)** | **Fixed (v0.6.0)**            | `Exporter.merge_by` теряет целочисленный `0` (перенесён в `loglan_convert` в v0.6.2)                             |
-| **LC-12** | `loglan_convert/app/interface.py`                   | **P0 (Critical)** | **Fixed (`loglan_convert`)**  | Экспорт в `.txt` дублирует строки `Words` и `WordDefinition` из-за `id_old`                                      |
-| **LC-10** | `loglan_convert/app/models/postgres/checks.py`      |   **P1 (High)**   | **Fixed (`loglan_convert`)**  | Инвертированное условие проверки (`if not ... count() == 0`) — ругается на корректные слова                      |
-| **LC-1**  | `loglan_core/addons/filters.py`                     |   **P1 (High)**   | **Fixed (v0.6.1 / v0.6.2)**   | Починен `GLOB` и `?` → `_` для `LIKE`/`ILIKE`; переведено на `WildcardMatch` с `@compiles`                       |
-| **LC-3**  | `loglan_core/addons/base_selector.py`               |   **P1 (High)**   | **Fixed (v0.6.0)**            | `BaseSelector.select_columns` переведён на `with_only_columns` (селекторы удалены в v0.7.0)                      |
-| **LC-4**  | `loglan_convert/app/models/export_word_converter.py`|   **P1 (High)**   | **Fixed (v0.6.0)**            | `ExportWordConverter.e_rank` возвращает `""` при `rank=None` (перенесён в `loglan_convert` в v0.6.2)             |
-| **LC-8**  | `loglan_core/addons/word_sourcer.py`, `exporter.py` |   **P1 (High)**   | **Fixed (v0.6.1)**            | Падение `WordSourcer` при `origin=None`; lazy load `obj.event_end`                                               |
-| **LC-5**  | `loglan_core/addons/word_linker.py`                 |  **P2 (Medium)**  | **By Design**                 | `D-Prim` в Логлане — группа схожих примитивов, а не производное слово (`parentable=0` намеренно)                 |
-| **LC-7**  | `loglan_core/word_spell.py`, `table_names.py`       |  **P2 (Medium)**  | **Documented (v0.7.0)**       | `T_NAME_WORD_SPELLS` оставлена для совместимости; уточнена документация в `table_names.py`                       |
-| **LC-9**  | `loglan_core/*.py`                                  |   **P3 (Low)**    | **Fixed (v0.6.0 / v0.7.0)**   | Аннотации приведены к runtime-типам; ручные `__init__` удалены в v0.7.0                                          |
+| ID        | Компонент / Файл                                     |    Серьёзность    | Статус                       | Краткое описание проблемы                                                                            |
+| :-------- | :--------------------------------------------------- | :---------------: | :--------------------------- | :--------------------------------------------------------------------------------------------------- |
+| **LC-13** | `loglan_core/definition.py`, `relationships.py`      | **P0 (Critical)** | **Fixed (v0.6.0 / v0.6.1)**  | Отсутствие `ondelete="CASCADE"` у всех `ForeignKey` (плюс `passive_deletes=True` в v0.6.1)           |
+| **LC-2**  | `loglan_core/addons/definition_selector.py`          | **P0 (Critical)** | **Fixed (v0.6.0)**           | `DefinitionSelector.by_event`: потеря 40 определений без ключевых слов (селекторы удалены в v0.7.0)  |
+| **LC-6**  | `loglan_core/word.py`                                | **P0 (Critical)** | **Fixed (v0.6.1)**           | Колонка `words.notes` сериализует Python `None` в `'null'` (`JSON(none_as_null=True)`)               |
+| **LC-11** | `loglan_convert/app/models/exporter.py`              | **P0 (Critical)** | **Fixed (v0.6.0)**           | `Exporter.merge_by` теряет целочисленный `0` (перенесён в `loglan_convert` в v0.6.2)                 |
+| **LC-12** | `loglan_convert/app/interface.py`                    | **P0 (Critical)** | **Fixed (`loglan_convert`)** | Экспорт в `.txt` дублирует строки `Words` и `WordDefinition` из-за `id_old`                          |
+| **LC-10** | `loglan_convert/app/models/postgres/checks.py`       |   **P1 (High)**   | **Fixed (`loglan_convert`)** | Инвертированное условие проверки (`if not ... count() == 0`) — ругается на корректные слова          |
+| **LC-1**  | `loglan_core/addons/filters.py`                      |   **P1 (High)**   | **Fixed (v0.6.1 / v0.6.2)**  | Починен `GLOB` и `?` → `_` для `LIKE`/`ILIKE`; переведено на `WildcardMatch` с `@compiles`           |
+| **LC-3**  | `loglan_core/addons/base_selector.py`                |   **P1 (High)**   | **Fixed (v0.6.0)**           | `BaseSelector.select_columns` переведён на `with_only_columns` (селекторы удалены в v0.7.0)          |
+| **LC-4**  | `loglan_convert/app/models/export_word_converter.py` |   **P1 (High)**   | **Fixed (v0.6.0)**           | `ExportWordConverter.e_rank` возвращает `""` при `rank=None` (перенесён в `loglan_convert` в v0.6.2) |
+| **LC-8**  | `loglan_core/addons/word_sourcer.py`, `exporter.py`  |   **P1 (High)**   | **Fixed (v0.6.1)**           | Падение `WordSourcer` при `origin=None`; lazy load `obj.event_end`                                   |
+| **LC-5**  | `loglan_core/addons/word_linker.py`                  |  **P2 (Medium)**  | **By Design**                | `D-Prim` в Логлане — группа схожих примитивов, а не производное слово (`parentable=0` намеренно)     |
+| **LC-7**  | `loglan_core/word_spell.py`, `table_names.py`        |  **P2 (Medium)**  | **Documented (v0.7.0)**      | `T_NAME_WORD_SPELLS` оставлена для совместимости; уточнена документация в `table_names.py`           |
+| **LC-9**  | `loglan_core/*.py`                                   |   **P3 (Low)**    | **Fixed (v0.6.0 / v0.7.0)**  | Аннотации приведены к runtime-типам; ручные `__init__` удалены в v0.7.0                              |
 
 ---
 
