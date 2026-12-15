@@ -217,6 +217,9 @@ export class HttpAdapter implements DataAdapter {
   private get base(): string {
     return getApiBase();
   }
+  private ck(key: string): string {
+    return `v2:${this.base || 'origin'}:${key}`;
+  }
   onRevalidate?: ((key: string, data: unknown) => void) | undefined;
 
   private async request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -257,7 +260,8 @@ export class HttpAdapter implements DataAdapter {
 
   // ── SWR cached words list ──────────────────────────────────────────────────
   async getWords(params?: GetWordsParams): Promise<WordListItem[]> {
-    const cacheKey = `words_ev_${params?.eventId ?? 'all'}`;
+    const rawKey = `words_ev_${params?.eventId ?? 'all'}`;
+    const cacheKey = this.ck(rawKey);
 
     if (!params?.q && !params?.typeFilter) {
       const cached = await getCached<WordListItem[]>(cacheKey);
@@ -266,7 +270,7 @@ export class HttpAdapter implements DataAdapter {
         .then(async (fresh) => {
           await setCached(cacheKey, fresh);
           if (this.onRevalidate) {
-            this.onRevalidate(cacheKey, fresh);
+            this.onRevalidate(rawKey, fresh);
           }
           return fresh;
         })
@@ -327,7 +331,7 @@ export class HttpAdapter implements DataAdapter {
   }
 
   async getWord(id: number): Promise<WordDetail> {
-    const cacheKey = `word_${id}`;
+    const cacheKey = this.ck(`word_${id}`);
     try {
       const raw = await this.request<ApiWordDetailed>(`/api/v2/words/${id}`);
       const detail = mapWordDetail(raw);
@@ -341,7 +345,7 @@ export class HttpAdapter implements DataAdapter {
   }
 
   async getEvents(): Promise<EventItem[]> {
-    const cacheKey = 'events_list';
+    const cacheKey = this.ck('events_list');
     try {
       const page = await this.request<ApiPaginated<ApiEvent>>('/api/v2/events?limit=500');
       const list = (page.data ?? []).map(mapEvent);
@@ -368,7 +372,7 @@ export class HttpAdapter implements DataAdapter {
   }
 
   async getTypes(): Promise<TypeItem[]> {
-    const cacheKey = 'types_list';
+    const cacheKey = this.ck('types_list');
     try {
       const page = await this.request<ApiPaginated<ApiType>>('/api/v2/types?limit=500');
       const list: TypeItem[] = (page.data ?? []).map((t) => ({
@@ -388,7 +392,7 @@ export class HttpAdapter implements DataAdapter {
   }
 
   async getAuthors(): Promise<AuthorItem[]> {
-    const cacheKey = 'authors_list';
+    const cacheKey = this.ck('authors_list');
     try {
       const page = await this.request<ApiPaginated<ApiAuthor>>('/api/v2/authors?limit=500');
       const list: AuthorItem[] = (page.data ?? []).map((a) => ({
@@ -452,7 +456,7 @@ export class HttpAdapter implements DataAdapter {
   }
 
   async getDbStats(): Promise<DbStats> {
-    const cacheKey = 'db_stats';
+    const cacheKey = this.ck('db_stats');
     try {
       const [words, defs, events, types, authors, settings] = await Promise.all([
         this.request<ApiPaginated<unknown>>('/api/v2/words?limit=1'),
