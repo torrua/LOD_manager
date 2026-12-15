@@ -169,7 +169,7 @@ pub fn generate_html(conn: &Connection, event_name: Option<&str>) -> rusqlite::R
     // ── 1. Load all words in ONE query ────────────────────────────────────────
     let rows: Vec<WordRow> = if let Some(ev) = event_name {
         let sql = format!(
-            "SELECT w.id, w.name, t.type, {source_expr}, w.year, w.rank, w.\"match\",
+            "SELECT w.id, w.name, t.type, {source_expr}, CAST(w.year AS TEXT), w.rank, w.\"match\",
                     w.origin, w.origin_x, w.notes
              FROM words w
              LEFT JOIN types t ON t.id = w.type
@@ -185,7 +185,7 @@ pub fn generate_html(conn: &Connection, event_name: Option<&str>) -> rusqlite::R
         rows
     } else {
         let sql = format!(
-            "SELECT w.id, w.name, t.type, {source_expr}, w.year, w.rank, w.\"match\",
+            "SELECT w.id, w.name, t.type, {source_expr}, CAST(w.year AS TEXT), w.rank, w.\"match\",
                     w.origin, w.origin_x, w.notes
              FROM words w
              LEFT JOIN types t ON t.id = w.type

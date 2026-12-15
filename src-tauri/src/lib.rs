@@ -1549,8 +1549,8 @@ mod tests {
         );
         assert_eq!(
             db_year.as_deref(),
-            Some("1975-01-01"),
-            "year must be stored in canonical DATE format"
+            Some("1975"),
+            "year must be stored in canonical 4-digit year format"
         );
         assert_eq!(
             db_rank.as_deref(),

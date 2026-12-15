@@ -185,14 +185,14 @@ pub(crate) fn denormalize_word_fields(
     let (base_rank, rank_note) = split_base_and_note(rank);
 
     let canonical_year = raw_year.map(|y| {
-        if y.len() == 4 && y.chars().all(|c| c.is_ascii_digit()) {
-            format!("{y}-01-01")
+        if y.len() >= 4 && y.as_bytes()[..4].iter().all(u8::is_ascii_digit) {
+            y[..4].to_string()
         } else if y.len() == 2
             && y.chars().all(|c| c.is_ascii_digit())
             && let Ok(n) = y.parse::<u16>()
         {
             let full = if n >= 50 { 1900 + n } else { 2000 + n };
-            format!("{full}-01-01")
+            full.to_string()
         } else {
             y
         }
@@ -589,7 +589,7 @@ pub fn get_word(conn: &Connection, id: i64) -> rusqlite::Result<WordDetail> {
     };
 
     let main_sql = format!(
-        "SELECT w.id, w.name, w.origin, w.origin_x, w.\"match\", w.rank, w.year, w.notes,
+        "SELECT w.id, w.name, w.origin, w.origin_x, w.\"match\", w.rank, CAST(w.year AS TEXT), w.notes,
                 w.type, t.type as type_name, es.name as event_start_name, ee.name as event_end_name,
                 {authors_subquery}
          FROM words w
