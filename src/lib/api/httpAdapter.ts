@@ -90,18 +90,42 @@ interface ApiSetting {
 }
 
 function mapWordDetail(w: ApiWordDetailed): WordDetail {
+  let source = w.authors?.map((a) => a.abbreviation).join(', ') || '';
+  let year = w.year !== null && w.year !== undefined ? String(w.year) : '';
+  let rank = w.rank ?? '';
+  const extraNotes: string[] = [];
+
+  if (w.notes && typeof w.notes === 'object') {
+    for (const [k, rawVal] of Object.entries(w.notes)) {
+      if (rawVal === null || rawVal === undefined) continue;
+      const val = String(rawVal).trim();
+      if (!val) continue;
+      if (k === 'author') {
+        source = source ? `${source} ${val}` : val;
+      } else if (k === 'year') {
+        year = year ? `${year} ${val}` : val;
+      } else if (k === 'rank') {
+        rank = rank ? `${rank} ${val}` : val;
+      } else if (k === 'notes') {
+        extraNotes.push(val);
+      } else {
+        extraNotes.push(`${k}: ${val}`);
+      }
+    }
+  }
+
   return {
     id: w.id,
     name: w.name,
     type_name: w.type?.type_ ?? null,
     type_id: w.type_id ?? w.type?.id ?? null,
-    source: w.authors?.map((a) => a.abbreviation).join(', ') || null,
-    year: w.year !== null && w.year !== undefined ? String(w.year) : null,
-    rank: w.rank ?? null,
+    source: source || null,
+    year: year || null,
+    rank: rank || null,
     match_: w.match ?? null,
     origin: w.origin ?? null,
     origin_x: w.origin_x ?? null,
-    notes: w.notes ? JSON.stringify(w.notes) : null,
+    notes: extraNotes.length > 0 ? extraNotes.join('; ') : null,
     event_start_name: w.event_start?.name ?? null,
     event_end_name: w.event_end?.name ?? null,
     affixes: (w.djifoa ?? []).map((d) => d.name),
