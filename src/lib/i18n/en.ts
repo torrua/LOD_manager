@@ -375,6 +375,7 @@ export const en = {
   'tools.set.meta.event': 'From (event)',
   'tools.set.meta.until': 'Until (event)',
   'tools.set.noMetaSelected': 'No fields selected — metadata hidden.',
+  'tools.set.behaviorTitle': 'Behavior',
   'tools.set.elResults': 'E→L Search Results',
   'tools.set.autoSearchLang': 'Auto-switch search language (A)',
   'tools.set.autoCollapseList': 'Auto-collapse list on select (mobile)',

@@ -1139,9 +1139,9 @@
   :global(.form-actions) {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.38rem;
-    margin-top: 0.7rem;
-    padding-top: 0.58rem;
+    gap: 0.4rem;
+    margin-top: 0.65rem;
+    padding-top: 0.65rem;
     padding-bottom: calc(var(--mob-bar-h, 56px) + 0.5rem);
     border-top: 1px solid var(--border);
   }
@@ -1262,9 +1262,9 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0.35rem 0 0.35rem; /* symmetric — button never touches border */
+    padding: 0.45rem 0; /* symmetric — equal space above and below button */
     border-bottom: 1px solid var(--border);
-    margin-top: 0.9rem;
+    margin-top: 0;
   }
   /* ─ Inline form panel ─ */
   :global(.inline-form) {
@@ -1346,12 +1346,25 @@
   }
   :global(.modal-actions) {
     display: flex;
-    gap: 0.38rem;
+    gap: 0.4rem;
     justify-content: flex-end;
     flex-wrap: wrap;
   }
   :global([data-ro] .edit-only) {
     display: none !important;
+  }
+  :global(.edit-fade) {
+    transition:
+      opacity 160ms ease,
+      visibility 0s;
+  }
+  :global([data-ro] .edit-fade) {
+    opacity: 0;
+    pointer-events: none;
+    visibility: hidden;
+    transition:
+      opacity 160ms ease,
+      visibility 0s linear 160ms;
   }
 
   /* ── Shell ── */

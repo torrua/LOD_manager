@@ -14,10 +14,10 @@
 {/if}
 
 <style>
-  /* sit above bottom-bar on compact, right-aligned otherwise */
+  /* sit above bottom-bar on compact, symmetric bottom-right corner on desktop */
   .toast {
     position: fixed;
-    bottom: calc(var(--bb-h, 0px) + 0.75rem);
+    bottom: 1rem;
     right: 1rem;
     z-index: 300;
     padding: 0.38rem 0.85rem;
@@ -45,6 +45,16 @@
   @keyframes toast-in {
     from {
       opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @keyframes toast-in-mob {
+    from {
+      opacity: 0;
       transform: translateX(-50%) translateY(6px);
     }
     to {
@@ -56,12 +66,14 @@
   @media (max-width: 640px) {
     .toast {
       left: 50%;
+      right: auto;
       transform: translateX(-50%);
       text-align: center;
       bottom: calc(var(--bb-h, 56px) + 1rem);
       max-width: 80vw;
       width: auto;
       word-wrap: break-word;
+      animation: toast-in-mob 180ms ease;
     }
   }
 </style>

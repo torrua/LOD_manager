@@ -379,6 +379,7 @@ export const ru: TranslationDict = {
   'tools.set.meta.event': 'Событие (начало)',
   'tools.set.meta.until': 'Событие (конец)',
   'tools.set.noMetaSelected': 'Поля не выбраны — метаданные скрыты.',
+  'tools.set.behaviorTitle': 'Поведение',
   'tools.set.elResults': 'Результаты поиска E→L',
   'tools.set.autoSearchLang': 'Автопереключение языка поиска (A)',
   'tools.set.autoCollapseList': 'Сворачивать список при выборе (мобильный)',

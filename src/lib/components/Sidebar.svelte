@@ -230,7 +230,7 @@
     requestAnimationFrame(() => {
       const sel = listEl?.querySelector<HTMLElement>('.si.on, .el-row.on');
       if (sel) {
-        collapsedRowH = Math.max(44, sel.offsetHeight + 2);
+        collapsedRowH = Math.max(44, sel.offsetHeight);
         sel.scrollIntoView({ block: 'start' });
       }
     });
@@ -296,7 +296,11 @@
   }
 </script>
 
-<aside class="sb" class:mob-collapsed={app.mobileListCollapsed} style="width:{sbWidth}px">
+<aside
+  class="sb"
+  class:mob-collapsed={app.mobileListCollapsed}
+  style="width:{sbWidth}px;--sb-w:{sbWidth}px"
+>
   <!-- Filter area -->
   {#if app.tab === 'words' || app.tab === 'events'}
     <div class="sb-filter">
@@ -535,7 +539,6 @@
             onkeydown={(e) => itemKeydown(e, i)}
           >
             <span class="sn">{ev.name}</span>
-            {#if ev.annotation}<span class="st">{ev.annotation}</span>{/if}
           </div>
         {:else}
           <div class="empty">{t('sidebar.noEvents')}</div>
@@ -614,7 +617,6 @@
     gap: 0.22rem;
     flex-shrink: 0;
     background: var(--sb-bg); /* always opaque — list can't show through */
-    border-bottom: 1px solid var(--sb-border);
     position: relative; /* stacking context above the list */
     z-index: 2;
   }
@@ -684,8 +686,8 @@
   }
   .type-menu {
     position: fixed;
-    left: 0.5rem;
-    right: 0.5rem;
+    left: 0.42rem;
+    width: calc(var(--sb-w, 252px) - 0.84rem);
     overflow-y: auto;
     background: var(--surf);
     border: 1px solid var(--border2);
@@ -756,13 +758,15 @@
   }
   .type-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 4px;
     padding: 0.15rem 0.1rem 0.25rem;
   }
   @media (max-width: 640px) {
-    .type-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+    .type-menu {
+      left: 0.5rem;
+      right: 0.5rem;
+      width: auto;
     }
     .type-opt {
       padding: 0.42rem 0.5rem;
@@ -1076,7 +1080,13 @@
     }
     .sb.mob-collapsed .sb-list {
       flex: 0 0 auto;
+      overflow-y: auto;
+      scrollbar-width: none;
       max-height: var(--mob-row-h, 44px);
+      padding: 0;
+    }
+    .sb.mob-collapsed .sb-list::-webkit-scrollbar {
+      display: none;
     }
     .si {
       height: 44px !important;

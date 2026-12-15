@@ -45,27 +45,27 @@
   <!-- ── Header ── -->
   <div class="ed-header">
     <h1 class="ed-name">{event.name}</h1>
-    {#if !app.readonly}
-      <div class="ed-acts edit-only">
-        <button
-          class="btn btn-ic btn-au"
-          title={t('event.edit')}
-          onclick={() => {
-            app.panel = 'event-form';
-            app.editing = true;
-          }}
-        >
-          <Icon name="edit" size={16} />
-        </button>
-        <button
-          class="btn btn-ic btn-r"
-          title={t('event.delete')}
-          onclick={() => (confirmDel = true)}
-        >
-          <Icon name="delete" size={16} />
-        </button>
-      </div>
-    {/if}
+    <div class="ed-acts edit-fade" aria-hidden={app.readonly}>
+      <button
+        class="btn btn-ic btn-au"
+        title={t('event.edit')}
+        disabled={app.readonly}
+        onclick={() => {
+          app.panel = 'event-form';
+          app.editing = true;
+        }}
+      >
+        <Icon name="edit" size={16} />
+      </button>
+      <button
+        class="btn btn-ic btn-r"
+        title={t('event.delete')}
+        disabled={app.readonly}
+        onclick={() => (confirmDel = true)}
+      >
+        <Icon name="delete" size={16} />
+      </button>
+    </div>
   </div>
 
   <!-- ── Meta chips ── -->
@@ -178,10 +178,10 @@
 <style>
   .ed-header {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     gap: 0.6rem;
-    margin-bottom: 0.7rem;
+    margin-bottom: 0.5rem;
   }
   .ed-name {
     font-size: var(--fs-xl);
@@ -192,9 +192,8 @@
   }
   .ed-acts {
     display: flex;
-    gap: 0.22rem;
+    gap: 0.25rem;
     flex-shrink: 0;
-    padding-top: 0.1rem;
   }
 
   .ed-meta {

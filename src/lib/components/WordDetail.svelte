@@ -228,27 +228,27 @@
         {/each}
       </div>
     {/if}
-    {#if !app.readonly}
-      <div class="wd-acts">
-        <button
-          class="btn btn-ic btn-au"
-          title={t('word.edit')}
-          onclick={() => {
-            app.panel = 'word-form';
-            app.editing = true;
-          }}
-        >
-          <Icon name="edit" size={app.currentPlatform === 'android' ? 18 : 16} />
-        </button>
-        <button
-          class="btn btn-ic btn-r"
-          title={t('word.delete')}
-          onclick={() => (confirmDel = true)}
-        >
-          <Icon name="delete" size={app.currentPlatform === 'android' ? 18 : 16} />
-        </button>
-      </div>
-    {/if}
+    <div class="wd-acts edit-fade" aria-hidden={app.readonly}>
+      <button
+        class="btn btn-ic btn-au"
+        title={t('word.edit')}
+        disabled={app.readonly}
+        onclick={() => {
+          app.panel = 'word-form';
+          app.editing = true;
+        }}
+      >
+        <Icon name="edit" size={app.currentPlatform === 'android' ? 18 : 16} />
+      </button>
+      <button
+        class="btn btn-ic btn-r"
+        title={t('word.delete')}
+        disabled={app.readonly}
+        onclick={() => (confirmDel = true)}
+      >
+        <Icon name="delete" size={app.currentPlatform === 'android' ? 18 : 16} />
+      </button>
+    </div>
   </div>
 
   <!-- ── META CHIPS ─────────────────────────────────────────────── -->
@@ -275,9 +275,14 @@
   <!-- sec-row: symmetric padding so + Add button has equal space top/bottom from divider line -->
   <div class="sec-row">
     <span class="sec-title">{t('word.definitions')}</span>
-    {#if !app.readonly}
-      <button class="btn btn-g btn-sm" onclick={startNewDef}>{t('word.addDef')}</button>
-    {/if}
+    <button
+      class="btn btn-g btn-sm edit-fade"
+      aria-hidden={app.readonly}
+      disabled={app.readonly}
+      onclick={startNewDef}
+    >
+      {t('word.addDef')}
+    </button>
   </div>
 
   <ol class="def-list">
@@ -332,16 +337,22 @@
                 [{d.tags}]
               </span>
             {/if}
-            {#if !app.readonly}
-              <div class="def-acts">
-                <button class="btn btn-ic btn-ghost" onclick={() => startEditDef(d)}>
-                  <Icon name="edit" size={app.currentPlatform === 'android' ? 18 : 16} />
-                </button>
-                <button class="btn btn-ic btn-ghost btn-r" onclick={() => deleteDef(d.id, word.id)}>
-                  <Icon name="delete" size={app.currentPlatform === 'android' ? 18 : 16} />
-                </button>
-              </div>
-            {/if}
+            <div class="def-acts edit-fade" aria-hidden={app.readonly}>
+              <button
+                class="btn btn-ic btn-ghost"
+                disabled={app.readonly}
+                onclick={() => startEditDef(d)}
+              >
+                <Icon name="edit" size={app.currentPlatform === 'android' ? 18 : 16} />
+              </button>
+              <button
+                class="btn btn-ic btn-ghost btn-r"
+                disabled={app.readonly}
+                onclick={() => deleteDef(d.id, word.id)}
+              >
+                <Icon name="delete" size={app.currentPlatform === 'android' ? 18 : 16} />
+              </button>
+            </div>
           </div>
           <!-- svelte-ignore a11y_no_static_element_interactions -->
           <div class="def-body" onclick={handleXref} onkeydown={handleXref}>
@@ -522,7 +533,7 @@
         />
       </div>
     </div>
-    <div class="fg" style="margin-bottom:.5rem">
+    <div class="fg" style="margin-bottom:.65rem">
       <label for="def-body">{t('def.body')}</label>
       <textarea
         id="def-body"
@@ -531,7 +542,7 @@
         bind:value={defForm.body}
         rows="3"></textarea>
     </div>
-    <div style="display:flex;gap:.35rem">
+    <div style="display:flex;gap:.4rem">
       <button class="btn btn-g btn-sm" onclick={submitDef}>{t('common.save')}</button>
       <button class="btn btn-sm" onclick={cancelDef}>{t('common.cancel')}</button>
     </div>
@@ -541,7 +552,7 @@
 <style>
   /* ── Word header ── */
   .wd {
-    padding: 0.75rem 0 3.5rem;
+    padding: 0 0 3.5rem;
     transition: opacity 130ms;
   }
   .wd-loading {
@@ -550,10 +561,10 @@
   }
   .wd-head {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 0.5rem;
     flex-wrap: wrap;
-    margin-bottom: 0.75rem;
+    margin-bottom: 0.65rem;
   }
   .wd-name {
     font-size: var(--fs-xl);
@@ -572,10 +583,9 @@
   }
   .wd-acts {
     display: flex;
-    gap: 0.22rem;
+    gap: 0.25rem;
     margin-left: auto;
     flex-shrink: 0;
-    padding-top: 0.15rem;
   }
 
   /* ── Meta chips ── */
@@ -583,7 +593,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.28rem;
-    margin-bottom: 0.75rem;
+    margin-bottom: 0.45rem;
   }
   .meta-chip {
     display: inline-flex;
@@ -610,7 +620,7 @@
     border-left: 2px solid var(--border3);
     border-radius: var(--r-md);
     padding: 0.5rem 0.85rem;
-    margin-bottom: 0.75rem;
+    margin-bottom: 0;
   }
   .origin-box .sec-title {
     margin-bottom: 0.2rem;
@@ -626,11 +636,11 @@
   /* sec-row is global: symmetric padding keeps button away from border line */
   .def-list {
     list-style: decimal;
-    padding-left: 1.4rem;
-    margin-top: 0.38rem;
+    padding-left: 1.75rem;
+    margin-top: 0.15rem;
   }
   .def-item {
-    padding: 0.32rem 0 0.32rem 0.2rem;
+    padding: 0.3rem 0 0.35rem 0.2rem;
     border-bottom: 1px solid var(--border);
   }
   .def-item:last-child {
@@ -677,7 +687,7 @@
   .def-acts {
     margin-left: auto;
     display: flex;
-    gap: 0.1rem;
+    gap: 0.25rem;
     opacity: 0;
     transition: opacity 140ms;
     flex-shrink: 0;
@@ -698,7 +708,7 @@
   }
   .def-form {
     list-style: none;
-    margin-left: -1.4rem;
+    margin-left: -1.75rem;
     padding: 0.4rem 0.2rem;
   }
   .def-editor {
