@@ -290,44 +290,25 @@ export class HttpAdapter implements DataAdapter {
   }
 
   private async fetchWordsFromApi(params?: GetWordsParams): Promise<WordListItem[]> {
-    const baseQuery = new URLSearchParams({ detailed: 'true', limit: '500' });
+    const query = new URLSearchParams();
     if (params?.q) {
-      baseQuery.set(
-        'name',
-        params.q.includes('*') || params.q.includes('?') ? params.q : `${params.q}*`
-      );
+      query.set('q', params.q.includes('*') || params.q.includes('?') ? params.q : `${params.q}*`);
     }
     if (params?.typeFilter) {
       if (params.typeFilter.startsWith('__g__')) {
-        baseQuery.set('group', params.typeFilter.slice(5));
+        query.set('group', params.typeFilter.slice(5));
       } else {
-        baseQuery.set('type', params.typeFilter);
+        query.set('type', params.typeFilter);
       }
     }
     if (params?.eventId !== undefined && params?.eventId !== null) {
-      baseQuery.set('event_id', String(params.eventId));
+      query.set('event_id', String(params.eventId));
     }
-
-    const allItems: WordListItem[] = [];
-    let offset = 0;
-    while (true) {
-      baseQuery.set('offset', String(offset));
-      const page = await this.request<ApiPaginated<ApiWordDetailed>>(
-        `/api/v2/words?${baseQuery.toString()}`
-      );
-      const batch = page.data ?? [];
-      for (const w of batch) {
-        allItems.push({
-          id: w.id,
-          name: w.name,
-          type_name: w.type?.type_ ?? null,
-          def_count: w.definitions?.length ?? 0,
-        });
-      }
-      offset += batch.length;
-      if (batch.length === 0 || offset >= page.total) break;
-    }
-    return allItems;
+    const qStr = query.toString();
+    const items = await this.request<WordListItem[]>(
+      `/api/v2/words/summary${qStr ? `?${qStr}` : ''}`
+    );
+    return Array.isArray(items) ? items : [];
   }
 
   async getWord(id: number): Promise<WordDetail> {
