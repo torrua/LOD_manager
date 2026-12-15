@@ -325,6 +325,43 @@
     { key: 'event', labelKey: 'tools.set.meta.event' },
     { key: 'until', labelKey: 'tools.set.meta.until' },
   ];
+  // ── Settings event filter dropdown ────────────────────────────────────────
+  let evMenuOpen = $state(false);
+  let evTriggerEl = $state<HTMLButtonElement | undefined>(undefined);
+  let evMenuRect = $state({ top: 0, left: 0, width: 260 });
+  const evFilterLabel = $derived(
+    app.prefs.eventFilter
+      ? (app.events.find((e) => e.id === app.prefs.eventFilter)?.name ?? t('tools.set.allWordsOpt'))
+      : t('tools.set.allWordsOpt')
+  );
+  function toggleEvMenu() {
+    if (!evMenuOpen && evTriggerEl) {
+      const r = evTriggerEl.getBoundingClientRect();
+      evMenuRect = {
+        top: Math.round(r.bottom + 4),
+        left: Math.round(r.left),
+        width: Math.round(r.width),
+      };
+    }
+    evMenuOpen = !evMenuOpen;
+  }
+  async function selectEventFilter(val: number | null) {
+    evMenuOpen = false;
+    setPref('eventFilter', val);
+    await loadWords();
+  }
+  $effect(() => {
+    if (!evMenuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        evMenuOpen = false;
+        e.stopPropagation();
+      }
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  });
+
   // ── Swipe down to close (mobile) ────────────────────────────────────────
   let _sy = 0,
     _st = 0;
@@ -703,21 +740,57 @@
       <div class="settings-group">
         <div class="sg-title">{t('tools.set.wordListFilter')}</div>
         <label class="sg-label" for="td-ev-filter">{t('tools.set.showActiveAt')}</label>
-        <select
-          id="td-ev-filter"
-          class="td-select"
-          value={app.prefs.eventFilter ?? ''}
-          onchange={async (e) => {
-            const v = (e.target as HTMLSelectElement).value;
-            setPref('eventFilter', v ? parseInt(v) : null);
-            await loadWords();
-          }}
-        >
-          <option value="">{t('tools.set.allWordsOpt')}</option>
-          {#each app.events as ev}
-            <option value={ev.id}>{ev.name}</option>
-          {/each}
-        </select>
+        <div class="ev-picker">
+          <button
+            type="button"
+            id="td-ev-filter"
+            class="td-select ev-sel-btn"
+            class:open={evMenuOpen}
+            aria-haspopup="listbox"
+            aria-expanded={evMenuOpen}
+            bind:this={evTriggerEl}
+            onclick={toggleEvMenu}
+          >
+            <span class="ev-sel-text">{evFilterLabel}</span>
+          </button>
+          {#if evMenuOpen}
+            <button
+              type="button"
+              class="ev-backdrop"
+              aria-label={t('app.close')}
+              onclick={() => (evMenuOpen = false)}
+            ></button>
+            <div
+              class="ev-menu"
+              role="listbox"
+              aria-label={t('tools.set.showActiveAt')}
+              style="top: {evMenuRect.top}px; left: {evMenuRect.left}px; width: {evMenuRect.width}px; max-height: calc(100vh - {evMenuRect.top}px - 0.75rem);"
+            >
+              <button
+                type="button"
+                class="ev-opt"
+                class:on={app.prefs.eventFilter === null}
+                role="option"
+                aria-selected={app.prefs.eventFilter === null}
+                onclick={() => selectEventFilter(null)}
+              >
+                {t('tools.set.allWordsOpt')}
+              </button>
+              {#each app.events as ev}
+                <button
+                  type="button"
+                  class="ev-opt"
+                  class:on={app.prefs.eventFilter === ev.id}
+                  role="option"
+                  aria-selected={app.prefs.eventFilter === ev.id}
+                  onclick={() => selectEventFilter(ev.id)}
+                >
+                  {ev.name}
+                </button>
+              {/each}
+            </div>
+          {/if}
+        </div>
         <p class="td-hint" style="margin:.25rem 0 0">
           {t('tools.set.eventFilterHint')}
         </p>
@@ -787,9 +860,9 @@
         {/if}
       </div>
 
-      <!-- E→L search results display -->
+      <!-- Behavior -->
       <div class="settings-group">
-        <div class="sg-title">{t('tools.set.elResults')}</div>
+        <div class="sg-title">{t('tools.set.behaviorTitle')}</div>
         <label class="ck-row">
           <input
             type="checkbox"
@@ -808,6 +881,11 @@
           />
           {t('tools.set.autoCollapseList')}
         </label>
+      </div>
+
+      <!-- E→L search results display -->
+      <div class="settings-group">
+        <div class="sg-title">{t('tools.set.elResults')}</div>
         <label class="ck-row">
           <input
             type="checkbox"
@@ -905,7 +983,7 @@
   }
   .td-select {
     width: 100%;
-    padding: 0.3rem 0.5rem;
+    padding: 0.35rem 1.5rem 0.35rem 0.5rem;
     font-size: var(--fs-sm);
     background: var(--surf2);
     border: 1px solid var(--border);
@@ -914,6 +992,79 @@
     cursor: pointer;
     margin-top: 0.25rem;
     font-family: inherit;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%238a7e6c'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 8px center;
+    background-size: 8px 5px;
+    transition: border-color 140ms;
+  }
+  .ev-picker {
+    position: relative;
+  }
+  .ev-sel-btn {
+    display: flex;
+    align-items: center;
+    text-align: left;
+  }
+  .ev-sel-btn:hover,
+  .ev-sel-btn.open {
+    border-color: var(--gold-d);
+  }
+  .ev-sel-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ev-backdrop {
+    position: fixed;
+    inset: 0;
+    background: transparent;
+    border: none;
+    z-index: 215;
+    cursor: default;
+  }
+  .ev-menu {
+    position: fixed;
+    overflow-y: auto;
+    background: var(--surf);
+    border: 1px solid var(--border2);
+    border-radius: var(--r-md);
+    box-shadow: 0 8px 24px var(--shd-lg);
+    padding: 0.25rem;
+    z-index: 220;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .ev-opt {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border: none;
+    border-radius: var(--r-sm);
+    padding: 0.36rem 0.5rem;
+    color: var(--text);
+    font-family: inherit;
+    font-size: var(--fs-sm);
+    cursor: pointer;
+    transition:
+      background 100ms,
+      color 100ms;
+  }
+  .ev-opt:hover {
+    background: var(--sb-hover);
+  }
+  .ev-opt.on {
+    background: var(--gold-g);
+    color: var(--gold);
+    font-weight: 600;
+  }
+  @media (max-width: 640px) {
+    .ev-opt {
+      padding: 0.48rem 0.55rem;
+      font-size: 0.82rem;
+    }
   }
   .sg-label {
     font-size: var(--fs-xs);
@@ -1092,7 +1243,7 @@
   .td-acts {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.32rem;
+    gap: 0.4rem;
   }
 
   /* issue #2: stats grid */

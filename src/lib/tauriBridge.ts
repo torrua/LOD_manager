@@ -22,7 +22,7 @@ export async function saveFileDialog(options?: {
 }
 
 export async function getAppVersion(): Promise<string> {
-  if (!isTauri) return '1.8.0 (Web)';
+  if (!isTauri) return '1.8.1 (Web)';
   try {
     const { getVersion } = await import('@tauri-apps/api/app');
     return await getVersion();
