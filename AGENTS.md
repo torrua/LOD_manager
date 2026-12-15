@@ -146,7 +146,7 @@ cargo test --manifest-path src-tauri/Cargo.toml
 
 2. **Database Schema Consistency (`torrua/loglan_core` Parity)**:
    - The database schema originates from [`torrua/loglan_core`](https://github.com/torrua/loglan_core) and `loglan_convert` (`export.db`). All SQL queries across `db.rs`, `export.rs`, `import.rs`, `converter/converter.rs`, and `lib.rs` tests must stay compatible with the canonical `loglan_core` schema:
-     - `words`: `id, name, type, origin, origin_x, "match", rank, year, notes (JSON), id_old, "TID_old", event_start, event_end` (note: do **not** enforce `UNIQUE(name, type)` on `words`, as the same word spelling and type can exist across different event intervals `event_start`/`event_end`; `year` is stored as `'YYYY-01-01'` `DATE` in `export.db`, and `notes` is a JSON dict `{"author", "year", "rank"}` or `'null'`).
+     - `words`: `id, name, type, origin, origin_x, "match", rank, year, notes (JSON), id_old, "TID_old", event_start, event_end` (note: do **not** enforce `UNIQUE(name, type)` on `words`, as the same word spelling and type can exist across different event intervals `event_start`/`event_end`; `year` is `SmallInteger`/`INTEGER` (`YYYY`) in `loglan_core >= 0.7.0` with backward compatibility for legacy `'YYYY-01-01'` `DATE` in `export.db`, and `notes` is a JSON dict `{"author", "year", "rank"}` or `SQL NULL` / legacy `'null'`).
      - `types`: `id, type, type_x, "group", parentable, description`
      - `events`: `id, event_id, name, date, definition, annotation, suffix`
      - `authors`: `id, abbreviation, full_name, notes`
