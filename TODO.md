@@ -129,3 +129,15 @@
 - [ ] **[LC-11] `Exporter.merge_by` (`loglan_core/addons/exporter.py:96`)**: заменить `[str(i or "") for i in items]` на `["" if i is None else str(i) for i in items]`, чтобы целочисленный `0` (`position=0`, `event_id=0`, `db_version=0`) не превращался в пустую строку `""`.
 - [ ] **[LC-12] `DatabaseInterface.default_export` (`loglan_convert/app/interface.py:41-49`) и `Exporter`**: дедуплицировать выгрузку `Words` и `WordDefinition` по `id_old`, чтобы не порождать 46 дубликатов в `Words.txt` и 58 дубликатов в `WordDefinition.txt` для слов с несколькими историческими написаниями (`WordSpell`).
 - [ ] **[LC-13] `BaseDefinition.word_id` (`definition.py:55`) и `relationships.py:21-51`**: добавить `ondelete="CASCADE"` во все `ForeignKey(...)`, чтобы удаление слов, определений, авторов и ключей в SQLite при `PRAGMA foreign_keys=ON` не падало с `FOREIGN KEY constraint failed`.
+
+---
+
+## Локализация и мультиязычность
+
+- [ ] **Перевод определений Логлана на русский язык (`language="ru"`)**: подготовить перевод `WordDefinition.txt` с помощью внешней нейросети по спецификации [TRANSLATION_RU_SPEC.md](file:///c:/Users/User/OneDrive/JS/LOD%20Manager/TRANSLATION_RU_SPEC.md) и импортировать в БД с поддержкой мультиязычности (`loglan_convert`, `loglan_bot`, `LOD Manager`).
+
+---
+
+## Архитектура и интеграция с API
+
+- [ ] **Гибридный режим работы с удалённым API (`Local DB` / `Remote API` + синхронизация)**: добавить в [tauriBridge.ts](file:///c:/Users/User/OneDrive/JS/LOD%20Manager/src/lib/tauriBridge.ts) опциональный HTTP-адаптер к `loglan_api` / `loglan_bot` API для совместного редактирования серверной БД и обновления локального `export.db` с сервера без отказа от офлайн-поиска SQLite/FTS5.

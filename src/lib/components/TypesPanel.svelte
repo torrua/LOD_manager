@@ -1,21 +1,27 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import { app, saveType, deleteType } from '../store.svelte';
+  import { t as tr } from '../i18n/index.svelte';
   let editing = $state<number | null>(null);
   let creating = $state(false);
+  let initial = $state({ name: '', type_x: '', group_: '' });
   let form = $state({ name: '', type_x: '', group_: '' });
 
   function startEdit(id: number) {
     if (app.readonly) return;
     const t = app.types.find((x) => x.id === id);
     if (!t) return;
-    form = { name: t.name, type_x: t.type_x || '', group_: t.group_ || '' };
+    const init = { name: t.name, type_x: t.type_x || '', group_: t.group_ || '' };
+    initial = { ...init };
+    form = { ...init };
     editing = id;
     creating = false;
   }
   function startNew() {
     if (app.readonly) return;
-    form = { name: '', type_x: '', group_: '' };
+    const init = { name: '', type_x: '', group_: '' };
+    initial = { ...init };
+    form = { ...init };
     creating = true;
     editing = null;
   }
@@ -45,10 +51,10 @@
 <div>
   <!-- issue #7: no duplicate + New here; only topbar triggers it -->
   <div class="sec" style="margin-bottom:.5rem;margin-top:.1rem">
-    <span class="sec-title">Word Types ({app.types.length})</span>
+    <span class="sec-title">{tr('types.title', { count: app.types.length })}</span>
   </div>
 
-  {#if creating}{@render typeForm('New Type')}{/if}
+  {#if creating}{@render typeForm(tr('types.newTitle'))}{/if}
 
   <table class="data-table types-table">
     <colgroup>
@@ -60,17 +66,21 @@
     </colgroup>
     <thead>
       <tr>
-        <th class="col-type-name">Name</th>
-        <th class="col-type-x">Abbrev</th>
-        <th class="col-type-group">Group</th>
-        <th class="col-type-words" style="text-align:right">Words</th>
+        <th class="col-type-name">{tr('types.colName')}</th>
+        <th class="col-type-x">{tr('types.colAbbrev')}</th>
+        <th class="col-type-group">{tr('types.colGroup')}</th>
+        <th class="col-type-words" style="text-align:right">{tr('types.colWords')}</th>
         {#if !app.readonly}<th class="col-acts"></th>{/if}
       </tr>
     </thead>
     <tbody>
       {#each app.types as t}
         {#if editing === t.id}
-          <tr><td colspan={app.readonly ? 4 : 5}>{@render typeForm(`Edit: ${t.name}`)}</td></tr>
+          <tr>
+            <td colspan={app.readonly ? 4 : 5}>
+              {@render typeForm(tr('types.editTitle', { name: t.name }))}
+            </td>
+          </tr>
         {:else}
           <tr>
             <td class="col-type-name"><span class="td-name">{t.name}</span></td>
@@ -103,33 +113,39 @@
     <div class="if-title">{title}</div>
     <div class="form-row">
       <div class="fg">
-        <label for="tp-name">Name *</label><input
+        <label for="tp-name">{tr('types.name')}</label><input
           id="tp-name"
           class="fi"
+          class:dirty={form.name !== initial.name}
           bind:value={form.name}
           placeholder="C-Prim"
+          autocomplete="off"
         />
       </div>
       <div class="fg">
-        <label for="tp-abbr">Abbreviation</label><input
+        <label for="tp-abbr">{tr('types.abbreviation')}</label><input
           id="tp-abbr"
           class="fi"
+          class:dirty={form.type_x !== initial.type_x}
           bind:value={form.type_x}
           placeholder="CP"
+          autocomplete="off"
         />
       </div>
       <div class="fg">
-        <label for="tp-group">Group</label><input
+        <label for="tp-group">{tr('types.group')}</label><input
           id="tp-group"
           class="fi"
+          class:dirty={form.group_ !== initial.group_}
           bind:value={form.group_}
           placeholder="Primitive"
+          autocomplete="off"
         />
       </div>
     </div>
     <div class="form-actions">
-      <button class="btn btn-g btn-sm" onclick={submit}>Save</button>
-      <button class="btn btn-sm" onclick={cancel}>Cancel</button>
+      <button class="btn btn-g btn-sm" onclick={submit}>{tr('common.save')}</button>
+      <button class="btn btn-sm" onclick={cancel}>{tr('common.cancel')}</button>
     </div>
   </div>
 {/snippet}

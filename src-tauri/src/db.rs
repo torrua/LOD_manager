@@ -352,6 +352,7 @@ pub fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
             UNIQUE(word_id, position)
         );
         CREATE INDEX IF NOT EXISTS idx_def_word_pos ON definitions(word_id, position);
+        CREATE INDEX IF NOT EXISTS idx_def_language ON definitions(language);
 
         CREATE TABLE IF NOT EXISTS keys (
             id       INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -361,6 +362,8 @@ pub fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
             updated  DATETIME DEFAULT CURRENT_TIMESTAMP,
             UNIQUE(word, language)
         );
+        CREATE INDEX IF NOT EXISTS idx_keys_word     ON keys(word);
+        CREATE INDEX IF NOT EXISTS idx_keys_language ON keys(language);
 
         CREATE TABLE IF NOT EXISTS connect_words (
             parent_id INTEGER NOT NULL REFERENCES words(id) ON DELETE CASCADE,
@@ -463,6 +466,11 @@ pub fn add_missing_indexes(conn: &Connection) -> rusqlite::Result<()> {
         CREATE INDEX IF NOT EXISTS idx_words_ev_start         ON words(event_start);
         CREATE INDEX IF NOT EXISTS idx_words_ev_end           ON words(event_end);
         CREATE INDEX IF NOT EXISTS idx_def_word_pos           ON definitions(word_id, position);
+        CREATE INDEX IF NOT EXISTS idx_def_language           ON definitions(language);
+        CREATE INDEX IF NOT EXISTS idx_keys_word              ON keys(word);
+        CREATE INDEX IF NOT EXISTS idx_keys_language          ON keys(language);
+        CREATE INDEX IF NOT EXISTS idx_types_type_x           ON types(type_x);
+        CREATE INDEX IF NOT EXISTS idx_types_group            ON types(\"group\");
         CREATE INDEX IF NOT EXISTS index_parent_id            ON connect_words (parent_id);
         CREATE INDEX IF NOT EXISTS index_child_id             ON connect_words (child_id);
         CREATE INDEX IF NOT EXISTS index_aid                  ON connect_authors (\"AID\");
@@ -712,13 +720,14 @@ pub fn get_word(conn: &Connection, id: i64) -> rusqlite::Result<WordDetail> {
                         'grammar',  NULLIF(COALESCE(CAST(slots AS TEXT), '') || COALESCE(grammar_code, ''), ''),
                         'usage',    usage,
                         'body',     body,
-                        'tags',     case_tags
+                        'tags',     case_tags,
+                        'language', language
                     )
                 ),
                 '[]'
             )
             FROM (
-                SELECT id, position, slots, grammar_code, usage, body, case_tags
+                SELECT id, position, slots, grammar_code, usage, body, case_tags, language
                 FROM definitions
                 WHERE word_id = ?1
                 ORDER BY position
@@ -1078,8 +1087,8 @@ pub fn save_definition(
     let (slots, grammar_code) = split_grammar(data.grammar.as_deref());
     if let Some(did) = id {
         conn.execute(
-            "UPDATE definitions SET slots=?1, grammar_code=?2, usage=?3, body=?4, case_tags=?5, updated=datetime('now') WHERE id=?6",
-            params![slots, grammar_code, data.usage, data.body, data.tags, did],
+            "UPDATE definitions SET slots=?1, grammar_code=?2, usage=?3, body=?4, case_tags=?5, language=COALESCE(?6, language), updated=datetime('now') WHERE id=?7",
+            params![slots, grammar_code, data.usage, data.body, data.tags, data.language, did],
         )?;
     } else {
         let pos: i64 = conn
@@ -1090,8 +1099,8 @@ pub fn save_definition(
             )
             .unwrap_or(0);
         conn.execute(
-            "INSERT INTO definitions (word_id, position, slots, grammar_code, usage, body, case_tags, created, updated)
-             VALUES (?1,?2,?3,?4,?5,?6,?7, datetime('now'), datetime('now'))",
+            "INSERT INTO definitions (word_id, position, slots, grammar_code, usage, body, case_tags, language, created, updated)
+             VALUES (?1,?2,?3,?4,?5,?6,?7, COALESCE(?8, 'en'), datetime('now'), datetime('now'))",
             params![
                 word_id,
                 pos,
@@ -1099,7 +1108,8 @@ pub fn save_definition(
                 grammar_code,
                 data.usage,
                 data.body,
-                data.tags
+                data.tags,
+                data.language
             ],
         )?;
     }

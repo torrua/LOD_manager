@@ -13,6 +13,7 @@
   } from '../store.svelte';
   import ELResults from './ELResults.svelte';
   import Icon from './Icon.svelte';
+  import { t, tUnit } from '../i18n/index.svelte';
 
   // ── Resize ────────────────────────────────────────────────────────────────
   let sbWidth = $state(parseInt(localStorage.getItem('sb-w') || '252'));
@@ -166,16 +167,51 @@
   // Auto-scroll functionality removed - list stays in place
 
   // ── Filter helpers ────────────────────────────────────────────────────────
-  const groups = $derived([...new Set(app.types.map((t) => t.group_ || 'Other'))].sort());
+  const groups = $derived([...new Set(app.types.map((tp) => tp.group_ || 'Other'))].sort());
+  let typeMenuOpen = $state(false);
+  let typeTriggerEl = $state<HTMLButtonElement | undefined>(undefined);
+  let typeMenuTop = $state(0);
+  const typeLabel = $derived(
+    !app.typeFilter
+      ? t('sidebar.allTypes')
+      : app.typeFilter.startsWith('__g__')
+        ? `▶ ${app.typeFilter.slice(5) === 'Other' ? t('sidebar.otherGroup') : app.typeFilter.slice(5)}`
+        : app.typeFilter
+  );
+  function toggleTypeMenu() {
+    if (!typeMenuOpen && typeTriggerEl) {
+      const rect = typeTriggerEl.getBoundingClientRect();
+      typeMenuTop = Math.round(rect.bottom + 4);
+    }
+    typeMenuOpen = !typeMenuOpen;
+  }
+  function selectTypeFilter(val: string) {
+    app.typeFilter = val;
+    typeMenuOpen = false;
+    applyFilter();
+  }
+  $effect(() => {
+    if (!typeMenuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        typeMenuOpen = false;
+        e.stopPropagation();
+      }
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  });
 
   // Single toggle: shows CURRENT mode ('L' or 'E'), plus 'A' badge when auto-switch is enabled
   const modeLabel = $derived(app.searchMode === 'le' ? 'L' : 'E');
   const modeTitle = $derived(
     app.prefs.autoSearchLang
-      ? `Auto-switch (${app.searchMode === 'le' ? 'Loglan→English' : 'English→Loglan'})`
-      : app.searchMode === 'le'
-        ? 'Loglan→English (current)'
-        : 'English→Loglan (current)'
+      ? t('sidebar.modeAuto', {
+          dir: app.searchMode === 'le' ? t('sidebar.dirLE') : t('sidebar.dirEL'),
+        })
+      : t('sidebar.modeCurrent', {
+          dir: app.searchMode === 'le' ? t('sidebar.dirLE') : t('sidebar.dirEL'),
+        })
   );
   const elMode = $derived(app.tab === 'words' && app.searchMode === 'el');
   function toggleMode() {
@@ -219,19 +255,23 @@
     (() => {
       if (app.tab !== 'words') return '';
       if (app.searchMode === 'el') {
-        if (app.elSearching) return 'Searching…';
+        if (app.elSearching) return t('sidebar.searching');
         if (app.elQuery.trim() && app.elResults.length > 0) {
           const n = app.elResults.length;
-          return `${n}${n >= 300 ? '+' : ''} word${n !== 1 ? 's' : ''}`;
+          return t('sidebar.elCount', {
+            count: n,
+            plus: n >= 300 ? '+' : '',
+            word: tUnit('sidebar.word', n),
+          });
         }
         return '';
       }
       // L→E
-      const f = app.filteredWords?.length ?? 0,
-        t = app.words?.length ?? 0;
+      const filteredCount = app.filteredWords?.length ?? 0,
+        totalCount = app.words?.length ?? 0;
       const active = app.searchQ.trim() || app.typeFilter;
-      if (active && f < t) return `${f} / ${t}`;
-      return t > 0 ? t.toLocaleString() : '';
+      if (active && filteredCount < totalCount) return `${filteredCount} / ${totalCount}`;
+      return totalCount > 0 ? totalCount.toLocaleString() : '';
     })()
   );
 
@@ -239,10 +279,10 @@
   const searchVal = $derived(elMode ? app.elQuery : app.searchQ);
   const placeholder = $derived(
     app.tab !== 'words'
-      ? 'Search events…'
+      ? t('sidebar.searchEvents')
       : app.searchMode === 'el'
-        ? 'English keyword…'
-        : 'Prefix… (* wildcard)'
+        ? t('sidebar.searchEnglish')
+        : t('sidebar.searchPrefix')
   );
 
   function handleInput(v: string) {
@@ -276,14 +316,90 @@
             onkeydown={searchKeydown}
           />
           {#if hasQuery}
-            <button class="fi-clr" onclick={clearSearch} title="Clear">
+            <button class="fi-clr" onclick={clearSearch} title={t('sidebar.clear')}>
               <Icon name="close" size={14} />
             </button>
           {/if}
         </div>
 
-        <!-- Compact mode toggle, right of input, only for Words tab -->
+        <!-- Compact type filter & mode toggle, right of input, only for Words tab -->
         {#if app.tab === 'words'}
+          {#if app.searchMode === 'le'}
+            <div class="type-picker">
+              <button
+                type="button"
+                class="type-icon-btn"
+                class:open={typeMenuOpen}
+                class:active={!!app.typeFilter}
+                title={app.typeFilter ? typeLabel : t('sidebar.allTypes')}
+                aria-label={t('sidebar.allTypes')}
+                aria-haspopup="listbox"
+                aria-expanded={typeMenuOpen}
+                bind:this={typeTriggerEl}
+                onclick={toggleTypeMenu}
+              >
+                {#if app.typeFilter}
+                  <span class="type-btn-text">{typeLabel}</span>
+                {:else}
+                  <Icon name="types" size={14} />
+                {/if}
+              </button>
+              {#if typeMenuOpen}
+                <button
+                  type="button"
+                  class="type-backdrop"
+                  aria-label={t('app.close')}
+                  onclick={() => (typeMenuOpen = false)}
+                ></button>
+                <div
+                  class="type-menu"
+                  role="listbox"
+                  aria-label={t('sidebar.allTypes')}
+                  style="top: {typeMenuTop}px; max-height: calc(100vh - {typeMenuTop}px - 0.75rem);"
+                >
+                  <button
+                    type="button"
+                    class="type-opt"
+                    class:on={app.typeFilter === ''}
+                    role="option"
+                    aria-selected={app.typeFilter === ''}
+                    onclick={() => selectTypeFilter('')}
+                  >
+                    {t('sidebar.allTypes')}
+                  </button>
+                  {#each groups as g}
+                    {@const groupVal = `__g__${g}`}
+                    {@const groupTitle = g === 'Other' ? t('sidebar.otherGroup') : g}
+                    <button
+                      type="button"
+                      class="type-opt type-group"
+                      class:on={app.typeFilter === groupVal}
+                      role="option"
+                      aria-selected={app.typeFilter === groupVal}
+                      onclick={() => selectTypeFilter(groupVal)}
+                    >
+                      <span class="type-arrow">▶</span>
+                      <span>{groupTitle}</span>
+                    </button>
+                    <div class="type-grid">
+                      {#each app.types.filter((tp) => (tp.group_ || 'Other') === g) as tp}
+                        <button
+                          type="button"
+                          class="type-opt type-item"
+                          class:on={app.typeFilter === tp.name}
+                          role="option"
+                          aria-selected={app.typeFilter === tp.name}
+                          onclick={() => selectTypeFilter(tp.name)}
+                        >
+                          {tp.name}
+                        </button>
+                      {/each}
+                    </div>
+                  {/each}
+                </div>
+              {/if}
+            </div>
+          {/if}
           <button class="mode-btn" class:el={elMode} title={modeTitle} onclick={toggleMode}>
             <span>{modeLabel}</span>
             {#if app.prefs.autoSearchLang}<span class="mode-auto">A</span>{/if}
@@ -302,9 +418,9 @@
               setPref('elUseLike', false);
               if (app.elQuery) searchEnglishNow();
             }}
-            title="Full-text search across all definition text (FTS5)"
+            title={t('sidebar.ftsTitle')}
           >
-            FTS
+            {t('sidebar.fts')}
           </button>
           <button
             class="el-filter-btn"
@@ -314,9 +430,9 @@
               setPref('elUseKeywords', false);
               if (app.elQuery) searchEnglishNow();
             }}
-            title="Pattern matching with LIKE operator"
+            title={t('sidebar.likeTitle')}
           >
-            LIKE
+            {t('sidebar.like')}
           </button>
           <button
             class="el-filter-btn"
@@ -326,30 +442,10 @@
               setPref('elUseLike', false);
               if (app.elQuery) searchEnglishNow();
             }}
-            title="Search only highlighted «keywords» in definitions"
+            title={t('sidebar.keywordsTitle')}
           >
-            Keywords
+            {t('sidebar.keywords')}
           </button>
-        </div>
-      {/if}
-
-      <!-- Type dropdown — only in L→E words mode -->
-      {#if app.tab === 'words' && app.searchMode === 'le'}
-        <div class="filter-row">
-          <select class="sb-sel" bind:value={app.typeFilter} onchange={() => applyFilter()}>
-            <option value="">All types</option>
-            {#each groups as g}
-              <option value="__g__{g}">▶ {g}</option>
-              {#each app.types.filter((t) => (t.group_ || 'Other') === g) as t}
-                <option value={t.name}>&nbsp;&nbsp;{t.name}</option>
-              {/each}
-            {/each}
-          </select>
-          {#if app.typeFilter}
-            <button class="clr-btn" onclick={clearFilters} title="Clear type filter">
-              <Icon name="close" size={14} />
-            </button>
-          {/if}
         </div>
       {/if}
 
@@ -360,15 +456,12 @@
             <span class="status-count">{statusLine}</span>
           {/if}
           {#if elMode && !app.elFtsReady && app.dbOpen}
-            <span
-              class="fts-warn"
-              title="FTS index not ready — open Tools → Settings → Rebuild FTS"
-            >
-              ⚠ LIKE mode
+            <span class="fts-warn" title={t('sidebar.ftsNotReadyTitle')}>
+              {t('sidebar.likeModeWarn')}
             </span>
           {/if}
           {#if app.typeFilter && app.searchMode === 'le'}
-            <button class="clr-all" onclick={clearFilters}>clear all ×</button>
+            <button class="clr-all" onclick={clearFilters}>{t('sidebar.clearAll')}</button>
           {/if}
         </div>
       {/if}
@@ -397,7 +490,7 @@
         {#if app.searchMode === 'el'}
           <ELResults />
         {:else if !app.filteredWords || app.filteredWords.length === 0}
-          <div class="empty">No words found</div>
+          <div class="empty">{t('sidebar.noWords')}</div>
         {:else}
           <div style="height:{topPad}px;flex-shrink:0"></div>
           {#each app.filteredWords.slice(vStart, vEnd) as w, i (w.id)}
@@ -445,12 +538,12 @@
             {#if ev.annotation}<span class="st">{ev.annotation}</span>{/if}
           </div>
         {:else}
-          <div class="empty">No events</div>
+          <div class="empty">{t('sidebar.noEvents')}</div>
         {/each}
       {:else if app.tab === 'types' || app.tab === 'authors'}
         <div class="sb-redirect">
           <Icon name={app.tab} size={20} />
-          <span>{app.tab === 'types' ? 'Types' : 'Authors'}</span>
+          <span>{app.tab === 'types' ? t('tab.types') : t('tab.authors')}</span>
         </div>
       {/if}
     </div>
@@ -464,7 +557,7 @@
     class:drag={dragging}
     onmousedown={dragStart}
     role="separator"
-    aria-label="Resize sidebar"
+    aria-label={t('sidebar.resizeSidebar')}
     aria-orientation="vertical"
   ></div>
 </aside>
@@ -531,57 +624,155 @@
     align-items: center;
     gap: 0.2rem;
   }
-  .sb-sel {
-    flex: 1;
-    min-width: 0;
-    height: 28px;
-    background: var(--inp-bg);
-    border: 1px solid var(--inp-border);
-    color: var(--sb-text);
-    padding: 0 0.3rem;
-    padding-right: 18px;
-    border-radius: var(--r-md);
-    font-family: inherit;
-    font-size: 0.65rem;
-    outline: none;
-    -webkit-appearance: none;
-    appearance: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0l4 5 4-5z' fill='%23605848'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 6px center;
-    background-size: 6px 4px;
-  }
-  .sb-sel:focus {
-    border-color: var(--gold-d);
-  }
-  .sb-sel option {
-    background: var(--surf2);
-  }
-  .clr-btn {
+  .type-picker {
+    position: relative;
     flex-shrink: 0;
-    width: 28px;
+    display: flex;
+  }
+  .type-icon-btn {
+    flex-shrink: 0;
+    min-width: 28px;
     height: 28px;
+    padding: 0 0.35rem;
+    border-radius: 4px;
+    border: 1px solid var(--inp-border);
+    background: var(--inp-bg);
+    color: var(--sb-text2);
+    font-family: inherit;
+    font-size: 0.6rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 140ms;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.7rem;
-    color: var(--text3);
-    background: transparent;
-    border: 1px solid var(--border);
-    border-radius: var(--r-sm);
-    cursor: pointer;
-    font-family: inherit;
-    transition: all 140ms;
+    max-width: 86px;
+    -webkit-tap-highlight-color: transparent;
   }
-  .clr-btn:hover {
-    color: var(--red);
-    border-color: var(--red-d);
-    background: var(--red-g);
+  .type-icon-btn:hover,
+  .type-icon-btn.open {
+    background: var(--sb-hover);
+    color: var(--sb-text);
+    border-color: var(--gold-d);
+  }
+  .type-icon-btn.active {
+    background: var(--gold-g);
+    border-color: var(--gold-d);
+    color: var(--gold);
+  }
+  .type-btn-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   @media (max-width: 640px) {
-    .clr-btn {
-      width: 36px;
+    .type-icon-btn {
+      min-width: 36px;
       height: 36px;
+      padding: 0 0.45rem;
+      font-size: 0.72rem;
+      max-width: 100px;
+    }
+  }
+  .type-backdrop {
+    position: fixed;
+    inset: 0;
+    background: var(--overlay);
+    border: none;
+    z-index: 205;
+    cursor: default;
+  }
+  .type-menu {
+    position: fixed;
+    left: 0.5rem;
+    right: 0.5rem;
+    overflow-y: auto;
+    background: var(--surf);
+    border: 1px solid var(--border2);
+    border-radius: var(--r-md);
+    box-shadow: 0 8px 24px var(--shd-lg);
+    padding: 0.35rem;
+    z-index: 210;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .type-opt {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border: none;
+    border-radius: var(--r-sm);
+    padding: 0.3rem 0.45rem;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 0.68rem;
+    cursor: pointer;
+    transition:
+      background 100ms,
+      color 100ms;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .type-opt:hover {
+    background: var(--sb-hover);
+  }
+  .type-opt.on {
+    background: var(--gold-g);
+    color: var(--gold);
+    font-weight: 600;
+  }
+  .type-group {
+    margin-top: 0.25rem;
+    padding-top: 0.35rem;
+    border-top: 1px solid var(--border);
+    color: var(--text2);
+    font-weight: 700;
+    font-size: 0.62rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .type-arrow {
+    font-size: 0.5rem;
+    opacity: 0.8;
+  }
+  .type-item {
+    justify-content: center;
+    text-align: center;
+    padding: 0.28rem 0.3rem;
+    background: var(--surf2);
+    border: 1px solid var(--border);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .type-item:hover {
+    border-color: var(--gold-d);
+  }
+  .type-item.on {
+    border-color: var(--gold-d);
+  }
+  .type-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    gap: 4px;
+    padding: 0.15rem 0.1rem 0.25rem;
+  }
+  @media (max-width: 640px) {
+    .type-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .type-opt {
+      padding: 0.42rem 0.5rem;
+      font-size: 0.78rem;
+    }
+    .type-group {
+      font-size: 0.68rem;
+    }
+    .type-item {
+      padding: 0.4rem 0.25rem;
     }
   }
 
@@ -622,10 +813,6 @@
   @media (max-width: 640px) {
     .sb-fi {
       font-size: 1rem;
-      height: 36px;
-    }
-    .sb-sel {
-      font-size: 0.6rem;
       height: 36px;
     }
   }

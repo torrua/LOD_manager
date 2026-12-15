@@ -9,52 +9,42 @@
     selectAffixByName,
   } from '../store.svelte';
   import Icon from './Icon.svelte';
+  import { t } from '../i18n/index.svelte';
+  import type { TranslationKey } from '../i18n/index.svelte';
 
   // ── Tooltip lookup tables ─────────────────────────────────────────────────────
-  const GRAMMAR_TIPS: Record<string, string> = {
-    n: 'Noun',
-    a: 'Adjective',
-    av: 'Adverb',
-    v: 'Verb',
-    va: 'Verb auxiliary',
-    c: 'Conjunction',
-    p: 'Pronoun',
-    pp: 'Preposition',
-    i: 'Interjection',
-    h: 'Honorific',
-    l: 'Letter',
-    ms: 'Mathematical sign',
-    na: 'Name (proper noun)',
-    op: 'Operator',
-    ph: 'Phrase',
-    pm: 'Punctuation mark',
-    voc: 'Vocative',
-    af: 'Affix (combining form)',
-    art: 'Article',
-  };
+  const GRAMMAR_KEYS = new Set([
+    'n',
+    'a',
+    'av',
+    'v',
+    'va',
+    'c',
+    'p',
+    'pp',
+    'i',
+    'h',
+    'l',
+    'ms',
+    'na',
+    'op',
+    'ph',
+    'pm',
+    'voc',
+    'af',
+    'art',
+  ]);
   function grammarTip(code: string): string {
     const m = code.match(/^(\d+)(.+)$/);
     if (m) {
       const num = m[1] ?? '';
       const base = m[2] ?? code;
-      const name = GRAMMAR_TIPS[base] ?? base;
-      return `${num}-place ${name.toLowerCase()}`;
+      const name = GRAMMAR_KEYS.has(base) ? t(`tip.grammar.${base}` as TranslationKey) : base;
+      return t('tip.grammar.places', { num, name: name.toLowerCase() });
     }
-    return GRAMMAR_TIPS[code] ?? code;
+    return GRAMMAR_KEYS.has(code) ? t(`tip.grammar.${code}` as TranslationKey) : code;
   }
-  const TAG_TIPS: Record<string, string> = {
-    B: 'B (beu) — object: patient, part, property',
-    C: 'C (cau) — quantity: amount, value',
-    D: 'D (dio) — direction: recipient, destination',
-    F: 'F (foa) — whole: set, collectivity',
-    G: 'G (goa) — greater in a comparison',
-    J: 'J (jui) — lesser in a comparison',
-    K: 'K (kao) — actor: agent, doer',
-    N: 'N (neu) — condition: field, circumstance',
-    P: 'P (pou) — product: output, purpose',
-    S: 'S (sau) — source: origin, reason, cause',
-    V: 'V (veu) — event: means, route, effect',
-  };
+  const TAG_KEYS = new Set(['B', 'C', 'D', 'F', 'G', 'J', 'K', 'N', 'P', 'S', 'V']);
   function tagsTip(tagStr: string): string {
     return (
       tagStr
@@ -62,33 +52,33 @@
         .replace(/\[|\]/g, '')
         .split('')
         .filter((c) => /[A-Z]/.test(c))
-        .map((c) => TAG_TIPS[c] ?? c)
+        .map((c) => (TAG_KEYS.has(c) ? t(`tip.tag.${c}` as TranslationKey) : c))
         .join('\n')
     );
   }
-  const USAGE_TIPS: Record<string, string> = {
-    le: 'le — specific instance: "the X I have in mind"',
-    lo: 'lo — mass term: X-stuff in general',
-    la: 'la — used as a name',
-    lio: 'lio — used as a number',
-    nu: 'nu — swap 1st & 2nd argument (conversion)',
-    fu: 'fu — move 3rd argument to front',
-    ju: 'ju — move 4th argument to front',
-    po: 'po — event abstraction: "the event of …"',
-    pu: 'pu — property abstraction: "the property of being …"',
-    zo: 'zo — quantity abstraction: "the amount of …"',
-    lopo: 'lopo — mass term of event',
-    lepo: 'lepo — specific event',
-    lopu: 'lopu — mass term of property',
-    lepu: 'lepu — specific property',
-  };
+  const USAGE_KEYS = new Set([
+    'le',
+    'lo',
+    'la',
+    'lio',
+    'nu',
+    'fu',
+    'ju',
+    'po',
+    'pu',
+    'zo',
+    'lopo',
+    'lepo',
+    'lopu',
+    'lepu',
+  ]);
   function usageTip(u: string | null | undefined): string | null {
     if (!u) return null;
     const key = u
       .replace(/[\s—%-].*$/, '')
       .trim()
       .toLowerCase();
-    return USAGE_TIPS[key] ?? null;
+    return USAGE_KEYS.has(key) ? t(`tip.usage.${key}` as TranslationKey) : null;
   }
 
   import { renderBody } from '../text';
@@ -98,7 +88,8 @@
 
   let editingDef = $state<number | null>(null);
   let newDef = $state(false);
-  let defForm = $state({ grammar: '', usage: '', body: '', tags: '' });
+  let defInitial = $state({ grammar: '', usage: '', body: '', tags: '', language: 'en' });
+  let defForm = $state({ grammar: '', usage: '', body: '', tags: '', language: 'en' });
   let confirmDel = $state(false);
   let usedInOpen = $state(true);
   let parentsOpen = $state(true);
@@ -138,13 +129,23 @@
     if (app.readonly) return;
     editingDef = d.id;
     newDef = false;
-    defForm = { grammar: d.grammar || '', usage: d.usage || '', body: d.body, tags: d.tags || '' };
+    const init = {
+      grammar: d.grammar || '',
+      usage: d.usage || '',
+      body: d.body,
+      tags: d.tags || '',
+      language: d.language || 'en',
+    };
+    defInitial = { ...init };
+    defForm = { ...init };
   }
   function startNewDef() {
     if (app.readonly) return;
     newDef = true;
     editingDef = null;
-    defForm = { grammar: '', usage: '', body: '', tags: '' };
+    const init = { grammar: '', usage: '', body: '', tags: '', language: 'en' };
+    defInitial = { ...init };
+    defForm = { ...init };
   }
   function cancelDef() {
     editingDef = null;
@@ -157,6 +158,7 @@
       usage: defForm.usage || null,
       body: defForm.body,
       tags: defForm.tags || null,
+      language: defForm.language.trim() || null,
     });
     editingDef = null;
     newDef = false;
@@ -175,13 +177,13 @@
   // Build visible meta chips once per word change.
   const visibleMeta = $derived(
     [
-      { key: 'type', label: 'Type', val: word.type_name },
-      { key: 'source', label: 'Src', val: word.source },
-      { key: 'year', label: 'Year', val: word.year },
-      { key: 'rank', label: 'Rank', val: word.rank },
-      { key: 'match', label: 'Match', val: word.match_ },
-      { key: 'event', label: 'From', val: word.event_start_name },
-      { key: 'until', label: 'Until', val: word.event_end_name },
+      { key: 'type', label: t('word.meta.type'), val: word.type_name },
+      { key: 'source', label: t('word.meta.source'), val: word.source },
+      { key: 'year', label: t('word.meta.year'), val: word.year },
+      { key: 'rank', label: t('word.meta.rank'), val: word.rank },
+      { key: 'match', label: t('word.meta.match'), val: word.match_ },
+      { key: 'event', label: t('word.meta.event'), val: word.event_start_name },
+      { key: 'until', label: t('word.meta.until'), val: word.event_end_name },
     ].filter((f) => app.prefs.visibleMeta.includes(f.key) && f.val)
   );
 
@@ -230,7 +232,7 @@
       <div class="wd-acts">
         <button
           class="btn btn-ic btn-au"
-          title="Edit word"
+          title={t('word.edit')}
           onclick={() => {
             app.panel = 'word-form';
             app.editing = true;
@@ -238,7 +240,11 @@
         >
           <Icon name="edit" size={app.currentPlatform === 'android' ? 18 : 16} />
         </button>
-        <button class="btn btn-ic btn-r" title="Delete word" onclick={() => (confirmDel = true)}>
+        <button
+          class="btn btn-ic btn-r"
+          title={t('word.delete')}
+          onclick={() => (confirmDel = true)}
+        >
           <Icon name="delete" size={app.currentPlatform === 'android' ? 18 : 16} />
         </button>
       </div>
@@ -260,7 +266,7 @@
   <!-- ── ORIGINS ────────────────────────────────────────────────── -->
   {#if word.origin || word.origin_x}
     <div class="origin-box">
-      <div class="sec-title">Origins</div>
+      <div class="sec-title">{t('word.origins')}</div>
       <div class="origin-text">{word.origin || ''}{word.origin_x ? ` = ${word.origin_x}` : ''}</div>
     </div>
   {/if}
@@ -268,9 +274,9 @@
   <!-- ── DEFINITIONS ───────────────────────────────────────────── -->
   <!-- sec-row: symmetric padding so + Add button has equal space top/bottom from divider line -->
   <div class="sec-row">
-    <span class="sec-title">Definitions</span>
+    <span class="sec-title">{t('word.definitions')}</span>
     {#if !app.readonly}
-      <button class="btn btn-g btn-sm" onclick={startNewDef}>+ Add</button>
+      <button class="btn btn-g btn-sm" onclick={startNewDef}>{t('word.addDef')}</button>
     {/if}
   </div>
 
@@ -281,6 +287,9 @@
       {:else}
         <li class="def-item">
           <div class="def-head">
+            {#if d.language}
+              <span class="def-lang" title={t('word.defLangTitle')}>{d.language}</span>
+            {/if}
             {#if d.usage}
               {@const tip = app.prefs.showTooltips ? usageTip(d.usage) : null}
               <span
@@ -347,7 +356,7 @@
 
   <!-- ── NOTES ──────────────────────────────────────────────────── -->
   {#if word.notes}
-    <div class="sec-row"><span class="sec-title">Notes</span></div>
+    <div class="sec-row"><span class="sec-title">{t('word.notes')}</span></div>
     <div class="notes-text">{word.notes}</div>
   {/if}
 
@@ -355,7 +364,7 @@
   {#if word.used_in.length > 0}
     <div class="sec-row no-rule">
       <button class="sec-toggle" onclick={() => (usedInOpen = !usedInOpen)}>
-        <span class="sec-title">Used In</span>
+        <span class="sec-title">{t('word.usedIn')}</span>
         <span class="sec-cnt">{word.used_in.length}</span>
         <span class="sec-arrow" class:open={usedInOpen}>›</span>
       </button>
@@ -375,7 +384,7 @@
   {#if sortedParents.length > 0}
     <div class="sec-row no-rule">
       <button class="sec-toggle" onclick={() => (parentsOpen = !parentsOpen)}>
-        <span class="sec-title">Parents</span>
+        <span class="sec-title">{t('word.parents')}</span>
         <span class="sec-cnt">{sortedParents.length}</span>
         <span class="sec-arrow" class:open={parentsOpen}>›</span>
       </button>
@@ -395,7 +404,7 @@
   {#if nonUsedChildren.length > 0}
     <div class="sec-row no-rule">
       <button class="sec-toggle" onclick={() => (childrenOpen = !childrenOpen)}>
-        <span class="sec-title">Children</span>
+        <span class="sec-title">{t('word.children')}</span>
         <span class="sec-cnt">{nonUsedChildren.length}</span>
         <span class="sec-arrow" class:open={childrenOpen}>›</span>
       </button>
@@ -419,7 +428,7 @@
     <div
       class="tooltip-popup"
       role="dialog"
-      aria-label="Tooltip"
+      aria-label={t('word.tooltipAria')}
       style="position: fixed; left: {activeTooltip.x}px; top: {activeTooltip.y}px; transform: translate(-50%, -100%);"
       onclick={(e) => {
         e.stopPropagation();
@@ -447,10 +456,10 @@
     tabindex="-1"
   >
     <div class="modal" role="presentation" onclick={(e) => e.stopPropagation()}>
-      <div class="modal-title">Delete "{word.name}"?</div>
-      <p class="modal-body">This will also delete all definitions. Cannot be undone.</p>
+      <div class="modal-title">{t('word.deleteTitle', { name: word.name })}</div>
+      <p class="modal-body">{t('word.deleteBody')}</p>
       <div class="modal-actions">
-        <button class="btn" onclick={() => (confirmDel = false)}>Cancel</button>
+        <button class="btn" onclick={() => (confirmDel = false)}>{t('common.cancel')}</button>
         <button
           class="btn btn-r"
           onclick={() => {
@@ -458,7 +467,7 @@
             deleteWord(word.id);
           }}
         >
-          Delete
+          {t('common.delete')}
         </button>
       </div>
     </div>
@@ -469,25 +478,62 @@
   <div class="def-editor">
     <div class="form-row">
       <div class="fg">
-        <label for="def-grammar">Grammar</label>
-        <input id="def-grammar" class="fi" bind:value={defForm.grammar} placeholder="2a, n, av…" />
+        <label for="def-grammar">{t('def.grammar')}</label>
+        <input
+          id="def-grammar"
+          class="fi"
+          class:dirty={defForm.grammar !== defInitial.grammar}
+          bind:value={defForm.grammar}
+          placeholder={t('def.grammarPh')}
+          autocomplete="off"
+        />
       </div>
       <div class="fg">
-        <label for="def-usage">Usage</label>
-        <input id="def-usage" class="fi" bind:value={defForm.usage} placeholder="% or pu %" />
+        <label for="def-usage">{t('def.usage')}</label>
+        <input
+          id="def-usage"
+          class="fi"
+          class:dirty={defForm.usage !== defInitial.usage}
+          bind:value={defForm.usage}
+          placeholder={t('def.usagePh')}
+          autocomplete="off"
+        />
       </div>
       <div class="fg">
-        <label for="def-tags">Tags</label>
-        <input id="def-tags" class="fi" bind:value={defForm.tags} placeholder="G-J" />
+        <label for="def-tags">{t('def.tags')}</label>
+        <input
+          id="def-tags"
+          class="fi"
+          class:dirty={defForm.tags !== defInitial.tags}
+          bind:value={defForm.tags}
+          placeholder={t('def.tagsPh')}
+          autocomplete="off"
+        />
+      </div>
+      <div class="fg">
+        <label for="def-lang">{t('def.lang')}</label>
+        <input
+          id="def-lang"
+          class="fi"
+          class:dirty={defForm.language !== defInitial.language}
+          bind:value={defForm.language}
+          placeholder={t('def.langPh')}
+          autocomplete="off"
+        />
       </div>
     </div>
     <div class="fg" style="margin-bottom:.5rem">
-      <label for="def-body">Body</label>
-      <textarea id="def-body" class="fta" bind:value={defForm.body} rows="3"></textarea>
+      <label for="def-body">{t('def.body')}</label>
+      <textarea
+        id="def-body"
+        class="fta"
+        class:dirty={defForm.body !== defInitial.body}
+        bind:value={defForm.body}
+        rows="3"></textarea>
     </div>
     <div style="display:flex;gap:.35rem">
-      <button class="btn btn-g btn-sm" onclick={submitDef}>Save</button>
-      <button class="btn btn-sm" onclick={cancelDef}>Cancel</button>
+      <button class="btn btn-g btn-sm" onclick={submitDef}>{t('common.save')}</button>
+      <button class="btn btn-sm" onclick={cancelDef}>{t('common.cancel')}</button>
     </div>
   </div>
 {/snippet}
@@ -598,6 +644,16 @@
     flex-wrap: wrap;
     margin-bottom: 0.12rem;
     min-height: 26px; /* match btn-ic height */
+  }
+  .def-lang {
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text3);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 0 0.25rem;
+    line-height: 1.35;
   }
   .def-usage {
     font-size: var(--fs-sm);

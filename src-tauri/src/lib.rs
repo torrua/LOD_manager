@@ -397,6 +397,7 @@ mod tests {
             usage: Some("verb".to_string()),
             body: "to want".to_string(),
             tags: Some("main".to_string()),
+            language: None,
         };
         db::save_definition(&conn, None, word_id, &def_data).unwrap();
 
@@ -411,6 +412,7 @@ mod tests {
             usage: Some("verb".to_string()),
             body: "to strongly want".to_string(),
             tags: Some("updated".to_string()),
+            language: None,
         };
         db::save_definition(&conn, None, word_id, &updated_def).unwrap();
 
@@ -1061,6 +1063,7 @@ mod tests {
             usage: None,
             body: "original text".to_string(),
             tags: None,
+            language: None,
         };
         db::save_definition(&conn, None, word_id, &def_data).unwrap();
         let def_id: i64 = conn

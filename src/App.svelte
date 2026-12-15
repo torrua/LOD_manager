@@ -2,6 +2,8 @@
   import { onMount } from 'svelte';
   import { openFilePicker, saveFileDialog } from './lib/tauriBridge';
   import { isTauri, isTelegram } from './lib/api';
+  import { i18n, LOCALES, setLocale, t } from './lib/i18n/index.svelte';
+  import type { TranslationKey } from './lib/i18n/index.svelte';
   import {
     app,
     toggleTheme,
@@ -131,7 +133,7 @@
           const dbPath = await getDefaultDbPath();
           await openDb(dbPath);
         } catch (e) {
-          toast(`DB error: ${String(e)}`, 'err');
+          toast(t('toast.dbError', { err: String(e) }), 'err');
         }
       } else {
         const last = getLastDbPath();
@@ -275,11 +277,16 @@
     e.preventDefault();
   }
 
-  const ALL_ITEMS = [
+  const ALL_ITEMS: Array<{
+    tab: Tab;
+    icon: string;
+    labelKey: TranslationKey;
+    action: () => void;
+  }> = [
     {
       tab: 'words' as const,
       icon: 'words',
-      label: 'New Word',
+      labelKey: 'nav.newWordLabel',
       action: () => {
         app.tab = 'words';
         app.panel = 'word-form';
@@ -291,7 +298,7 @@
     {
       tab: 'events' as const,
       icon: 'events',
-      label: 'New Event',
+      labelKey: 'nav.newEventLabel',
       action: () => {
         app.tab = 'events';
         app.panel = 'event-form';
@@ -303,7 +310,7 @@
     {
       tab: 'types' as const,
       icon: 'types',
-      label: 'New Type',
+      labelKey: 'nav.newTypeLabel',
       action: () => {
         app.tab = 'types';
         app.panel = 'types';
@@ -314,7 +321,7 @@
     {
       tab: 'authors' as const,
       icon: 'authors',
-      label: 'New Author',
+      labelKey: 'nav.newAuthorLabel',
       action: () => {
         app.tab = 'authors';
         app.panel = 'authors';
@@ -324,11 +331,11 @@
     },
   ];
   // ── Tab definitions (used in header and mobile bar)
-  const TABS: Array<[string, string, string]> = [
-    ['words', 'words', 'Words'],
-    ['events', 'events', 'Events'],
-    ['types', 'types', 'Types'],
-    ['authors', 'authors', 'Authors'],
+  const TABS: Array<[Tab, string, TranslationKey]> = [
+    ['words', 'words', 'tab.words'],
+    ['events', 'events', 'tab.events'],
+    ['types', 'types', 'tab.types'],
+    ['authors', 'authors', 'tab.authors'],
   ];
 
   // ── Tab switching (from header on desktop) ────────────────────────────────
@@ -416,10 +423,10 @@
     }
   }
   function newLabel() {
-    if (app.tab === 'words') return '＋ Word';
-    if (app.tab === 'events') return '＋ Event';
-    if (app.tab === 'types') return '＋ Type';
-    if (app.tab === 'authors') return '＋ Author';
+    if (app.tab === 'words') return t('nav.newWord');
+    if (app.tab === 'events') return t('nav.newEvent');
+    if (app.tab === 'types') return t('nav.newType');
+    if (app.tab === 'authors') return t('nav.newAuthor');
     return '';
   }
   function handleLogoClick() {
@@ -468,13 +475,13 @@
   <header class="top-bar">
     <!-- Left: logo + back (mobile) -->
     <div class="tbl">
-      <button class="logo" onclick={handleLogoClick} aria-label="Home">
+      <button class="logo" onclick={handleLogoClick} aria-label={t('app.homeAria')}>
         <Icon name="logo" size={20} />
         <span class="logo-text">LOD</span>
       </button>
       {#if app.dbOpen && getActiveEvent()}
         {@const activeEvent = getActiveEvent()}
-        <span class="ev-badge" title="Filtered to: {activeEvent?.name}">
+        <span class="ev-badge" title={t('app.filteredTo', { name: activeEvent?.name ?? '' })}>
           {activeEvent?.annotation || activeEvent?.name}
         </span>
       {/if}
@@ -482,15 +489,15 @@
       {#if app.dbOpen}
         <div class="hdr-sep"></div>
         <nav class="header-tabs">
-          {#each TABS as [t, icon, label]}
+          {#each TABS as [tabKey, icon, labelKey]}
             <button
               class="htab"
-              class:on={app.tab === t}
-              onclick={() => setTab(t as Tab)}
-              title={label}
+              class:on={app.tab === tabKey}
+              onclick={() => setTab(tabKey)}
+              title={t(labelKey)}
             >
               <Icon name={icon} size={15} />
-              <span>{label}</span>
+              <span>{t(labelKey)}</span>
             </button>
           {/each}
         </nav>
@@ -504,7 +511,7 @@
           class="btn btn-ic btn-ghost"
           onclick={goBack}
           disabled={!canGoBack()}
-          title="Back (Alt+←)"
+          title={t('nav.back')}
         >
           <Icon name="arrow-left" size={18} />
         </button>
@@ -512,7 +519,7 @@
           class="btn btn-ic btn-ghost"
           onclick={goForward}
           disabled={!canGoForward()}
-          title="Forward (Alt+→)"
+          title={t('nav.forward')}
         >
           <Icon name="arrow-right" size={18} />
         </button>
@@ -528,7 +535,7 @@
           class="btn btn-ic btn-ghost hide-compact"
           class:btn-active={!app.readonly}
           onclick={toggleReadonly}
-          title={app.readonly ? 'Read-only mode' : 'Edit mode'}
+          title={app.readonly ? t('nav.readonlyMode') : t('nav.editMode')}
         >
           {#if app.readonly}<Icon name="read-mode" size={18} />{:else}<Icon
               name="edit-mode"
@@ -536,14 +543,18 @@
             />{/if}
         </button>
       {/if}
-      <button class="btn btn-ic btn-ghost hide-compact" onclick={toggleTheme} title="Toggle theme">
+      <button
+        class="btn btn-ic btn-ghost hide-compact"
+        onclick={toggleTheme}
+        title={t('nav.toggleTheme')}
+      >
         <Icon name="theme" size={18} />
       </button>
       <button
         class="btn btn-ic btn-ghost hide-compact"
         class:btn-active={app.toolsOpen}
         onclick={() => (app.toolsOpen = !app.toolsOpen)}
-        title="Tools & Settings"
+        title={t('nav.toolsSettings')}
       >
         <Icon name="settings" size={18} />
       </button>
@@ -554,16 +565,16 @@
     <div class="no-db">
       <div class="no-db-inner">
         <div class="no-db-icon"><Icon name="words" size={64} /></div>
-        <h1>Loglan Online Dictionary</h1>
+        <h1>{t('app.title')}</h1>
         {#if !isTauri}
-          <p>Connecting to LOD server…</p>
+          <p>{t('app.connecting')}</p>
           <div class="no-db-btns">
-            <button class="btn btn-au btn-lg" onclick={initWebMode}>Reconnect</button>
+            <button class="btn btn-au btn-lg" onclick={initWebMode}>{t('app.reconnect')}</button>
           </div>
         {:else if app.currentPlatform === 'android'}
-          <p>Database is loading…</p>
+          <p>{t('app.dbLoading')}</p>
           <p style="font-size:0.7rem;color:var(--text2);margin-top:0.5rem">
-            If this screen persists, tap the button below to import dictionary data.
+            {t('app.dbLoadingHint')}
           </p>
           <div class="no-db-btns">
             <button
@@ -580,39 +591,50 @@
                 })();
               }}
             >
-              Retry / Import
+              {t('app.retryImport')}
             </button>
           </div>
         {:else}
-          <p>Open an existing database or create a new one.</p>
+          <p>{t('app.noDbPrompt')}</p>
           <div class="no-db-btns">
             <button
               class="btn btn-au btn-lg"
               onclick={async () => {
                 const p = await openFilePicker({
-                  title: 'Open LOD Database',
+                  title: t('app.openDbTitle'),
                   filters: [{ name: 'SQLite', extensions: ['db', 'sqlite', 'sqlite3'] }],
                 });
                 if (p) await openDb(p as string).catch((e) => toast(String(e), 'err'));
               }}
             >
-              Open DB
+              {t('app.openDb')}
             </button>
             <button
               class="btn btn-g btn-lg"
               onclick={async () => {
                 const p = await saveFileDialog({
-                  title: 'Create New Database',
+                  title: t('app.createDbTitle'),
                   defaultPath: 'loglan.db',
                   filters: [{ name: 'SQLite', extensions: ['db'] }],
                 });
                 if (p) await createDb(p).catch((e) => toast(String(e), 'err'));
               }}
             >
-              New DB
+              {t('app.newDb')}
             </button>
           </div>
         {/if}
+        <div class="no-db-langs" role="group" aria-label={t('tools.set.languageLabel')}>
+          {#each LOCALES as loc}
+            <button
+              class="btn btn-sm"
+              class:btn-au={i18n.locale === loc.code}
+              onclick={() => setLocale(loc.code)}
+            >
+              {loc.nativeName}
+            </button>
+          {/each}
+        </div>
       </div>
     </div>
   {:else}
@@ -643,7 +665,7 @@
         type="button"
         onmousedown={mobileSplitStart}
         ontouchstart={mobileSplitStart}
-        aria-label="Resize panels"
+        aria-label={t('app.resizePanels')}
       ></button>
 
       <!-- Desktop main / Mobile bottom pane (word detail) -->
@@ -663,13 +685,13 @@
               {/if}
             </div>
             {#if app.tab === 'events'}
-              <h3>Select an event</h3>
+              <h3>{t('empty.selectEvent')}</h3>
             {:else if app.tab === 'types'}
-              <h3>Types</h3>
+              <h3>{t('empty.types')}</h3>
             {:else if app.tab === 'authors'}
-              <h3>Authors</h3>
+              <h3>{t('empty.authors')}</h3>
             {:else}
-              <h3>Select a word</h3>
+              <h3>{t('empty.selectWord')}</h3>
             {/if}
           </div>
         {:else if app.panel === 'word' && app.curWord}
@@ -693,7 +715,7 @@
       <!-- Utility buttons only on mobile -->
       <div class="mb-inner">
         {#if canNew}
-          <button class="mb-btn mb-add" onclick={handleNew} title="New">
+          <button class="mb-btn mb-add" onclick={handleNew} title={t('nav.new')}>
             <Icon name="plus" size={18} />
           </button>
           <div class="mb-spacer"></div>
@@ -704,7 +726,7 @@
               class="mb-btn"
               class:mb-on={!app.readonly}
               onclick={toggleReadonly}
-              title={app.readonly ? 'Read-only mode' : 'Edit mode'}
+              title={app.readonly ? t('nav.readonlyMode') : t('nav.editMode')}
             >
               {#if app.readonly}<Icon name="read-mode" size={18} />{:else}<Icon
                   name="edit-mode"
@@ -712,14 +734,14 @@
                 />{/if}
             </button>
           {/if}
-          <button class="mb-btn" onclick={toggleTheme} title="Theme">
+          <button class="mb-btn" onclick={toggleTheme} title={t('nav.theme')}>
             <Icon name="theme" size={18} />
           </button>
           <button
             class="mb-btn"
             class:mb-on={app.toolsOpen}
             onclick={() => (app.toolsOpen = !app.toolsOpen)}
-            title="Tools"
+            title={t('nav.tools')}
           >
             <Icon name="settings" size={18} />
           </button>
@@ -730,11 +752,14 @@
 
   <!-- ── NEW ITEM BOTTOM SHEET (compact mode) ── -->
   {#if newSheetOpen}
-    <button class="sheet-backdrop" onclick={() => (newSheetOpen = false)} aria-label="Close"
+    <button
+      class="sheet-backdrop"
+      onclick={() => (newSheetOpen = false)}
+      aria-label={t('app.close')}
     ></button>
     <div class="new-sheet">
       <div class="sheet-handle"></div>
-      <div class="sheet-title">Create new…</div>
+      <div class="sheet-title">{t('app.createNewTitle')}</div>
       {#each sheetItems as item}
         <button
           class="sheet-item"
@@ -744,7 +769,7 @@
           }}
         >
           <span class="sheet-item-icon"><Icon name={item.icon} size={20} /></span>
-          <span class="sheet-item-label">{item.label}</span>
+          <span class="sheet-item-label">{t(item.labelKey)}</span>
         </button>
       {/each}
     </div>
@@ -754,30 +779,36 @@
   {#if app.debugVisible}
     <div class="debug-panel">
       <div class="debug-header">
-        <span class="debug-title">Debug Log</span>
-        <button class="debug-btn" onclick={() => (app.debugLog = [])}>Clear</button>
-        <button class="debug-btn" onclick={() => (app.debugVisible = false)}>Hide</button>
+        <span class="debug-title">{t('debug.title')}</span>
+        <button class="debug-btn" onclick={() => (app.debugLog = [])}>{t('debug.clear')}</button>
+        <button class="debug-btn" onclick={() => (app.debugVisible = false)}>
+          {t('debug.hide')}
+        </button>
       </div>
       <div class="debug-content">
         {#if app.debugLog.length === 0 && !app.impResult}
-          <div class="debug-line" style="opacity: 0.6">No debug events yet.</div>
+          <div class="debug-line" style="opacity: 0.6">{t('debug.empty')}</div>
         {/if}
         {#each app.debugLog as line}
           <div class="debug-line">{line}</div>
         {/each}
         {#if app.impResult}
           <div class="debug-section">
-            <div class="debug-line debug-section-title">Import Result</div>
-            <div class="debug-line">Words: {app.impResult.words}</div>
-            <div class="debug-line">Definitions: {app.impResult.definitions}</div>
-            <div class="debug-line">Events: {app.impResult.events}</div>
-            <div class="debug-line">Types: {app.impResult.types}</div>
-            <div class="debug-line">Authors: {app.impResult.authors}</div>
-            <div class="debug-line">Settings: {app.impResult.settings}</div>
-            <div class="debug-line">Errors: {app.impResult.errors}</div>
-            <div class="debug-line">Skipped rows: {app.impResult.skipped_rows}</div>
+            <div class="debug-line debug-section-title">{t('debug.importResult')}</div>
+            <div class="debug-line">{t('debug.words', { count: app.impResult.words })}</div>
+            <div class="debug-line">
+              {t('debug.definitions', { count: app.impResult.definitions })}
+            </div>
+            <div class="debug-line">{t('debug.events', { count: app.impResult.events })}</div>
+            <div class="debug-line">{t('debug.types', { count: app.impResult.types })}</div>
+            <div class="debug-line">{t('debug.authors', { count: app.impResult.authors })}</div>
+            <div class="debug-line">{t('debug.settings', { count: app.impResult.settings })}</div>
+            <div class="debug-line">{t('debug.errors', { count: app.impResult.errors })}</div>
+            <div class="debug-line">
+              {t('debug.skippedRows', { count: app.impResult.skipped_rows })}
+            </div>
             {#if app.impResult.messages.length > 0}
-              <div class="debug-line debug-section-title">Messages:</div>
+              <div class="debug-line debug-section-title">{t('debug.messages')}</div>
               {#each app.impResult.messages as msg}
                 <div class="debug-line">{msg}</div>
               {/each}
@@ -819,6 +850,7 @@
   }
 
   :global([data-theme='dark']) {
+    color-scheme: dark;
     --bg: #0d0c09;
     --surf: #141210;
     --surf2: #1a1815;
@@ -856,6 +888,7 @@
     /* ─ Design system tokens live in :root (see below) ─ */
   }
   :global([data-theme='light']) {
+    color-scheme: light;
     --bg: #f0ebe0;
     --surf: #faf6ee;
     --surf2: #f3ede2;
@@ -1058,8 +1091,22 @@
     min-height: 64px;
     resize: vertical;
   }
-  :global(.fi:focus, .fsel:focus, .fta:focus) {
+  :global(.fi.dirty, .fsel.dirty, .fta.dirty) {
     border-color: var(--gold-d);
+  }
+  :global(.fi:focus, .fsel:focus, .fta:focus) {
+    border-color: var(--gold);
+  }
+  :global(input:-webkit-autofill),
+  :global(input:-webkit-autofill:hover),
+  :global(input:-webkit-autofill:focus),
+  :global(textarea:-webkit-autofill),
+  :global(select:-webkit-autofill) {
+    -webkit-text-fill-color: var(--text);
+    -webkit-box-shadow: 0 0 0 1000px var(--inp-bg) inset;
+    box-shadow: 0 0 0 1000px var(--inp-bg) inset;
+    caret-color: var(--text);
+    transition: background-color 5000s ease-in-out 0s;
   }
   :global(.fsel) {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%238a7e6c'/%3E%3C/svg%3E");
@@ -1593,6 +1640,12 @@
     gap: 0.5rem;
     justify-content: center;
     flex-wrap: wrap;
+  }
+  .no-db-langs {
+    display: flex;
+    gap: 0.4rem;
+    justify-content: center;
+    margin-top: 1.25rem;
   }
 
   /* ── Desktop workspace: sidebar left, main right ── */

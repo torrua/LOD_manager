@@ -2,6 +2,7 @@
 <script lang="ts">
   import { app, selectWord } from '../store.svelte';
   import { esc } from '../text';
+  import { t as tr } from '../i18n/index.svelte';
 
   /**
    * Format snippet text for E→L search results:
@@ -62,9 +63,10 @@
 
 <div class="el-root">
   {#if app.elSearching}
-    <div class="el-status">Searching…</div>
+    <div class="el-status">{tr('el.searching')}</div>
   {:else if app.elQuery.trim() && results.length === 0}
-    <div class="el-status empty">No results for "<span>{app.elQuery}</span>"</div>
+    {@const parts = tr('el.noResults', { query: '\u0000' }).split('\u0000')}
+    <div class="el-status empty">{parts[0]}<span>{app.elQuery}</span>{parts[1] ?? ''}</div>
   {:else if results.length > 0}
     {#each results as r (r.word_id)}
       <div
@@ -100,7 +102,7 @@
     {/each}
 
     {#if hasMore}
-      <div class="el-more">Showing first 300 results — refine your query</div>
+      <div class="el-more">{tr('el.moreResults')}</div>
     {/if}
   {/if}
 </div>
