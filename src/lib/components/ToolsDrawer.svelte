@@ -1,7 +1,7 @@
 <script lang="ts">
   import { openFilePicker, saveFileDialog, getAppVersion } from '../tauriBridge';
-  import { isTauri } from '../api';
-  import { getApiBase, setCustomApiBase } from '../api/httpAdapter';
+  import { isRemoteApiMode, isTauri, setRemoteApiMode } from '../api';
+  import { getApiBase, getApiToken, setApiToken, setCustomApiBase } from '../api/httpAdapter';
   import Icon from './Icon.svelte';
   import {
     app,
@@ -45,12 +45,21 @@
   let convRunning = $state(false);
   let convResult = $state<ImportResult | null>(null);
 
-  // ── Custom API base for web/TMA mode ─────────────────────────────────────
+  // ── Custom API base & token for web/TMA or Desktop remote mode ───────────
   let customApiInput = $state(getApiBase());
+  let apiTokenInput = $state(getApiToken());
   async function saveCustomApi() {
     setCustomApiBase(customApiInput);
+    setApiToken(apiTokenInput);
+    if (isTauri) {
+      setRemoteApiMode(Boolean(customApiInput.trim()));
+    }
     toast(t('toast.apiUpdated'), 'ok');
     await openDb('');
+  }
+  function switchToLocalDb() {
+    setRemoteApiMode(false);
+    closeDb();
   }
 
   async function pickImport() {
@@ -486,14 +495,14 @@
             </p>
           </div>
         {/if}
-        {#if !isTauri}
-          <div class="db-maintenance" style="margin-top:1rem">
-            <div class="sg-title" style="font-size:var(--fs-sm);margin-bottom:.4rem">
-              {t('tools.db.apiServer')}
-            </div>
-            <p class="td-hint" style="margin-bottom:.4rem">
-              {t('tools.db.apiHint')}
-            </p>
+        <div class="db-maintenance" style="margin-top:1rem">
+          <div class="sg-title" style="font-size:var(--fs-sm);margin-bottom:.4rem">
+            {t('tools.db.apiServer')}
+          </div>
+          <p class="td-hint" style="margin-bottom:.4rem">
+            {t('tools.db.apiHint')}
+          </p>
+          <div style="display:flex;flex-direction:column;gap:.35rem">
             <div style="display:flex;gap:.35rem">
               <input
                 type="text"
@@ -504,8 +513,19 @@
               />
               <button class="btn btn-au btn-sm" onclick={saveCustomApi}>{t('common.save')}</button>
             </div>
+            <input
+              type="password"
+              class="conv-dir-input"
+              placeholder="API Token (Bearer, optional for read-only)"
+              bind:value={apiTokenInput}
+            />
+            {#if isTauri && isRemoteApiMode()}
+              <button class="btn btn-g btn-sm" onclick={switchToLocalDb}>
+                {t('tools.db.openDb')}
+              </button>
+            {/if}
           </div>
-        {/if}
+        </div>
       {:else}
         {#if app.currentPlatform === 'android'}
           <p class="td-hint">{t('app.dbLoading')}</p>
@@ -514,6 +534,31 @@
           <div class="td-acts">
             <button class="btn btn-au btn-lg" onclick={handleSwitch}>{t('tools.db.openDb')}</button>
             <button class="btn btn-g btn-lg" onclick={handleNew}>{t('tools.db.newDb')}</button>
+          </div>
+          <div class="db-maintenance" style="margin-top:1rem">
+            <div class="sg-title" style="font-size:var(--fs-sm);margin-bottom:.4rem">
+              {t('tools.db.apiServer')}
+            </div>
+            <div style="display:flex;flex-direction:column;gap:.35rem">
+              <div style="display:flex;gap:.35rem">
+                <input
+                  type="text"
+                  class="conv-dir-input"
+                  style="flex:1"
+                  placeholder="https://api-domain.com"
+                  bind:value={customApiInput}
+                />
+                <button class="btn btn-au btn-sm" onclick={saveCustomApi}>
+                  {t('common.save')}
+                </button>
+              </div>
+              <input
+                type="password"
+                class="conv-dir-input"
+                placeholder="API Token (Bearer, optional for read-only)"
+                bind:value={apiTokenInput}
+              />
+            </div>
           </div>
         {/if}
       {/if}

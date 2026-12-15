@@ -11,6 +11,129 @@ import type {
 import type { DataAdapter, GetWordsParams } from './types';
 import { getCached, setCached } from './cache';
 
+interface ApiPaginated<T> {
+  total: number;
+  count: number;
+  limit: number;
+  offset: number;
+  data: T[];
+}
+
+interface ApiType {
+  id: number;
+  type_: string;
+  type_x: string;
+  group: string;
+}
+
+interface ApiAuthor {
+  id: number;
+  abbreviation: string;
+  full_name: string | null;
+  notes: string | null;
+}
+
+interface ApiEvent {
+  id: number;
+  event_id: number;
+  name: string;
+  date: string | null;
+  definition: string;
+  annotation: string;
+  suffix: string;
+}
+
+interface ApiDefinition {
+  id: number;
+  position: number;
+  body: string;
+  usage: string | null;
+  grammar_code: string | null;
+  slots: number | null;
+  case_tags: string | null;
+  language: string | null;
+  grammar?: string | null;
+}
+
+interface ApiWordRef {
+  id: number;
+  name: string;
+}
+
+interface ApiWordDetailed {
+  id: number;
+  name: string;
+  type_id: number;
+  origin: string | null;
+  origin_x: string | null;
+  match: string | null;
+  rank: string | null;
+  year: number | null;
+  notes: Record<string, unknown> | null;
+  type?: ApiType | null;
+  event_start?: ApiEvent | null;
+  event_end?: ApiEvent | null;
+  authors?: ApiAuthor[];
+  definitions?: ApiDefinition[];
+  derivatives?: ApiWordRef[];
+  parents?: ApiWordRef[];
+  djifoa?: ApiWordRef[];
+  complexes?: ApiWordRef[];
+}
+
+interface ApiSetting {
+  id: number;
+  date: string;
+  db_version: number;
+  last_word_id: number;
+  db_release: string;
+}
+
+function mapWordDetail(w: ApiWordDetailed): WordDetail {
+  return {
+    id: w.id,
+    name: w.name,
+    type_name: w.type?.type_ ?? null,
+    type_id: w.type_id ?? w.type?.id ?? null,
+    source: w.authors?.map((a) => a.abbreviation).join(', ') || null,
+    year: w.year !== null && w.year !== undefined ? String(w.year) : null,
+    rank: w.rank ?? null,
+    match_: w.match ?? null,
+    origin: w.origin ?? null,
+    origin_x: w.origin_x ?? null,
+    notes: w.notes ? JSON.stringify(w.notes) : null,
+    event_start_name: w.event_start?.name ?? null,
+    event_end_name: w.event_end?.name ?? null,
+    affixes: (w.djifoa ?? []).map((d) => d.name),
+    spellings: [],
+    definitions: (w.definitions ?? []).map((d) => ({
+      id: d.id,
+      position: d.position,
+      grammar:
+        d.grammar ||
+        (d.slots !== null || d.grammar_code ? `${d.slots ?? ''}${d.grammar_code ?? ''}` : null),
+      usage: d.usage ?? null,
+      body: d.body,
+      tags: d.case_tags ?? null,
+      language: d.language ?? null,
+    })),
+    used_in: (w.complexes ?? []).map((c) => c.name),
+    parents: (w.parents ?? []).map((p) => p.name),
+    children: (w.derivatives ?? []).map((c) => c.name),
+  };
+}
+
+function mapEvent(e: ApiEvent): EventItem {
+  return {
+    id: e.event_id,
+    name: e.name,
+    date: e.date,
+    annotation: e.annotation,
+    suffix: e.suffix,
+    notes: e.definition,
+  };
+}
+
 export function getApiBase(): string {
   if (typeof window !== 'undefined') {
     const custom = localStorage.getItem('lod_api_url');
@@ -30,6 +153,23 @@ export function setCustomApiBase(url: string) {
   }
 }
 
+export function getApiToken(): string {
+  if (typeof window !== 'undefined') {
+    return localStorage.getItem('lod_api_token') ?? '';
+  }
+  return '';
+}
+
+export function setApiToken(token: string) {
+  if (typeof window !== 'undefined') {
+    if (token.trim()) {
+      localStorage.setItem('lod_api_token', token.trim());
+    } else {
+      localStorage.removeItem('lod_api_token');
+    }
+  }
+}
+
 function getAuthHeaders(): Record<string, string> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -39,6 +179,11 @@ function getAuthHeaders(): Record<string, string> {
     const initData = window.Telegram.WebApp.initData;
     headers['X-Telegram-Init-Data'] = initData;
     headers['Authorization'] = `tma ${initData}`;
+  } else {
+    const token = getApiToken();
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
   }
 
   return headers;
@@ -65,10 +210,10 @@ export class HttpAdapter implements DataAdapter {
     if (!res.ok) {
       let errText = `HTTP error ${res.status}`;
       try {
-        const errJson = (await res.json()) as { error?: string };
-        if (errJson.error) errText = errJson.error;
+        const errJson = (await res.json()) as { detail?: string; error?: string };
+        if (errJson.detail) errText = errJson.detail;
+        else if (errJson.error) errText = errJson.error;
       } catch {
-        // Fallback to text
         try {
           const t = await res.text();
           if (t) errText = t;
@@ -79,6 +224,10 @@ export class HttpAdapter implements DataAdapter {
       throw new Error(errText);
     }
 
+    if (res.status === 204) {
+      return undefined as T;
+    }
+
     return res.json() as Promise<T>;
   }
 
@@ -86,11 +235,9 @@ export class HttpAdapter implements DataAdapter {
   async getWords(params?: GetWordsParams): Promise<WordListItem[]> {
     const cacheKey = `words_ev_${params?.eventId ?? 'all'}`;
 
-    // For full word lists without query filter, apply SWR caching
     if (!params?.q && !params?.typeFilter) {
       const cached = await getCached<WordListItem[]>(cacheKey);
 
-      // Trigger background revalidation
       const fetchPromise = this.fetchWordsFromApi(params)
         .then(async (fresh) => {
           await setCached(cacheKey, fresh);
@@ -105,11 +252,9 @@ export class HttpAdapter implements DataAdapter {
         });
 
       if (cached && cached.length > 0) {
-        // Return stale data immediately, revalidation runs in background
         return cached;
       }
 
-      // If no cache, wait for network
       return fetchPromise;
     }
 
@@ -117,22 +262,51 @@ export class HttpAdapter implements DataAdapter {
   }
 
   private async fetchWordsFromApi(params?: GetWordsParams): Promise<WordListItem[]> {
-    const query = new URLSearchParams();
-    if (params?.q) query.set('q', params.q);
-    if (params?.typeFilter) query.set('typeFilter', params.typeFilter);
-    if (params?.eventId !== undefined && params?.eventId !== null) {
-      query.set('eventId', String(params.eventId));
+    const baseQuery = new URLSearchParams({ detailed: 'true', limit: '500' });
+    if (params?.q) {
+      baseQuery.set(
+        'name',
+        params.q.includes('*') || params.q.includes('?') ? params.q : `${params.q}*`
+      );
     }
-    const qStr = query.toString();
-    const path = `/api/v1/words${qStr ? `?${qStr}` : ''}`;
-    const items = await this.request<WordListItem[]>(path);
-    return Array.isArray(items) ? items : [];
+    if (params?.typeFilter) {
+      if (params.typeFilter.startsWith('__g__')) {
+        baseQuery.set('group', params.typeFilter.slice(5));
+      } else {
+        baseQuery.set('type', params.typeFilter);
+      }
+    }
+    if (params?.eventId !== undefined && params?.eventId !== null) {
+      baseQuery.set('event_id', String(params.eventId));
+    }
+
+    const allItems: WordListItem[] = [];
+    let offset = 0;
+    while (true) {
+      baseQuery.set('offset', String(offset));
+      const page = await this.request<ApiPaginated<ApiWordDetailed>>(
+        `/api/v2/words?${baseQuery.toString()}`
+      );
+      const batch = page.data ?? [];
+      for (const w of batch) {
+        allItems.push({
+          id: w.id,
+          name: w.name,
+          type_name: w.type?.type_ ?? null,
+          def_count: w.definitions?.length ?? 0,
+        });
+      }
+      offset += batch.length;
+      if (batch.length === 0 || offset >= page.total) break;
+    }
+    return allItems;
   }
 
   async getWord(id: number): Promise<WordDetail> {
     const cacheKey = `word_${id}`;
     try {
-      const detail = await this.request<WordDetail>(`/api/v1/words/${id}`);
+      const raw = await this.request<ApiWordDetailed>(`/api/v2/words/${id}`);
+      const detail = mapWordDetail(raw);
       await setCached(cacheKey, detail);
       return detail;
     } catch (e) {
@@ -145,8 +319,8 @@ export class HttpAdapter implements DataAdapter {
   async getEvents(): Promise<EventItem[]> {
     const cacheKey = 'events_list';
     try {
-      const events = await this.request<EventItem[]>('/api/v1/events');
-      const list = Array.isArray(events) ? events : [];
+      const page = await this.request<ApiPaginated<ApiEvent>>('/api/v2/events?limit=500');
+      const list = (page.data ?? []).map(mapEvent);
       await setCached(cacheKey, list);
       return list;
     } catch {
@@ -158,11 +332,11 @@ export class HttpAdapter implements DataAdapter {
 
   async getEventWords(eventId: number): Promise<[string[], string[]]> {
     try {
-      const data = await this.request<[string[], string[]]>(`/api/v1/events/${eventId}/words`);
-      if (Array.isArray(data) && Array.isArray(data[0]) && Array.isArray(data[1])) {
-        return data;
-      }
-      return [[], []];
+      const data = await this.request<{
+        appeared: Array<{ name: string }>;
+        deprecated: Array<{ name: string }>;
+      }>(`/api/v2/events/${eventId}/words`);
+      return [(data.appeared ?? []).map((w) => w.name), (data.deprecated ?? []).map((w) => w.name)];
     } catch (e) {
       console.warn(`Failed to fetch event words for event ${eventId}:`, e);
       return [[], []];
@@ -172,8 +346,14 @@ export class HttpAdapter implements DataAdapter {
   async getTypes(): Promise<TypeItem[]> {
     const cacheKey = 'types_list';
     try {
-      const types = await this.request<TypeItem[]>('/api/v1/types');
-      const list = Array.isArray(types) ? types : [];
+      const page = await this.request<ApiPaginated<ApiType>>('/api/v2/types?limit=500');
+      const list: TypeItem[] = (page.data ?? []).map((t) => ({
+        id: t.id,
+        name: t.type_,
+        type_x: t.type_x,
+        group_: t.group,
+        word_count: 0,
+      }));
       await setCached(cacheKey, list);
       return list;
     } catch {
@@ -186,8 +366,14 @@ export class HttpAdapter implements DataAdapter {
   async getAuthors(): Promise<AuthorItem[]> {
     const cacheKey = 'authors_list';
     try {
-      const authors = await this.request<AuthorItem[]>('/api/v1/authors');
-      const list = Array.isArray(authors) ? authors : [];
+      const page = await this.request<ApiPaginated<ApiAuthor>>('/api/v2/authors?limit=500');
+      const list: AuthorItem[] = (page.data ?? []).map((a) => ({
+        id: a.id,
+        initials: a.abbreviation,
+        full_name: a.full_name,
+        notes: a.notes,
+        word_count: 0,
+      }));
       await setCached(cacheKey, list);
       return list;
     } catch {
@@ -201,56 +387,76 @@ export class HttpAdapter implements DataAdapter {
     const query = new URLSearchParams({
       query: params.query,
       use_like: String(params.use_like),
-      use_keywords_only: String(params.use_keywords_only),
+      use_keywords: String(params.use_keywords_only),
       limit: String(params.limit || 300),
     });
-    return this.request<ELResult[]>(`/api/v1/search/english?${query.toString()}`);
+    const page = await this.request<ApiPaginated<ELResult>>(`/api/v2/search?${query.toString()}`);
+    return page.data ?? [];
   }
 
   async saveWord(id: number | null, data: object): Promise<WordDetail> {
-    const method = id ? 'PUT' : 'POST';
-    const path = id ? `/api/v1/words/${id}` : '/api/v1/words';
-    const detail = await this.request<WordDetail>(path, {
+    const method = id ? 'PATCH' : 'POST';
+    const path = id ? `/api/v2/words/${id}` : '/api/v2/words';
+    const saved = await this.request<{ id: number }>(path, {
       method,
       body: JSON.stringify(data),
     });
-    if (id) {
-      await setCached(`word_${id}`, detail);
-    }
-    return detail;
+    return this.getWord(saved.id);
   }
 
   async deleteWord(id: number): Promise<void> {
-    await this.request<void>(`/api/v1/words/${id}`, {
+    await this.request<void>(`/api/v2/words/${id}`, {
       method: 'DELETE',
     });
   }
 
   async saveDefinition(id: number | null, wordId: number, data: object): Promise<WordDetail> {
-    const method = id ? 'PUT' : 'POST';
-    const path = id
-      ? `/api/v1/words/${wordId}/definitions/${id}`
-      : `/api/v1/words/${wordId}/definitions`;
-    const detail = await this.request<WordDetail>(path, {
+    const method = id ? 'PATCH' : 'POST';
+    const path = id ? `/api/v2/definitions/${id}` : `/api/v2/words/${wordId}/definitions`;
+    await this.request<unknown>(path, {
       method,
       body: JSON.stringify(data),
     });
-    await setCached(`word_${wordId}`, detail);
-    return detail;
+    return this.getWord(wordId);
   }
 
   async deleteDefinition(id: number, wordId: number): Promise<WordDetail> {
-    const detail = await this.request<WordDetail>(`/api/v1/words/${wordId}/definitions/${id}`, {
+    await this.request<void>(`/api/v2/definitions/${id}`, {
       method: 'DELETE',
     });
-    await setCached(`word_${wordId}`, detail);
-    return detail;
+    return this.getWord(wordId);
   }
 
   async getDbStats(): Promise<DbStats> {
     const cacheKey = 'db_stats';
     try {
-      const stats = await this.request<DbStats>('/api/v1/stats');
+      const [words, defs, events, types, authors, settings] = await Promise.all([
+        this.request<ApiPaginated<unknown>>('/api/v2/words?limit=1'),
+        this.request<ApiPaginated<unknown>>('/api/v2/definitions?limit=1'),
+        this.request<ApiPaginated<unknown>>('/api/v2/events?limit=1'),
+        this.request<ApiPaginated<unknown>>('/api/v2/types?limit=1'),
+        this.request<ApiPaginated<unknown>>('/api/v2/authors?limit=1'),
+        this.request<ApiPaginated<ApiSetting>>('/api/v2/settings?limit=10'),
+      ]);
+      const latest = settings.data?.[0];
+      const stats: DbStats = {
+        db_path:
+          this.base || (typeof window !== 'undefined' ? window.location.origin : 'Remote API'),
+        word_count: words.total ?? 0,
+        definition_count: defs.total ?? 0,
+        event_count: events.total ?? 0,
+        type_count: types.total ?? 0,
+        author_count: authors.total ?? 0,
+        affix_count: 0,
+        spelling_count: 0,
+        settings: latest
+          ? [
+              { key: 'db_version', value: String(latest.db_version) },
+              { key: 'db_release', value: latest.db_release },
+              { key: 'last_word_id', value: String(latest.last_word_id) },
+            ]
+          : [],
+      };
       await setCached(cacheKey, stats);
       return stats;
     } catch {
@@ -272,33 +478,30 @@ export class HttpAdapter implements DataAdapter {
   }
 
   async checkAdminStatus(): Promise<boolean> {
-    try {
-      const res = await this.request<{ is_admin?: boolean }>('/api/v1/auth/me');
-      return Boolean(res?.is_admin);
-    } catch {
-      return false;
-    }
+    if (typeof window === 'undefined') return false;
+    return Boolean(window.Telegram?.WebApp?.initData || getApiToken());
   }
 
   async saveEvent(id: number | null, data: object): Promise<EventItem> {
-    const method = id ? 'PUT' : 'POST';
-    const path = id ? `/api/v1/events/${id}` : '/api/v1/events';
-    return this.request<EventItem>(path, {
+    const method = id ? 'PATCH' : 'POST';
+    const path = id ? `/api/v2/events/${id}` : '/api/v2/events';
+    const ev = await this.request<ApiEvent>(path, {
       method,
       body: JSON.stringify(data),
     });
+    return mapEvent(ev);
   }
 
   async deleteEvent(id: number): Promise<void> {
-    await this.request<void>(`/api/v1/events/${id}`, {
+    await this.request<void>(`/api/v2/events/${id}`, {
       method: 'DELETE',
     });
   }
 
   async saveType(id: number | null, data: object): Promise<TypeItem[]> {
-    const method = id ? 'PUT' : 'POST';
-    const path = id ? `/api/v1/types/${id}` : '/api/v1/types';
-    await this.request<TypeItem>(path, {
+    const method = id ? 'PATCH' : 'POST';
+    const path = id ? `/api/v2/types/${id}` : '/api/v2/types';
+    await this.request<ApiType>(path, {
       method,
       body: JSON.stringify(data),
     });
@@ -306,16 +509,16 @@ export class HttpAdapter implements DataAdapter {
   }
 
   async deleteType(id: number): Promise<TypeItem[]> {
-    await this.request<void>(`/api/v1/types/${id}`, {
+    await this.request<void>(`/api/v2/types/${id}`, {
       method: 'DELETE',
     });
     return this.getTypes();
   }
 
   async saveAuthor(id: number | null, data: object): Promise<AuthorItem[]> {
-    const method = id ? 'PUT' : 'POST';
-    const path = id ? `/api/v1/authors/${id}` : '/api/v1/authors';
-    await this.request<AuthorItem>(path, {
+    const method = id ? 'PATCH' : 'POST';
+    const path = id ? `/api/v2/authors/${id}` : '/api/v2/authors';
+    await this.request<ApiAuthor>(path, {
       method,
       body: JSON.stringify(data),
     });
@@ -323,7 +526,7 @@ export class HttpAdapter implements DataAdapter {
   }
 
   async deleteAuthor(id: number): Promise<AuthorItem[]> {
-    await this.request<void>(`/api/v1/authors/${id}`, {
+    await this.request<void>(`/api/v2/authors/${id}`, {
       method: 'DELETE',
     });
     return this.getAuthors();

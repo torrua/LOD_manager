@@ -16,4 +16,35 @@ export const isTelegram: boolean =
 
 export const isWeb: boolean = !isTauri && !isTelegram;
 
-export const adapter: DataAdapter = isTauri ? new TauriAdapter() : new HttpAdapter();
+export function isRemoteApiMode(): boolean {
+  if (!isTauri) return true;
+  return typeof window !== 'undefined' && localStorage.getItem('lod_use_remote_api') === '1';
+}
+
+export function setRemoteApiMode(enabled: boolean): void {
+  if (typeof window !== 'undefined') {
+    if (enabled) {
+      localStorage.setItem('lod_use_remote_api', '1');
+    } else {
+      localStorage.removeItem('lod_use_remote_api');
+    }
+  }
+}
+
+const tauriAdapter = new TauriAdapter();
+const httpAdapter = new HttpAdapter();
+
+function activeAdapter(): DataAdapter {
+  return isRemoteApiMode() ? httpAdapter : tauriAdapter;
+}
+
+export const adapter: DataAdapter = new Proxy({} as DataAdapter, {
+  get(_target, prop) {
+    const target = activeAdapter();
+    const value = Reflect.get(target, prop, target);
+    return typeof value === 'function' ? value.bind(target) : value;
+  },
+  set(_target, prop, value) {
+    return Reflect.set(activeAdapter(), prop, value);
+  },
+});

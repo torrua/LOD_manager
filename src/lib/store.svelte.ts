@@ -1,4 +1,4 @@
-import { adapter, isTauri, isTelegram } from './api';
+import { adapter, isRemoteApiMode, isTauri, isTelegram, setRemoteApiMode } from './api';
 import {
   getPlatform,
   readBinaryFile,
@@ -168,9 +168,8 @@ export async function initWebMode() {
   app.dbPath =
     customUrl || envUrl || (typeof window !== 'undefined' ? window.location.origin : 'Remote API');
   try {
-    // Editing is strictly prohibited in regular web browsers outside Telegram.
-    // In Telegram Mini App, admin status is checked using Telegram initData credentials.
-    if (isTelegram && adapter.checkAdminStatus) {
+    // Editing in Web requires Telegram initData or an API token.
+    if (adapter.checkAdminStatus) {
       app.isAdmin = await adapter.checkAdminStatus();
     } else {
       app.isAdmin = false;
@@ -189,10 +188,11 @@ export async function initWebMode() {
 }
 
 export async function openDb(path: string) {
-  if (!isTauri) {
+  if (!isTauri || (!path && isRemoteApiMode())) {
     await initWebMode();
     return;
   }
+  setRemoteApiMode(false);
   // Android file picker returns content:// URIs which SQLite cannot open
   // directly. Copy the file into app_data_dir as lod.db (the canonical path)
   // so that it survives app restarts and updates.
