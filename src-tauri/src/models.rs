@@ -41,6 +41,8 @@ pub struct Definition {
     pub body: String,
     #[serde(alias = "case_tags")]
     pub tags: Option<String>,
+    #[serde(default)]
+    pub language: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -71,6 +73,8 @@ pub struct SaveDefinition {
     pub body: String,
     #[serde(alias = "case_tags")]
     pub tags: Option<String>,
+    #[serde(default)]
+    pub language: Option<String>,
 }
 
 #[derive(Serialize, Clone)]

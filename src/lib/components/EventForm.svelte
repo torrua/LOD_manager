@@ -1,14 +1,16 @@
 <script lang="ts">
   import { app, saveEvent } from '../store.svelte';
+  import { t } from '../i18n/index.svelte';
 
   const ev = app.curEvent;
-  const form = $state({
+  const initial = {
     name: ev?.name ?? '',
     date: ev?.date ?? '',
     annotation: ev?.annotation ?? '',
     suffix: ev?.suffix ?? '',
     notes: ev?.notes ?? '',
-  });
+  };
+  const form = $state({ ...initial });
   let saving = $state(false);
 
   async function submit() {
@@ -40,38 +42,72 @@
 </script>
 
 <div class="ef">
-  <div class="ef-title">{ev ? `Edit: ${ev.name}` : 'New Event'}</div>
+  <div class="ef-title">
+    {ev ? t('eventForm.editTitle', { name: ev.name }) : t('eventForm.newTitle')}
+  </div>
 
   <div class="form-row c2">
     <div class="fg">
-      <label for="ef-name">Name *</label>
-      <input id="ef-name" class="fi" bind:value={form.name} placeholder="Event name" />
+      <label for="ef-name">{t('eventForm.name')}</label>
+      <input
+        id="ef-name"
+        class="fi"
+        class:dirty={form.name !== initial.name}
+        bind:value={form.name}
+        placeholder={t('eventForm.namePh')}
+        autocomplete="off"
+      />
     </div>
     <div class="fg">
-      <label for="ef-date">Date</label>
-      <input id="ef-date" class="fi" bind:value={form.date} placeholder="1/15/2016" />
+      <label for="ef-date">{t('eventForm.date')}</label>
+      <input
+        id="ef-date"
+        class="fi"
+        class:dirty={form.date !== initial.date}
+        bind:value={form.date}
+        placeholder="1/15/2016"
+        autocomplete="off"
+      />
     </div>
   </div>
   <div class="form-row c2">
     <div class="fg">
-      <label for="ef-ann">Annotation (code)</label>
-      <input id="ef-ann" class="fi" bind:value={form.annotation} placeholder="RDC" />
+      <label for="ef-ann">{t('eventForm.annotation')}</label>
+      <input
+        id="ef-ann"
+        class="fi"
+        class:dirty={form.annotation !== initial.annotation}
+        bind:value={form.annotation}
+        placeholder="RDC"
+        autocomplete="off"
+      />
     </div>
     <div class="fg">
-      <label for="ef-suffix">Filename suffix</label>
-      <input id="ef-suffix" class="fi" bind:value={form.suffix} placeholder="" />
+      <label for="ef-suffix">{t('eventForm.suffix')}</label>
+      <input
+        id="ef-suffix"
+        class="fi"
+        class:dirty={form.suffix !== initial.suffix}
+        bind:value={form.suffix}
+        autocomplete="off"
+      />
     </div>
   </div>
   <div class="fg" style="margin-bottom:.5rem">
-    <label for="ef-notes">Notes / description</label>
-    <textarea id="ef-notes" class="fta" bind:value={form.notes} rows="4"></textarea>
+    <label for="ef-notes">{t('eventForm.notes')}</label>
+    <textarea
+      id="ef-notes"
+      class="fta"
+      class:dirty={form.notes !== initial.notes}
+      bind:value={form.notes}
+      rows="4"></textarea>
   </div>
 
   <div class="form-actions">
     <button class="btn btn-g" onclick={submit} disabled={saving}>
-      {saving ? 'Saving…' : ev ? 'Save changes' : 'Create event'}
+      {saving ? t('wordForm.saving') : ev ? t('wordForm.saveChanges') : t('eventForm.createEvent')}
     </button>
-    <button class="btn" onclick={cancel}>Cancel</button>
+    <button class="btn" onclick={cancel}>{t('common.cancel')}</button>
   </div>
 </div>
 

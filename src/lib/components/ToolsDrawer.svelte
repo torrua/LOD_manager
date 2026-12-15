@@ -21,6 +21,8 @@
     checkForUpdate,
     installUpdate,
   } from '../store.svelte';
+  import { i18n, LOCALES, setLocale, t, tUnit } from '../i18n/index.svelte';
+  import type { TranslationKey } from '../i18n/index.svelte';
   import type { ImportResult } from '../../types';
 
   // ── App version ───────────────────────────────────────────────────────────
@@ -47,14 +49,14 @@
   let customApiInput = $state(getApiBase());
   async function saveCustomApi() {
     setCustomApiBase(customApiInput);
-    toast('API Server updated', 'ok');
+    toast(t('toast.apiUpdated'), 'ok');
     await openDb('');
   }
 
   async function pickImport() {
     const sel = await openFilePicker({
       multiple: true,
-      title: 'Select LOD text files',
+      title: t('tools.imp.pickTitle'),
       filters: [{ name: 'Text', extensions: ['txt'] }],
     });
     if (sel) {
@@ -85,26 +87,26 @@
     try {
       const urlMatch = impGithubUrl.match(/github\.com\/([^/]+)\/([^/]+)\/tree\/([^/]+)\/(.+)/);
       if (!urlMatch) {
-        throw new Error(
-          'Invalid GitHub URL format. Expected: https://github.com/owner/repo/tree/branch/path'
-        );
+        throw new Error(t('tools.imp.invalidGithubUrl'));
       }
       const [, owner, repo, branch, path] = urlMatch;
       const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${path}?ref=${branch}`;
       const response = await fetch(apiUrl);
       if (!response.ok) {
-        throw new Error(`GitHub API error: ${response.status} ${response.statusText}`);
+        throw new Error(
+          t('tools.imp.githubApiErr', { status: response.status, statusText: response.statusText })
+        );
       }
       const files: { type: string; name: string; download_url: string }[] = await response.json();
       if (!Array.isArray(files)) {
-        throw new Error('Expected directory contents, got file');
+        throw new Error(t('tools.imp.expectedDir'));
       }
       const txtFiles = files.filter(
         (file: { type: string; name: string; download_url: string }) =>
           file.type === 'file' && file.name.endsWith('.txt')
       );
       if (txtFiles.length === 0) {
-        throw new Error('No .txt files found in the directory');
+        throw new Error(t('tools.imp.noTxtFiles'));
       }
       const downloadedFiles: string[] = [];
       const downloadedNames: string[] = [];
@@ -124,17 +126,21 @@
         }
       }
       if (downloadedFiles.length === 0) {
-        throw new Error('Failed to download any files');
+        throw new Error(t('tools.imp.failedDownloadAny'));
       }
       // Replace the list instead of appending to prevent duplicates on repeated clicks
       impPaths = downloadedFiles;
       impNames = downloadedNames;
       toast(
-        `Downloaded ${downloadedFiles.length} file${downloadedFiles.length > 1 ? 's' : ''} from GitHub`,
+        t('tools.imp.downloadedToast', {
+          count: downloadedFiles.length,
+          unit: tUnit('tools.imp.file', downloadedFiles.length),
+        }),
         'ok'
       );
     } catch (e) {
-      toast(`Download failed: ${String(e)}`, 'err');
+      const msg = e instanceof Error ? e.message : String(e);
+      toast(t('tools.imp.downloadFailed', { err: msg }), 'err');
     } finally {
       impDownloading = false;
     }
@@ -177,7 +183,10 @@
       const result = (await importFiles(impPaths, finalNames)) as ImportResult;
       impResult = result;
       app.impResult = result;
-      toast(`Import: ${impResult.words} words`, impResult.errors ? 'err' : 'ok');
+      toast(
+        t('tools.imp.importToast', { count: impResult.words }),
+        impResult.errors ? 'err' : 'ok'
+      );
     } catch (e) {
       toast(String(e), 'err');
     } finally {
@@ -188,12 +197,12 @@
   // ── Text Converter Functions ────────────────────────────────────────────
   async function pickConverterDir() {
     const sel = await openFilePicker({
-      title: 'Select Directory with Text Files',
+      title: t('tools.imp.convPickTitle'),
       multiple: false,
       directory: true,
     });
     if (sel) {
-      convDir = Array.isArray(sel) ? sel[0] : sel;
+      convDir = (Array.isArray(sel) ? sel[0] : sel) ?? '';
       convResult = null;
     }
   }
@@ -207,7 +216,7 @@
       convResult = result;
       app.impResult = result;
       toast(
-        `Converted: ${result.words} words, ${result.definitions} definitions`,
+        t('tools.imp.convertedToast', { words: result.words, defs: result.definitions }),
         result.errors ? 'err' : 'ok'
       );
     } catch (e) {
@@ -237,7 +246,7 @@
   async function runExport() {
     if (expRunning || !app.dbOpen) return;
     const dest = await saveFileDialog({
-      title: 'Save HTML Dictionary',
+      title: t('tools.exp.saveTitle'),
       defaultPath: buildExportName(),
       filters: [{ name: 'HTML', extensions: ['html'] }],
     });
@@ -245,7 +254,7 @@
     expRunning = true;
     try {
       await exportHtmlToFile(dest, expEvent || null);
-      toast(`Exported → ${bn(dest)}`, 'ok');
+      toast(t('tools.exp.exportedToast', { file: bn(dest) }), 'ok');
       app.toolsOpen = false;
     } catch (e) {
       toast(String(e), 'err');
@@ -257,14 +266,14 @@
   // ── Database ──────────────────────────────────────────────────────────────
   async function handleSwitch() {
     const p = await openFilePicker({
-      title: 'Open LOD Database',
+      title: t('app.openDbTitle'),
       filters: [{ name: 'SQLite', extensions: ['db', 'sqlite', 'sqlite3'] }],
     });
     if (p) await openDb(p as string).catch((e) => toast(String(e), 'err'));
   }
   async function handleNew() {
     const p = await saveFileDialog({
-      title: 'Create New LOD Database',
+      title: t('tools.db.createNewTitle'),
       defaultPath: 'loglan.db',
       filters: [{ name: 'SQLite', extensions: ['db'] }],
     });
@@ -307,14 +316,14 @@
   });
 
   // ── Settings meta fields ──────────────────────────────────────────────────
-  const META_OPTS = [
-    { key: 'type', label: 'Type' },
-    { key: 'source', label: 'Source' },
-    { key: 'year', label: 'Year' },
-    { key: 'rank', label: 'Rank' },
-    { key: 'match', label: 'Match %' },
-    { key: 'event', label: 'From (event)' },
-    { key: 'until', label: 'Until (event)' },
+  const META_OPTS: Array<{ key: string; labelKey: TranslationKey }> = [
+    { key: 'type', labelKey: 'tools.set.meta.type' },
+    { key: 'source', labelKey: 'tools.set.meta.source' },
+    { key: 'year', labelKey: 'tools.set.meta.year' },
+    { key: 'rank', labelKey: 'tools.set.meta.rank' },
+    { key: 'match', labelKey: 'tools.set.meta.match' },
+    { key: 'event', labelKey: 'tools.set.meta.event' },
+    { key: 'until', labelKey: 'tools.set.meta.until' },
   ];
   // ── Swipe down to close (mobile) ────────────────────────────────────────
   let _sy = 0,
@@ -334,21 +343,24 @@
     : (['settings', 'database'] as const);
 </script>
 
-<button class="td-backdrop" onclick={() => (app.toolsOpen = false)} aria-label="Close tools"
+<button
+  class="td-backdrop"
+  onclick={() => (app.toolsOpen = false)}
+  aria-label={t('tools.closeAria')}
 ></button>
 
 <div class="td" ontouchstart={tdTouchStart} ontouchend={tdTouchEnd} role="dialog" tabindex="-1">
   <div class="td-hdr">
-    <span class="td-title">Tools</span>
+    <span class="td-title">{t('tools.title')}</span>
     <button class="btn btn-ic btn-ghost" onclick={() => (app.toolsOpen = false)}>
       <Icon name="close" size={16} />
     </button>
   </div>
 
   <nav class="td-tabs">
-    {#each toolsTabs as t}
-      <button class="td-tab" class:on={app.toolsTab === t} onclick={() => (app.toolsTab = t)}>
-        {t.charAt(0).toUpperCase() + t.slice(1)}
+    {#each toolsTabs as tab}
+      <button class="td-tab" class:on={app.toolsTab === tab} onclick={() => (app.toolsTab = tab)}>
+        {t(`tools.tab.${tab}` as TranslationKey)}
       </button>
     {/each}
   </nav>
@@ -358,28 +370,36 @@
     {#if app.toolsTab === 'database'}
       {#if app.dbOpen}
         <div class="db-stat-grid">
-          <span class="dsl">File</span>
+          <span class="dsl">{t('tools.db.file')}</span>
           <span class="dsv" title={app.dbPath}>{app.dbPath.split(/[/\\]/).pop()}</span>
           {#if dbInfo()}
-            <span class="dsl">Created</span>
+            <span class="dsl">{t('tools.db.created')}</span>
             <span class="dsv">{dbInfo()?.created}</span>
-            <span class="dsl">Version</span>
+            <span class="dsl">{t('tools.db.version')}</span>
             <span class="dsv">{dbInfo()?.version}</span>
           {/if}
           {#if app.dbStats}
-            <span class="dsl">Words</span>
+            <span class="dsl">{t('tools.db.words')}</span>
             <span class="dsv">{app.dbStats.word_count.toLocaleString()}</span>
-            <span class="dsl">Definitions</span><span class="dsv">
+            <span class="dsl">{t('tools.db.definitions')}</span><span class="dsv">
               {app.dbStats.definition_count.toLocaleString()}
             </span>
-            <span class="dsl">Events</span> <span class="dsv">{app.dbStats.event_count}</span>
-            <span class="dsl">Types</span> <span class="dsv">{app.dbStats.type_count}</span>
-            <span class="dsl">Authors</span> <span class="dsv">{app.dbStats.author_count}</span>
-            <span class="dsl">Affixes</span> <span class="dsv">{app.dbStats.affix_count}</span>
-            <span class="dsl">Spellings</span> <span class="dsv">{app.dbStats.spelling_count}</span>
+            <span class="dsl">{t('tools.db.events')}</span>
+            <span class="dsv">{app.dbStats.event_count}</span>
+            <span class="dsl">{t('tools.db.types')}</span>
+            <span class="dsv">{app.dbStats.type_count}</span>
+            <span class="dsl">{t('tools.db.authors')}</span>
+            <span class="dsv">{app.dbStats.author_count}</span>
+            <span class="dsl">{t('tools.db.affixes')}</span>
+            <span class="dsv">{app.dbStats.affix_count}</span>
+            <span class="dsl">{t('tools.db.spellings')}</span>
+            <span class="dsv">{app.dbStats.spelling_count}</span>
             {#if app.dbStats.settings.length > 0}
-              <span class="dsl">Settings</span><span class="dsv">
-                {app.dbStats.settings.length} keys
+              <span class="dsl">{t('tools.db.settings')}</span><span class="dsv">
+                {t('tools.db.keysCount', {
+                  count: app.dbStats.settings.length,
+                  unit: tUnit('tools.db.key', app.dbStats.settings.length),
+                })}
               </span>
               {#each app.dbStats.settings.slice(0, 8) as s}
                 {#if s.key !== 'database_info'}
@@ -389,7 +409,9 @@
               {/each}
             {/if}
           {:else}
-            <span class="dsl">Words</span><span class="dsv">{app.wordCount.toLocaleString()}</span>
+            <span class="dsl">{t('tools.db.words')}</span><span class="dsv">
+              {app.wordCount.toLocaleString()}
+            </span>
           {/if}
         </div>
         {#if isTauri}
@@ -397,36 +419,43 @@
           {#if app.currentPlatform !== 'android'}
             <div class="td-acts">
               <button class="btn btn-au btn-sm" onclick={handleSwitch}>
-                <Icon name="database" size={16} /> Switch DB
+                <Icon name="database" size={16} />
+                {t('tools.db.switchDb')}
               </button>
               <button class="btn btn-g btn-sm" onclick={handleNew}>
-                <Icon name="plus" size={16} /> New DB
+                <Icon name="plus" size={16} />
+                {t('tools.db.newDb')}
               </button>
               <button class="btn btn-r btn-sm" onclick={closeDb}>
-                <Icon name="close" size={16} /> Close
+                <Icon name="close" size={16} />
+                {t('tools.db.close')}
               </button>
             </div>
           {/if}
           <div class="db-maintenance" style="margin-top:1rem">
             <div class="sg-title" style="font-size:var(--fs-sm);margin-bottom:.4rem">
-              Database Maintenance
+              {t('tools.db.maintenance')}
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:.5rem">
-              <button class="btn btn-sm" onclick={() => rebuildFts()}>Rebuild FTS Index</button>
-              <button class="btn btn-sm" onclick={() => compactDb()}>Compact DB</button>
+              <button class="btn btn-sm" onclick={() => rebuildFts()}>
+                {t('tools.db.rebuildFts')}
+              </button>
+              <button class="btn btn-sm" onclick={() => compactDb()}>
+                {t('tools.db.compactDb')}
+              </button>
             </div>
             <p class="td-hint" style="margin-top:.35rem">
-              Rebuild FTS repairs the search index. Compact DB reclaims space from deleted entries.
+              {t('tools.db.maintenanceHint')}
             </p>
           </div>
         {/if}
         {#if !isTauri}
           <div class="db-maintenance" style="margin-top:1rem">
             <div class="sg-title" style="font-size:var(--fs-sm);margin-bottom:.4rem">
-              API Server
+              {t('tools.db.apiServer')}
             </div>
             <p class="td-hint" style="margin-bottom:.4rem">
-              Endpoint for dictionary data and synchronization.
+              {t('tools.db.apiHint')}
             </p>
             <div style="display:flex;gap:.35rem">
               <input
@@ -436,18 +465,18 @@
                 placeholder="https://api-domain.com"
                 bind:value={customApiInput}
               />
-              <button class="btn btn-au btn-sm" onclick={saveCustomApi}>Save</button>
+              <button class="btn btn-au btn-sm" onclick={saveCustomApi}>{t('common.save')}</button>
             </div>
           </div>
         {/if}
       {:else}
         {#if app.currentPlatform === 'android'}
-          <p class="td-hint">Database is loading…</p>
+          <p class="td-hint">{t('app.dbLoading')}</p>
         {:else}
-          <p class="td-hint">No database open.</p>
+          <p class="td-hint">{t('tools.db.noDb')}</p>
           <div class="td-acts">
-            <button class="btn btn-au btn-lg" onclick={handleSwitch}>Open DB</button>
-            <button class="btn btn-g btn-lg" onclick={handleNew}>New DB</button>
+            <button class="btn btn-au btn-lg" onclick={handleSwitch}>{t('tools.db.openDb')}</button>
+            <button class="btn btn-g btn-lg" onclick={handleNew}>{t('tools.db.newDb')}</button>
           </div>
         {/if}
       {/if}
@@ -469,14 +498,15 @@
             disabled={impDownloading}
           />
           <button class="btn btn-g" onclick={downloadFromGitHub} disabled={impDownloading}>
-            {impDownloading ? '↓ Downloading…' : '↓ From GitHub'}
+            {impDownloading ? t('tools.imp.downloading') : t('tools.imp.fromGitHub')}
           </button>
         </div>
-        <p class="github-help">Download LOD files directly from a GitHub repository directory</p>
+        <p class="github-help">{t('tools.imp.githubHelp')}</p>
       </div>
 
       <p class="td-hint">
-        Select LOD text files: <code>Word.txt</code>, <code>WordDef.txt</code>,
+        {t('tools.imp.hint', { files: '' }).replace(/\.\s*$/, '')}
+        <code>Word.txt</code>, <code>WordDef.txt</code>,
         <code>WordSpell.txt</code>, <code>LexEvent.txt</code>, <code>type.txt</code>,
         <code>author.txt</code>, <code>settings.txt</code>.
       </p>
@@ -484,10 +514,12 @@
         {#if impPaths.length === 0}
           {#if app.currentPlatform === 'android'}
             <p class="td-hint">
-              Use «↓ From GitHub» above to download dictionary files, then tap Import.
+              {t('tools.imp.androidHint')}
             </p>
           {:else}
-            <button class="btn btn-au btn-sm" onclick={pickImport}>Browse files…</button>
+            <button class="btn btn-au btn-sm" onclick={pickImport}>
+              {t('tools.imp.browseFiles')}
+            </button>
           {/if}
         {:else}
           {#each impPaths as p, idx}
@@ -511,7 +543,7 @@
                   <button
                     class="fi-name-btn"
                     onclick={() => (impEditingIdx = idx)}
-                    title="Click to edit filename"
+                    title={t('tools.imp.editFilenameTitle')}
                   >
                     {impNames[idx] || 'unnamed.txt'}
                   </button>
@@ -524,7 +556,7 @@
           {/each}
           {#if app.currentPlatform !== 'android'}
             <button class="btn btn-sm" style="margin-top:.3rem" onclick={pickImport}>
-              Add more…
+              {t('tools.imp.addMore')}
             </button>
           {/if}
         {/if}
@@ -537,18 +569,26 @@
           disabled={impRunning || !app.dbOpen}
         >
           {impRunning
-            ? 'Importing…'
-            : `Import ${impPaths.length} file${impPaths.length > 1 ? 's' : ''}`}
+            ? t('tools.imp.importing')
+            : t('tools.imp.importBtn', {
+                count: impPaths.length,
+                unit: tUnit('tools.imp.file', impPaths.length),
+              })}
         </button>
       {/if}
       {#if !app.dbOpen}
-        <p class="td-hint td-warn">Open a database first.</p>
+        <p class="td-hint td-warn">{t('tools.imp.openDbFirst')}</p>
       {/if}
       {#if impResult}
         <div class="imp-res" class:err={impResult.errors > 0}>
           <b>{impResult.errors ? '⚠' : '✓'}</b>
-          Words: {impResult.words} · Defs: {impResult.definitions} · Events: {impResult.events} · Settings:
-          {impResult.settings} · Errors: {impResult.errors}
+          {t('tools.imp.resultSummary', {
+            words: impResult.words,
+            defs: impResult.definitions,
+            events: impResult.events,
+            settings: impResult.settings,
+            errors: impResult.errors,
+          })}
         </div>
       {/if}
 
@@ -556,11 +596,10 @@
       {#if app.currentPlatform !== 'android'}
         <div style="border-top: 1px solid var(--border); margin-top: 1rem; padding-top: 1rem;">
           <div class="sg-title" style="font-size:var(--fs-sm);margin-bottom:.4rem">
-            Text File Converter
+            {t('tools.imp.convTitle')}
           </div>
           <p class="td-hint">
-            Convert @-delimited text files (Python loglan_converter format) to SQLite database.
-            Select a directory containing: <code>Types.txt</code>, <code>Author.txt</code>,
+            {t('tools.imp.convHint')} <code>Types.txt</code>, <code>Author.txt</code>,
             <code>LexEvent.txt</code>, <code>Words.txt</code>, <code>WordSpell.txt</code>,
             <code>WordDefinition.txt</code>, <code>Settings.txt</code>.
           </p>
@@ -569,12 +608,12 @@
               <input
                 type="text"
                 class="conv-dir-input"
-                placeholder="Select directory with text files..."
+                placeholder={t('tools.imp.convPlaceholder')}
                 value={convDir}
                 readonly
               />
               <button class="btn btn-au btn-sm" onclick={pickConverterDir} disabled={convRunning}>
-                Browse…
+                {t('tools.imp.browse')}
               </button>
             </div>
           </div>
@@ -585,19 +624,24 @@
               onclick={runConverter}
               disabled={convRunning || !app.dbOpen}
             >
-              {convRunning ? 'Converting…' : 'Convert Text Files'}
+              {convRunning ? t('tools.imp.converting') : t('tools.imp.convertBtn')}
             </button>
           {/if}
           {#if !app.dbOpen}
-            <p class="td-hint td-warn">Open a database first.</p>
+            <p class="td-hint td-warn">{t('tools.imp.openDbFirst')}</p>
           {/if}
           {#if convResult}
             <div class="imp-res" class:err={convResult.errors > 0}>
               <b>{convResult.errors ? '⚠' : '✓'}</b>
-              Words: {convResult.words} · Defs: {convResult.definitions} · Events: {convResult.events}
-              · Types:
-              {convResult.types} · Authors: {convResult.authors} · Settings: {convResult.settings} · Errors:
-              {convResult.errors}
+              {t('tools.imp.convResultSummary', {
+                words: convResult.words,
+                defs: convResult.definitions,
+                events: convResult.events,
+                types: convResult.types,
+                authors: convResult.authors,
+                settings: convResult.settings,
+                errors: convResult.errors,
+              })}
             </div>
           {/if}
         </div>
@@ -605,41 +649,60 @@
 
       <!-- ── EXPORT ── -->
     {:else if app.toolsTab === 'export'}
-      <p class="td-hint">Generate a standalone HTML dictionary file.</p>
+      <p class="td-hint">{t('tools.exp.hint')}</p>
       <!-- issue #4: direction selector -->
       <div class="fg" style="margin-bottom:.55rem">
-        <p class="td-field-label" id="dir-label">Direction</p>
+        <p class="td-field-label" id="dir-label">{t('tools.exp.direction')}</p>
         <div class="dir-row" role="group" aria-labelledby="dir-label">
           <button class="dir-btn" class:on={expDir === 'le'} onclick={() => (expDir = 'le')}>
-            Loglan → English
+            {t('tools.exp.dirLE')}
           </button>
           <button class="dir-btn" class:on={expDir === 'el'} onclick={() => (expDir = 'el')}>
-            English → Loglan
+            {t('tools.exp.dirEL')}
           </button>
         </div>
       </div>
       <div class="fg" style="margin-bottom:.65rem">
-        <label for="td-exp-event">Filter by event <span style="opacity:.5">(optional)</span></label>
+        <label for="td-exp-event">
+          {t('tools.exp.filterByEvent')}
+          <span style="opacity:.5">{t('tools.exp.optional')}</span>
+        </label>
         <select id="td-exp-event" class="fsel" bind:value={expEvent}>
-          <option value="">All words</option>
+          <option value="">{t('tools.exp.allWords')}</option>
           {#each app.events as ev}
             <option value={ev.name}>{ev.name}</option>
           {/each}
         </select>
       </div>
       <button class="btn btn-au" onclick={runExport} disabled={expRunning || !app.dbOpen}>
-        {expRunning ? 'Generating…' : '⬇ Export HTML…'}
+        {expRunning ? t('tools.exp.generating') : t('tools.exp.exportBtn')}
       </button>
       {#if !app.dbOpen}
-        <p class="td-hint td-warn" style="margin-top:.4rem">Open a database first.</p>
+        <p class="td-hint td-warn" style="margin-top:.4rem">{t('tools.imp.openDbFirst')}</p>
       {/if}
 
       <!-- ── SETTINGS ── -->
     {:else if app.toolsTab === 'settings'}
+      <!-- Interface Language -->
+      <div class="settings-group">
+        <div class="sg-title">{t('tools.set.languageTitle')}</div>
+        <div class="dir-row" role="group" aria-label={t('tools.set.languageLabel')}>
+          {#each LOCALES as loc}
+            <button
+              class="dir-btn"
+              class:on={i18n.locale === loc.code}
+              onclick={() => setLocale(loc.code)}
+            >
+              {loc.nativeName}
+            </button>
+          {/each}
+        </div>
+      </div>
+
       <!-- Word list event filter -->
       <div class="settings-group">
-        <div class="sg-title">Word List Filter</div>
-        <label class="sg-label" for="td-ev-filter">Show words active at event</label>
+        <div class="sg-title">{t('tools.set.wordListFilter')}</div>
+        <label class="sg-label" for="td-ev-filter">{t('tools.set.showActiveAt')}</label>
         <select
           id="td-ev-filter"
           class="td-select"
@@ -650,19 +713,19 @@
             await loadWords();
           }}
         >
-          <option value="">— All words —</option>
+          <option value="">{t('tools.set.allWordsOpt')}</option>
           {#each app.events as ev}
             <option value={ev.id}>{ev.name}</option>
           {/each}
         </select>
         <p class="td-hint" style="margin:.25rem 0 0">
-          Hides words added after the selected event, and words that were removed by it.
+          {t('tools.set.eventFilterHint')}
         </p>
       </div>
 
       <!-- Tooltips -->
       <div class="settings-group">
-        <div class="sg-title">Definitions Display</div>
+        <div class="sg-title">{t('tools.set.defsDisplay')}</div>
         <label class="ck-row">
           <input
             type="checkbox"
@@ -670,19 +733,19 @@
             checked={app.prefs.showTooltips}
             onchange={(e) => setPref('showTooltips', (e.target as HTMLInputElement).checked)}
           />
-          Show tooltips on grammar codes &amp; usages
+          {t('tools.set.showTooltips')}
         </label>
         <p class="td-hint" style="margin:.2rem 0">
           {#if app.currentPlatform === 'android'}
-            Tap on <code>(2v)</code>, <code>[G-J]</code>, <code>lo —</code> to see explanations.
+            {t('tools.set.tooltipHintTap', { examples: '(2v), [G-J], lo —' })}
           {:else}
-            Hover over <code>(2v)</code>, <code>[G-J]</code>, <code>lo —</code> to see explanations.
+            {t('tools.set.tooltipHintHover', { examples: '(2v), [G-J], lo —' })}
           {/if}
         </p>
       </div>
 
       <div class="settings-group">
-        <div class="sg-title">Sidebar List</div>
+        <div class="sg-title">{t('tools.set.sidebarList')}</div>
         <label class="ck-row">
           <input
             type="checkbox"
@@ -690,7 +753,7 @@
             checked={app.prefs.showTypeTag}
             onchange={(e) => setPref('showTypeTag', (e.target as HTMLInputElement).checked)}
           />
-          Show word type tag
+          {t('tools.set.showTypeTag')}
         </label>
         <label class="ck-row">
           <input
@@ -699,13 +762,13 @@
             checked={app.prefs.showDefCount}
             onchange={(e) => setPref('showDefCount', (e.target as HTMLInputElement).checked)}
           />
-          Show definition count
+          {t('tools.set.showDefCount')}
         </label>
       </div>
 
       <!-- Meta field visibility -->
       <div class="settings-group">
-        <div class="sg-title">Visible Metadata Fields</div>
+        <div class="sg-title">{t('tools.set.visibleMeta')}</div>
         {#each META_OPTS as opt}
           <label class="ck-row">
             <input
@@ -714,19 +777,19 @@
               checked={app.prefs.visibleMeta.includes(opt.key)}
               onchange={() => toggleMetaField(opt.key)}
             />
-            {opt.label}
+            {t(opt.labelKey)}
           </label>
         {/each}
         {#if app.prefs.visibleMeta.length === 0}
           <p class="td-hint td-warn" style="margin-top:.3rem">
-            No fields selected — metadata hidden.
+            {t('tools.set.noMetaSelected')}
           </p>
         {/if}
       </div>
 
       <!-- E→L search results display -->
       <div class="settings-group">
-        <div class="sg-title">E→L Search Results</div>
+        <div class="sg-title">{t('tools.set.elResults')}</div>
         <label class="ck-row">
           <input
             type="checkbox"
@@ -734,7 +797,7 @@
             checked={app.prefs.autoSearchLang}
             onchange={(e) => setPref('autoSearchLang', (e.target as HTMLInputElement).checked)}
           />
-          Auto-switch search language (A)
+          {t('tools.set.autoSearchLang')}
         </label>
         <label class="ck-row">
           <input
@@ -743,7 +806,7 @@
             checked={app.prefs.autoCollapseList}
             onchange={(e) => setPref('autoCollapseList', (e.target as HTMLInputElement).checked)}
           />
-          Auto-collapse list on select (mobile)
+          {t('tools.set.autoCollapseList')}
         </label>
         <label class="ck-row">
           <input
@@ -752,7 +815,7 @@
             checked={app.prefs.elShowDetails}
             onchange={(e) => setPref('elShowDetails', (e.target as HTMLInputElement).checked)}
           />
-          Show result details
+          {t('tools.set.showDetails')}
         </label>
         <div class="ck-indent" class:ck-disabled={!app.prefs.elShowDetails}>
           <label class="ck-row">
@@ -763,7 +826,7 @@
               checked={app.prefs.elShowSnippet}
               onchange={(e) => setPref('elShowSnippet', (e.target as HTMLInputElement).checked)}
             />
-            Definition snippet
+            {t('tools.set.elSnippet')}
           </label>
           <label class="ck-row">
             <input
@@ -773,7 +836,7 @@
               checked={app.prefs.elShowGrammar}
               onchange={(e) => setPref('elShowGrammar', (e.target as HTMLInputElement).checked)}
             />
-            Grammar code (n, 2v…)
+            {t('tools.set.elGrammar')}
           </label>
           <label class="ck-row">
             <input
@@ -783,7 +846,7 @@
               checked={app.prefs.elShowType}
               onchange={(e) => setPref('elShowType', (e.target as HTMLInputElement).checked)}
             />
-            Word type tag
+            {t('tools.set.elType')}
           </label>
           <label class="ck-row">
             <input
@@ -793,7 +856,7 @@
               checked={app.prefs.elShowCount}
               onchange={(e) => setPref('elShowCount', (e.target as HTMLInputElement).checked)}
             />
-            Match count badge
+            {t('tools.set.elCount')}
           </label>
         </div>
       </div>
@@ -807,15 +870,15 @@
               class="btn btn-sm"
               style="background: var(--green-g); border-color: var(--green-d); color: var(--green)"
               onclick={() => installUpdate()}
-              title="Install update"
+              title={t('tools.set.installUpdateTitle')}
             >
-              Install {app.updateVersion}
+              {t('tools.set.installUpdate', { version: app.updateVersion })}
             </button>
           {/if}
           <button
             class="btn btn-ic btn-ghost btn-sm"
             onclick={() => checkForUpdate()}
-            title="Check for updates"
+            title={t('tools.set.checkUpdatesTitle')}
           >
             <Icon name="update" size={14} />
           </button>
@@ -825,7 +888,7 @@
           class:debug-on={app.debugVisible}
           aria-pressed={app.debugVisible}
           onclick={() => (app.debugVisible = !app.debugVisible)}
-          title={app.debugVisible ? 'Hide debug log' : 'Show debug log'}
+          title={app.debugVisible ? t('tools.set.hideDebug') : t('tools.set.showDebug')}
         >
           <Icon name="bug" size={14} />
         </button>

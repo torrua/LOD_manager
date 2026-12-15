@@ -21,6 +21,7 @@ import type {
   ImportResult,
 } from '../types';
 import { findAffixWord, findWordByName } from './text';
+import { t } from './i18n/index.svelte';
 
 // ─── Preferences ─────────────────────────────────────────────────────────────
 function loadPrefs() {
@@ -138,7 +139,7 @@ export function toggleTheme() {
 }
 export function toggleReadonly() {
   if (!app.isAdmin) {
-    toast('Editing is restricted to administrators', 'info');
+    toast(t('toast.adminOnly'), 'info');
     return;
   }
   app.readonly = !app.readonly;
@@ -183,7 +184,7 @@ export async function initWebMode() {
     checkFts().catch(() => {});
   } catch (e) {
     console.error('initWebMode failed:', e);
-    toast(`Failed to load: ${String(e)}`, 'err');
+    toast(t('toast.failedToLoad', { err: String(e) }), 'err');
   }
 }
 
@@ -204,9 +205,7 @@ export async function openDb(path: string) {
       const dir = await getAppDataDirPath();
       actualPath = dir.endsWith('/') ? `${dir}${destName}` : `${dir}/${destName}`;
     } catch (e) {
-      throw new Error(
-        `Cannot read Android file: ${String(e)}. Try using "Import" from the Tools menu instead.`
-      );
+      throw new Error(t('toast.androidReadErr', { err: String(e) }));
     }
   }
   const { invoke } = await import('@tauri-apps/api/core');
@@ -227,7 +226,7 @@ export async function openDb(path: string) {
   await autoSelectLatestEvent();
   app.panel = 'welcome';
   app.toolsOpen = false;
-  toast(`Opened — ${app.words.length.toLocaleString()} words`, 'ok');
+  toast(t('toast.opened', { count: app.words.length.toLocaleString() }), 'ok');
   if (app.words.length === 0) app.suggestImport = true;
   checkFts().catch(() => {});
   loadDbStats().catch(() => {});
@@ -244,7 +243,7 @@ export async function createDb(path: string) {
   await autoSelectLatestEvent();
   app.panel = 'welcome';
   app.toolsOpen = false;
-  toast('New database created', 'ok');
+  toast(t('toast.newDbCreated'), 'ok');
   app.suggestImport = true;
 }
 
@@ -387,7 +386,7 @@ export async function selectWord(id: number, pushHist = true) {
     if (pushHist) pushHistory({ tab: 'words', id });
   } catch (error) {
     console.error('selectWord: error:', error);
-    toast('Word not found', 'err');
+    toast(t('toast.wordNotFound'), 'err');
     if (app.loadingWordId === id) app.mobileShowList = true;
   } finally {
     if (app.loadingWordId === id) app.loadingWordId = null;
@@ -470,7 +469,7 @@ export async function selectAffixByName(affix: string) {
 export async function saveWord(id: number | null, data: object) {
   if (app.readonly || !app.isAdmin) return;
   const w: WordDetail = await adapter.saveWord(id, data);
-  toast(id ? 'Saved!' : 'Created!', 'ok');
+  toast(id ? t('toast.saved') : t('toast.created'), 'ok');
   app.curWord = w;
   app.editing = false;
   app.panel = 'word';
@@ -480,7 +479,7 @@ export async function saveWord(id: number | null, data: object) {
 export async function deleteWord(id: number) {
   if (app.readonly || !app.isAdmin) return;
   await adapter.deleteWord(id);
-  toast('Deleted', 'ok');
+  toast(t('toast.deleted'), 'ok');
   app.curWord = null;
   app.panel = 'welcome';
   app.mobileShowList = true;
@@ -490,13 +489,13 @@ export async function deleteWord(id: number) {
 export async function saveDef(id: number | null, wordId: number, data: object) {
   if (app.readonly || !app.isAdmin) return;
   app.curWord = await adapter.saveDefinition(id, wordId, data);
-  toast(id ? 'Updated' : 'Added', 'ok');
+  toast(id ? t('toast.updated') : t('toast.added'), 'ok');
 }
 
 export async function deleteDef(id: number, wordId: number) {
   if (app.readonly || !app.isAdmin) return;
   app.curWord = await adapter.deleteDefinition(id, wordId);
-  toast('Deleted', 'ok');
+  toast(t('toast.deleted'), 'ok');
 }
 
 export async function loadEvents() {
@@ -553,7 +552,7 @@ export async function saveEvent(id: number | null, data: object) {
   if (app.readonly || !app.isAdmin) return;
   if (adapter.saveEvent) {
     const ev = await adapter.saveEvent(id, data);
-    toast(id ? 'Saved!' : 'Created!', 'ok');
+    toast(id ? t('toast.saved') : t('toast.created'), 'ok');
     await loadEvents();
     app.curEvent = app.events.find((e) => e.id === ev.id) || null;
     app.editing = false;
@@ -561,7 +560,7 @@ export async function saveEvent(id: number | null, data: object) {
   } else if (isTauri) {
     const { invoke } = await import('@tauri-apps/api/core');
     const ev: EventItem = await invoke('save_event', { id, data });
-    toast(id ? 'Saved!' : 'Created!', 'ok');
+    toast(id ? t('toast.saved') : t('toast.created'), 'ok');
     await loadEvents();
     app.curEvent = app.events.find((e) => e.id === ev.id) || null;
     app.editing = false;
@@ -577,7 +576,7 @@ export async function deleteEvent(id: number) {
     const { invoke } = await import('@tauri-apps/api/core');
     await invoke('delete_event', { id });
   }
-  toast('Deleted', 'ok');
+  toast(t('toast.deleted'), 'ok');
   app.curEvent = null;
   app.panel = 'welcome';
   app.mobileShowList = true;
@@ -602,7 +601,7 @@ export async function saveType(id: number | null, data: object) {
     const { invoke } = await import('@tauri-apps/api/core');
     app.types = await invoke('save_type', { id, data });
   }
-  toast(id ? 'Updated!' : 'Created!', 'ok');
+  toast(id ? t('toast.updated') : t('toast.created'), 'ok');
 }
 
 export async function deleteType(id: number) {
@@ -613,7 +612,7 @@ export async function deleteType(id: number) {
     const { invoke } = await import('@tauri-apps/api/core');
     app.types = await invoke('delete_type', { id });
   }
-  toast('Deleted', 'ok');
+  toast(t('toast.deleted'), 'ok');
 }
 
 export async function loadAuthors() {
@@ -634,7 +633,7 @@ export async function saveAuthor(id: number | null, data: object) {
     const { invoke } = await import('@tauri-apps/api/core');
     app.authors = await invoke('save_author', { id, data });
   }
-  toast(id ? 'Updated!' : 'Added!', 'ok');
+  toast(id ? t('toast.updated') : t('toast.added'), 'ok');
 }
 
 export async function deleteAuthor(id: number) {
@@ -645,12 +644,12 @@ export async function deleteAuthor(id: number) {
     const { invoke } = await import('@tauri-apps/api/core');
     app.authors = await invoke('delete_author', { id });
   }
-  toast('Deleted', 'ok');
+  toast(t('toast.deleted'), 'ok');
 }
 
 export async function importFiles(paths: string[], fileNames?: string[]) {
   if (!isTauri) {
-    throw new Error('Import is only supported on Desktop / Android');
+    throw new Error(t('toast.importDesktopOnly'));
   }
   const { invoke } = await import('@tauri-apps/api/core');
 
@@ -719,7 +718,7 @@ export async function importFiles(paths: string[], fileNames?: string[]) {
 
 export async function convertTextFiles(textDir: string): Promise<ImportResult> {
   if (!isTauri) {
-    throw new Error('Converter is only supported on Desktop / Android');
+    throw new Error(t('toast.converterDesktopOnly'));
   }
   const { invoke } = await import('@tauri-apps/api/core');
   const result = (await invoke('convert_text_files', { textDir })) as ImportResult;
@@ -731,7 +730,7 @@ export async function convertTextFiles(textDir: string): Promise<ImportResult> {
 
 export async function exportHtmlToFile(path: string, eventName: string | null): Promise<void> {
   if (!isTauri) {
-    throw new Error('Export is only supported on Desktop / Android');
+    throw new Error(t('toast.exportDesktopOnly'));
   }
   const { invoke } = await import('@tauri-apps/api/core');
   await invoke('export_html_to_file', { path, eventName });
@@ -755,11 +754,11 @@ export async function checkFts() {
 
 export async function rebuildFts() {
   if (!app.dbOpen) return;
-  toast('Rebuilding FTS index…', 'info');
+  toast(t('toast.rebuildingFts'), 'info');
   try {
     const count: number = adapter.rebuildFts ? await adapter.rebuildFts() : 0;
     app.elFtsReady = true;
-    toast(`FTS ready — ${count.toLocaleString()} entries`, 'ok');
+    toast(t('toast.ftsReady', { count: count.toLocaleString() }), 'ok');
   } catch (e) {
     toast(String(e), 'err');
   }
@@ -767,10 +766,10 @@ export async function rebuildFts() {
 
 export async function compactDb() {
   if (!app.dbOpen) return;
-  toast('Compacting database…', 'info');
+  toast(t('toast.compactingDb'), 'info');
   try {
     const size: string = adapter.compactDb ? await adapter.compactDb() : '0 B';
-    toast(`Database compacted — ${size}`, 'ok');
+    toast(t('toast.dbCompacted', { size }), 'ok');
   } catch (e) {
     toast(String(e), 'err');
   }
@@ -932,16 +931,16 @@ export async function checkForUpdate() {
       app.updateAvailable = true;
       app.updateVersion = update.version;
       log(`Update available: ${update.version}`);
-      toast(`Update ${update.version} available`, 'info');
+      toast(t('toast.updateAvailable', { version: update.version }), 'info');
     } else {
       log('Already up to date');
-      toast('Already up to date', 'info');
+      toast(t('toast.upToDate'), 'info');
     }
   } catch (e) {
     console.error('Update check failed:', e);
     log(`ERROR: ${String(e)}`);
     const errMsg = e instanceof Error ? e.message : String(e);
-    toast(`Update failed: ${errMsg}`, 'err');
+    toast(t('toast.updateFailedMsg', { err: errMsg }), 'err');
   }
 }
 
@@ -976,7 +975,7 @@ export async function installUpdate() {
     await relaunchApp();
   } catch (e) {
     console.error('Update install failed:', e);
-    toast('Update failed', 'err');
+    toast(t('toast.updateFailed'), 'err');
     app.updateDownloading = false;
   }
 }

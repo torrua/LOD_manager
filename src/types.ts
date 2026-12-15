@@ -11,6 +11,7 @@ export interface Definition {
   usage: string | null;
   body: string;
   tags: string | null;
+  language?: string | null;
 }
 export interface WordDetail {
   id: number;

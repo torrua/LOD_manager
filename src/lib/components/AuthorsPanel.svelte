@@ -1,21 +1,27 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import { app, saveAuthor, deleteAuthor } from '../store.svelte';
+  import { t } from '../i18n/index.svelte';
   let editing = $state<number | null>(null);
   let creating = $state(false);
+  let initial = $state({ initials: '', full_name: '', notes: '' });
   let form = $state({ initials: '', full_name: '', notes: '' });
 
   function startEdit(id: number) {
     if (app.readonly) return;
     const a = app.authors.find((x) => x.id === id);
     if (!a) return;
-    form = { initials: a.initials, full_name: a.full_name || '', notes: a.notes || '' };
+    const init = { initials: a.initials, full_name: a.full_name || '', notes: a.notes || '' };
+    initial = { ...init };
+    form = { ...init };
     editing = id;
     creating = false;
   }
   function startNew() {
     if (app.readonly) return;
-    form = { initials: '', full_name: '', notes: '' };
+    const init = { initials: '', full_name: '', notes: '' };
+    initial = { ...init };
+    form = { ...init };
     creating = true;
     editing = null;
   }
@@ -45,10 +51,10 @@
 <div>
   <!-- issue #7: no duplicate + New here -->
   <div class="sec" style="margin-bottom:.5rem;margin-top:.1rem">
-    <span class="sec-title">Authors ({app.authors.length})</span>
+    <span class="sec-title">{t('authors.title', { count: app.authors.length })}</span>
   </div>
 
-  {#if creating}{@render authorForm('New Author')}{/if}
+  {#if creating}{@render authorForm(t('authors.newTitle'))}{/if}
 
   <table class="data-table authors-table">
     <colgroup>
@@ -59,9 +65,9 @@
     </colgroup>
     <thead>
       <tr>
-        <th class="col-initials">Initials</th>
-        <th class="col-name">Full name</th>
-        <th class="col-notes">Notes</th>
+        <th class="col-initials">{t('authors.colInitials')}</th>
+        <th class="col-name">{t('authors.colFullName')}</th>
+        <th class="col-notes">{t('authors.colNotes')}</th>
         {#if !app.readonly}<th class="col-acts"></th>{/if}
       </tr>
     </thead>
@@ -69,7 +75,9 @@
       {#each app.authors as a}
         {#if editing === a.id}
           <tr>
-            <td colspan={app.readonly ? 3 : 4}>{@render authorForm(`Edit: ${a.initials}`)}</td>
+            <td colspan={app.readonly ? 3 : 4}>
+              {@render authorForm(t('authors.editTitle', { name: a.initials }))}
+            </td>
           </tr>
         {:else}
           <tr>
@@ -100,34 +108,39 @@
     <div class="if-title">{title}</div>
     <div class="form-row">
       <div class="fg">
-        <label for="ap-initials">Initials *</label><input
+        <label for="ap-initials">{t('authors.initials')}</label><input
           id="ap-initials"
           class="fi"
+          class:dirty={form.initials !== initial.initials}
           bind:value={form.initials}
           placeholder="JCB"
+          autocomplete="off"
         />
       </div>
       <div class="fg">
-        <label for="ap-fname">Full name</label><input
+        <label for="ap-fname">{t('authors.fullName')}</label><input
           id="ap-fname"
           class="fi"
+          class:dirty={form.full_name !== initial.full_name}
           bind:value={form.full_name}
           placeholder="James Cooke Brown"
+          autocomplete="off"
         />
       </div>
     </div>
     <div class="fg" style="margin-bottom:.42rem">
-      <label for="ap-notes">Notes / comments</label>
+      <label for="ap-notes">{t('authors.notes')}</label>
       <textarea
         id="ap-notes"
         class="fta"
+        class:dirty={form.notes !== initial.notes}
         bind:value={form.notes}
         rows="2"
-        placeholder="Optional notes about this author…"></textarea>
+        placeholder={t('authors.notesPh')}></textarea>
     </div>
     <div class="form-actions">
-      <button class="btn btn-g btn-sm" onclick={submit}>Save</button>
-      <button class="btn btn-sm" onclick={cancel}>Cancel</button>
+      <button class="btn btn-g btn-sm" onclick={submit}>{t('common.save')}</button>
+      <button class="btn btn-sm" onclick={cancel}>{t('common.cancel')}</button>
     </div>
   </div>
 {/snippet}

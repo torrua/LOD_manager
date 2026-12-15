@@ -1,9 +1,10 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import { app, saveWord } from '../store.svelte';
+  import { t as tr } from '../i18n/index.svelte';
 
   const w = app.curWord;
-  const form = $state({
+  const initial = {
     name: w?.name ?? '',
     type_name: w?.type_name ?? '',
     source: w?.source ?? '',
@@ -17,7 +18,14 @@
     event_end: w?.event_end_name ?? '',
     affixes: [...(w?.affixes ?? [])],
     spellings: [...(w?.spellings ?? [])],
+  };
+  const form = $state({
+    ...initial,
+    affixes: [...initial.affixes],
+    spellings: [...initial.spellings],
   });
+  const sameList = (a: string[], b: string[]) =>
+    a.length === b.length && a.every((v, i) => v === b[i]);
   let newAffix = $state('');
   let newSpell = $state('');
   let saving = $state(false);
@@ -25,7 +33,7 @@
 
   function validate() {
     errors = {};
-    if (!form.name.trim()) errors.name = 'Required';
+    if (!form.name.trim()) errors.name = tr('wordForm.required');
     return Object.keys(errors).length === 0;
   }
 
@@ -95,28 +103,36 @@
 </script>
 
 <div class="wf">
-  <div class="wf-title">{w ? `Edit: ${w.name}` : 'New Word'}</div>
+  <div class="wf-title">
+    {w ? tr('wordForm.editTitle', { name: w.name }) : tr('wordForm.newTitle')}
+  </div>
 
   <!-- Row 1: word name + type -->
   <div class="form-row fr-2">
     <div class="fg">
-      <label for="wf-name">Word *</label>
+      <label for="wf-name">{tr('wordForm.word')}</label>
       <input
         id="wf-name"
         class="fi"
+        class:dirty={form.name !== initial.name}
         class:err={errors.name}
         bind:value={form.name}
-        placeholder="e.g. kliri"
+        placeholder={tr('wordForm.wordPh')}
         autocomplete="off"
       />
       {#if errors.name}<span class="errtxt">{errors.name}</span>{/if}
     </div>
     <div class="fg">
-      <label for="wf-type">Type</label>
-      <select id="wf-type" class="fsel" bind:value={form.type_name}>
-        <option value="">— none —</option>
-        {#each app.types as t}
-          <option value={t.name}>{t.name}</option>
+      <label for="wf-type">{tr('wordForm.type')}</label>
+      <select
+        id="wf-type"
+        class="fsel"
+        class:dirty={form.type_name !== initial.type_name}
+        bind:value={form.type_name}
+      >
+        <option value="">{tr('wordForm.none')}</option>
+        {#each app.types as tp}
+          <option value={tp.name}>{tp.name}</option>
         {/each}
       </select>
     </div>
@@ -125,36 +141,74 @@
   <!-- Row 2: source / year / rank / match -->
   <div class="form-row fr-4">
     <div class="fg">
-      <label for="wf-source">Source</label>
-      <input id="wf-source" class="fi" bind:value={form.source} placeholder="JCB, L4…" />
+      <label for="wf-source">{tr('wordForm.source')}</label>
+      <input
+        id="wf-source"
+        class="fi"
+        class:dirty={form.source !== initial.source}
+        bind:value={form.source}
+        placeholder={tr('wordForm.sourcePh')}
+        autocomplete="off"
+      />
     </div>
     <div class="fg">
-      <label for="wf-year">Year</label>
-      <input id="wf-year" class="fi" bind:value={form.year} placeholder="'75" />
+      <label for="wf-year">{tr('wordForm.year')}</label>
+      <input
+        id="wf-year"
+        class="fi"
+        class:dirty={form.year !== initial.year}
+        bind:value={form.year}
+        placeholder="'75"
+        autocomplete="off"
+      />
     </div>
     <div class="fg">
-      <label for="wf-rank">Rank</label>
-      <input id="wf-rank" class="fi" bind:value={form.rank} placeholder="1.0" />
+      <label for="wf-rank">{tr('wordForm.rank')}</label>
+      <input
+        id="wf-rank"
+        class="fi"
+        class:dirty={form.rank !== initial.rank}
+        bind:value={form.rank}
+        placeholder="1.0"
+        autocomplete="off"
+      />
     </div>
     <div class="fg">
-      <label for="wf-match">Match %</label>
-      <input id="wf-match" class="fi" bind:value={form.match_} placeholder="49%" />
+      <label for="wf-match">{tr('wordForm.match')}</label>
+      <input
+        id="wf-match"
+        class="fi"
+        class:dirty={form.match_ !== initial.match_}
+        bind:value={form.match_}
+        placeholder="49%"
+        autocomplete="off"
+      />
     </div>
   </div>
 
   <!-- Row 3: event start + event end -->
   <div class="form-row fr-2">
     <div class="fg">
-      <label for="wf-evstart">Event Start</label>
-      <select id="wf-evstart" class="fsel" bind:value={form.event_start}>
-        <option value="">— none —</option>
+      <label for="wf-evstart">{tr('wordForm.eventStart')}</label>
+      <select
+        id="wf-evstart"
+        class="fsel"
+        class:dirty={form.event_start !== initial.event_start}
+        bind:value={form.event_start}
+      >
+        <option value="">{tr('wordForm.none')}</option>
         {#each app.events as e}<option value={e.name}>{e.name}</option>{/each}
       </select>
     </div>
     <div class="fg">
-      <label for="wf-evend">Event End</label>
-      <select id="wf-evend" class="fsel" bind:value={form.event_end}>
-        <option value="">— none —</option>
+      <label for="wf-evend">{tr('wordForm.eventEnd')}</label>
+      <select
+        id="wf-evend"
+        class="fsel"
+        class:dirty={form.event_end !== initial.event_end}
+        bind:value={form.event_end}
+      >
+        <option value="">{tr('wordForm.none')}</option>
         {#each app.events as e}<option value={e.name}>{e.name}</option>{/each}
       </select>
     </div>
@@ -163,17 +217,25 @@
   <!-- Row 4: origin -->
   <div class="form-row fr-origin">
     <div class="fg" style="flex:3">
-      <label for="wf-origin">Origin</label>
+      <label for="wf-origin">{tr('wordForm.origin')}</label>
       <input
         id="wf-origin"
         class="fi"
+        class:dirty={form.origin !== initial.origin}
         bind:value={form.origin}
         placeholder="3/4E clear | 4/5J kirei…"
+        autocomplete="off"
       />
     </div>
     <div class="fg" style="flex:2">
-      <label for="wf-originx">Origin (=)</label>
-      <input id="wf-originx" class="fi" bind:value={form.origin_x} />
+      <label for="wf-originx">{tr('wordForm.originX')}</label>
+      <input
+        id="wf-originx"
+        class="fi"
+        class:dirty={form.origin_x !== initial.origin_x}
+        bind:value={form.origin_x}
+        autocomplete="off"
+      />
     </div>
   </div>
 
@@ -181,8 +243,8 @@
   <div class="form-row fr-2" style="align-items:start">
     <!-- Affixes -->
     <div class="fg">
-      <label for="wf-affix-inp">Affixes</label>
-      <div class="tag-field">
+      <label for="wf-affix-inp">{tr('wordForm.affixes')}</label>
+      <div class="tag-field" class:dirty={!sameList(form.affixes, initial.affixes)}>
         {#each form.affixes as a}
           <span class="badge bd-afx">
             {a}
@@ -195,16 +257,19 @@
           id="wf-affix-inp"
           class="fi tag-inp"
           bind:value={newAffix}
-          placeholder="add…"
+          placeholder={tr('wordForm.addPh')}
+          autocomplete="off"
           onkeydown={affixKeydown}
         />
-        <button class="btn btn-add" onclick={addAffix} title="Add affix">+</button>
+        <button class="btn btn-add" onclick={addAffix} title={tr('wordForm.addAffixTitle')}>
+          +
+        </button>
       </div>
     </div>
     <!-- Spellings -->
     <div class="fg">
-      <label for="wf-spell-inp">Alternate Spellings</label>
-      <div class="tag-field">
+      <label for="wf-spell-inp">{tr('wordForm.spellings')}</label>
+      <div class="tag-field" class:dirty={!sameList(form.spellings, initial.spellings)}>
         {#each form.spellings as s}
           <span class="badge bd-spell">
             {s}
@@ -217,25 +282,33 @@
           id="wf-spell-inp"
           class="fi tag-inp"
           bind:value={newSpell}
-          placeholder="add…"
+          placeholder={tr('wordForm.addPh')}
+          autocomplete="off"
           onkeydown={spellKeydown}
         />
-        <button class="btn btn-add" onclick={addSpell} title="Add spelling">+</button>
+        <button class="btn btn-add" onclick={addSpell} title={tr('wordForm.addSpellingTitle')}>
+          +
+        </button>
       </div>
     </div>
   </div>
 
   <!-- Notes -->
   <div class="fg" style="margin-bottom:.5rem">
-    <label for="wf-notes">Notes</label>
-    <textarea id="wf-notes" class="fta" bind:value={form.notes} rows="3"></textarea>
+    <label for="wf-notes">{tr('wordForm.notes')}</label>
+    <textarea
+      id="wf-notes"
+      class="fta"
+      class:dirty={form.notes !== initial.notes}
+      bind:value={form.notes}
+      rows="3"></textarea>
   </div>
 
   <div class="form-actions">
     <button class="btn btn-g" onclick={submit} disabled={saving}>
-      {saving ? 'Saving…' : w ? 'Save changes' : 'Create word'}
+      {saving ? tr('wordForm.saving') : w ? tr('wordForm.saveChanges') : tr('wordForm.createWord')}
     </button>
-    <button class="btn" onclick={cancel}>Cancel</button>
+    <button class="btn" onclick={cancel}>{tr('common.cancel')}</button>
   </div>
 </div>
 
@@ -288,8 +361,11 @@
     border-radius: 4px;
     transition: border-color 140ms;
   }
-  .tag-field:focus-within {
+  .tag-field.dirty {
     border-color: var(--gold-d);
+  }
+  .tag-field:focus-within {
+    border-color: var(--gold);
   }
 
   .tag-inp {

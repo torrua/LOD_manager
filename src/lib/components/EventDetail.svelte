@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import { app, deleteEvent, selectWordByName, getEventWords } from '../store.svelte';
+  import { t } from '../i18n/index.svelte';
   import type { EventItem } from '../../types';
 
   const { event }: { event: EventItem } = $props();
@@ -48,7 +49,7 @@
       <div class="ed-acts edit-only">
         <button
           class="btn btn-ic btn-au"
-          title="Edit event"
+          title={t('event.edit')}
           onclick={() => {
             app.panel = 'event-form';
             app.editing = true;
@@ -56,7 +57,11 @@
         >
           <Icon name="edit" size={16} />
         </button>
-        <button class="btn btn-ic btn-r" title="Delete event" onclick={() => (confirmDel = true)}>
+        <button
+          class="btn btn-ic btn-r"
+          title={t('event.delete')}
+          onclick={() => (confirmDel = true)}
+        >
           <Icon name="delete" size={16} />
         </button>
       </div>
@@ -67,19 +72,19 @@
   <div class="ed-meta">
     {#if event.date}
       <div class="mc">
-        <span class="mc-lbl">Date</span>
+        <span class="mc-lbl">{t('event.date')}</span>
         <span class="mc-val">{event.date}</span>
       </div>
     {/if}
     {#if event.annotation}
       <div class="mc">
-        <span class="mc-lbl">Code</span>
+        <span class="mc-lbl">{t('event.code')}</span>
         <span class="mc-val mono">{event.annotation}</span>
       </div>
     {/if}
     {#if event.suffix}
       <div class="mc">
-        <span class="mc-lbl">Suffix</span>
+        <span class="mc-lbl">{t('event.suffix')}</span>
         <span class="mc-val mono">{event.suffix}</span>
       </div>
     {/if}
@@ -89,7 +94,7 @@
   {#if event.notes}
     <section class="ed-section">
       <div class="sec-hd plain">
-        <span class="sec-title">Notes</span>
+        <span class="sec-title">{t('event.notes')}</span>
       </div>
       <p class="ed-notes">{event.notes}</p>
     </section>
@@ -97,12 +102,12 @@
 
   <!-- ── Words ── -->
   {#if loadingWords}
-    <div class="ed-loading">Loading words…</div>
+    <div class="ed-loading">{t('event.loadingWords')}</div>
   {:else}
     {#if wordsAdded.length > 0}
       <section class="ed-section">
         <button class="sec-hd" onclick={() => (addedOpen = !addedOpen)}>
-          <span class="sec-title add">Words added</span>
+          <span class="sec-title add">{t('event.wordsAdded')}</span>
           <span class="sec-cnt">{wordsAdded.length}</span>
           <span class="sec-arrow" class:open={addedOpen}>›</span>
         </button>
@@ -119,7 +124,7 @@
     {#if wordsRemoved.length > 0}
       <section class="ed-section">
         <button class="sec-hd" onclick={() => (removedOpen = !removedOpen)}>
-          <span class="sec-title rem">Words removed</span>
+          <span class="sec-title rem">{t('event.wordsRemoved')}</span>
           <span class="sec-cnt">{wordsRemoved.length}</span>
           <span class="sec-arrow" class:open={removedOpen}>›</span>
         </button>
@@ -134,7 +139,7 @@
     {/if}
 
     {#if wordsAdded.length === 0 && wordsRemoved.length === 0}
-      <div class="ed-empty">No word changes recorded for this event.</div>
+      <div class="ed-empty">{t('event.noChanges')}</div>
     {/if}
   {/if}
 </div>
@@ -152,10 +157,10 @@
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <div class="modal" onclick={(e) => e.stopPropagation()}>
-      <div class="modal-title">Delete "{event.name}"?</div>
-      <p class="modal-body">This cannot be undone.</p>
+      <div class="modal-title">{t('event.deleteTitle', { name: event.name })}</div>
+      <p class="modal-body">{t('event.deleteBody')}</p>
       <div class="modal-actions">
-        <button class="btn" onclick={() => (confirmDel = false)}>Cancel</button>
+        <button class="btn" onclick={() => (confirmDel = false)}>{t('common.cancel')}</button>
         <button
           class="btn btn-r"
           onclick={() => {
@@ -163,7 +168,7 @@
             deleteEvent(event.id);
           }}
         >
-          Delete
+          {t('common.delete')}
         </button>
       </div>
     </div>
