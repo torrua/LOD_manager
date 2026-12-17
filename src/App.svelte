@@ -35,6 +35,7 @@
   import EventForm from './lib/components/EventForm.svelte';
   import TypesPanel from './lib/components/TypesPanel.svelte';
   import AuthorsPanel from './lib/components/AuthorsPanel.svelte';
+  import HelpPanel from './lib/components/HelpPanel.svelte';
   import ToolsDrawer from './lib/components/ToolsDrawer.svelte';
   import Toast from './lib/components/Toast.svelte';
 
@@ -63,6 +64,10 @@
     if (app.editing) {
       app.editing = false;
       app.panel = app.curWord ? 'word' : app.curEvent ? 'event' : 'welcome';
+      return;
+    }
+    if (app.panel === 'help') {
+      closeHelp();
       return;
     }
     if (app.tab !== 'words') {
@@ -174,6 +179,8 @@
         if (app.editing) {
           app.editing = false;
           app.panel = app.curWord ? 'word' : app.curEvent ? 'event' : 'welcome';
+        } else if (app.panel === 'help') {
+          closeHelp();
         }
       }
       if (e.altKey && e.key === 'ArrowLeft') {
@@ -429,6 +436,20 @@
     if (app.tab === 'authors') return t('nav.newAuthor');
     return '';
   }
+  function closeHelp() {
+    if (app.tab === 'types') {
+      app.panel = 'types';
+    } else if (app.tab === 'authors') {
+      app.panel = 'authors';
+    } else if (app.tab === 'events') {
+      app.panel = app.curEvent ? 'event' : 'welcome';
+    } else {
+      app.panel = app.curWord ? 'word' : 'welcome';
+    }
+    if (isMobile && app.panel === 'welcome') {
+      app.mobileShowList = true;
+    }
+  }
   function handleLogoClick() {
     app.editing = false;
     app.mobileShowList = true;
@@ -491,8 +512,9 @@
         <nav class="header-tabs">
           {#each TABS as [tabKey, icon, labelKey]}
             <button
-              class="htab"
+              class="htab btn-keycap"
               class:on={app.tab === tabKey}
+              class:btn-active={app.tab === tabKey}
               onclick={() => setTab(tabKey)}
               title={t(labelKey)}
             >
@@ -508,7 +530,7 @@
     <div class="tbr">
       {#if app.dbOpen}
         <button
-          class="btn btn-ic btn-ghost"
+          class="btn btn-ic btn-keycap"
           onclick={goBack}
           disabled={!canGoBack()}
           title={t('nav.back')}
@@ -516,7 +538,7 @@
           <Icon name="arrow-left" size={18} />
         </button>
         <button
-          class="btn btn-ic btn-ghost"
+          class="btn btn-ic btn-keycap"
           onclick={goForward}
           disabled={!canGoForward()}
           title={t('nav.forward')}
@@ -524,7 +546,11 @@
           <Icon name="arrow-right" size={18} />
         </button>
         {#if canNew}
-          <button class="btn btn-ic btn-g hide-compact" onclick={handleNew} title={newLabel()}>
+          <button
+            class="btn btn-ic btn-keycap btn-g hide-compact"
+            onclick={handleNew}
+            title={newLabel()}
+          >
             <Icon name="plus" size={18} />
           </button>
         {/if}
@@ -532,7 +558,7 @@
       {/if}
       {#if app.isAdmin}
         <button
-          class="btn btn-ic btn-ghost hide-compact"
+          class="btn btn-ic btn-keycap hide-compact"
           class:btn-active={!app.readonly}
           onclick={toggleReadonly}
           title={app.readonly ? t('nav.readonlyMode') : t('nav.editMode')}
@@ -544,14 +570,29 @@
         </button>
       {/if}
       <button
-        class="btn btn-ic btn-ghost hide-compact"
+        class="btn btn-ic btn-keycap hide-compact"
+        class:btn-active={app.panel === 'help'}
+        onclick={() => {
+          if (app.panel === 'help') {
+            closeHelp();
+          } else {
+            app.editing = false;
+            app.panel = 'help';
+          }
+        }}
+        title={t('sidebar.helpTitle')}
+      >
+        <Icon name="help" size={18} />
+      </button>
+      <button
+        class="btn btn-ic btn-keycap hide-compact"
         onclick={toggleTheme}
         title={t('nav.toggleTheme')}
       >
         <Icon name="theme" size={18} />
       </button>
       <button
-        class="btn btn-ic btn-ghost hide-compact"
+        class="btn btn-ic btn-keycap hide-compact"
         class:btn-active={app.toolsOpen}
         onclick={() => (app.toolsOpen = !app.toolsOpen)}
         title={t('nav.toolsSettings')}
@@ -573,7 +614,7 @@
           </div>
         {:else if app.currentPlatform === 'android'}
           <p>{t('app.dbLoading')}</p>
-          <p style="font-size:0.7rem;color:var(--text2);margin-top:0.5rem">
+          <p style="font-size: var(--fs-sm);color:var(--text2);margin-top:0.5rem">
             {t('app.dbLoadingHint')}
           </p>
           <div class="no-db-btns">
@@ -640,10 +681,13 @@
   {:else}
     <!-- ── DESKTOP: side-by-side layout ────────────────────────────────────── -->
     <!-- ── MOBILE:  split-pane (list top / detail bottom) ──────────────────── -->
-    <div class="workspace" class:tab-panel={app.tab === 'types' || app.tab === 'authors'}>
+    <div
+      class="workspace"
+      class:tab-panel={app.tab === 'types' || app.tab === 'authors' || app.panel === 'help'}
+    >
       <!-- Desktop sidebar / Mobile top pane (word list) -->
-      {#if !isMobile && (app.tab === 'types' || app.tab === 'authors')}
-        <!-- No sidebar for types and authors in desktop mode -->
+      {#if app.panel === 'help' || (!isMobile && (app.tab === 'types' || app.tab === 'authors'))}
+        <!-- Fullscreen panel: hide sidebar -->
       {:else}
         <div
           class="sb-wrap"
@@ -659,14 +703,16 @@
       {/if}
 
       <!-- Mobile split separator -->
-      <button
-        class="mobile-split-sep show-compact"
-        class:drag={draggingSplit}
-        type="button"
-        onmousedown={mobileSplitStart}
-        ontouchstart={mobileSplitStart}
-        aria-label={t('app.resizePanels')}
-      ></button>
+      {#if app.panel !== 'help'}
+        <button
+          class="mobile-split-sep show-compact"
+          class:drag={draggingSplit}
+          type="button"
+          onmousedown={mobileSplitStart}
+          ontouchstart={mobileSplitStart}
+          aria-label={t('app.resizePanels')}
+        ></button>
+      {/if}
 
       <!-- Desktop main / Mobile bottom pane (word detail) -->
       <main
@@ -706,6 +752,8 @@
           <TypesPanel />
         {:else if app.panel === 'authors'}
           <AuthorsPanel />
+        {:else if app.panel === 'help'}
+          <HelpPanel />
         {/if}
       </main>
     </div>
@@ -715,7 +763,7 @@
       <!-- Utility buttons only on mobile -->
       <div class="mb-inner">
         {#if canNew}
-          <button class="mb-btn mb-add" onclick={handleNew} title={t('nav.new')}>
+          <button class="mb-btn btn-keycap btn-g" onclick={handleNew} title={t('nav.new')}>
             <Icon name="plus" size={18} />
           </button>
           <div class="mb-spacer"></div>
@@ -723,8 +771,8 @@
         <div class="mb-right">
           {#if app.isAdmin}
             <button
-              class="mb-btn"
-              class:mb-on={!app.readonly}
+              class="mb-btn btn-keycap"
+              class:btn-active={!app.readonly}
               onclick={toggleReadonly}
               title={app.readonly ? t('nav.readonlyMode') : t('nav.editMode')}
             >
@@ -734,12 +782,27 @@
                 />{/if}
             </button>
           {/if}
-          <button class="mb-btn" onclick={toggleTheme} title={t('nav.theme')}>
+          <button
+            class="mb-btn btn-keycap"
+            class:btn-active={app.panel === 'help'}
+            onclick={() => {
+              if (app.panel === 'help') {
+                closeHelp();
+              } else {
+                app.panel = 'help';
+                app.mobileShowList = false;
+              }
+            }}
+            title={t('sidebar.helpTitle')}
+          >
+            <Icon name="help" size={18} />
+          </button>
+          <button class="mb-btn btn-keycap" onclick={toggleTheme} title={t('nav.theme')}>
             <Icon name="theme" size={18} />
           </button>
           <button
-            class="mb-btn"
-            class:mb-on={app.toolsOpen}
+            class="mb-btn btn-keycap"
+            class:btn-active={app.toolsOpen}
             onclick={() => (app.toolsOpen = !app.toolsOpen)}
             title={t('nav.tools')}
           >
@@ -836,6 +899,32 @@
     height: 100%;
     overflow: hidden;
     font-family: 'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace;
+    font-feature-settings:
+      'zero' 1,
+      'ss01' 1;
+    font-variant-ligatures: contextual;
+  }
+  :global(input, textarea) {
+    caret-color: var(--gold);
+  }
+  :global(::selection) {
+    background: var(--gold);
+    color: var(--bg);
+  }
+  :global(body::before) {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 9998;
+    opacity: 0.009;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 128 128' xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :global(*, *::before, *::after) {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
   }
   :global(::-webkit-scrollbar) {
     width: 4px;
@@ -860,7 +949,7 @@
     --border3: #4a4438;
     --text: #ddd0b8;
     --text2: #8a7e6c;
-    --text3: #504838;
+    --text3: #756a58;
     --gold: #c8a454;
     --gold-d: #7a6030;
     --gold-g: rgba(200, 164, 84, 0.1);
@@ -871,6 +960,8 @@
     --red-d: #6a2818;
     --red-g: rgba(192, 112, 96, 0.1);
     --blue: #6a9ac8;
+    --blue-d: #284c6e;
+    --blue-g: rgba(106, 154, 200, 0.1);
     --teal: #5ab8b0;
     --teal-d: #1a5850;
     --teal-g: rgba(90, 184, 176, 0.12);
@@ -898,7 +989,7 @@
     --border3: #b8ae9a;
     --text: #1e1608;
     --text2: #6a5c48;
-    --text3: #9a8c78;
+    --text3: #80725e;
     --gold: #7a5418;
     --gold-d: #c8a050;
     --gold-g: rgba(122, 84, 24, 0.08);
@@ -909,6 +1000,8 @@
     --red-d: #d07060;
     --red-g: rgba(138, 36, 24, 0.08);
     --blue: #1e4a7a;
+    --blue-d: #7aa6d2;
+    --blue-g: rgba(30, 74, 122, 0.08);
     --teal: #1a6860;
     --teal-d: #5ab8b0;
     --teal-g: rgba(26, 104, 96, 0.1);
@@ -950,10 +1043,37 @@
     --fs-md: 0.82rem;
     --fs-lg: 1rem;
     --fs-xl: 1.4rem;
+    /* Motion & Focus */
+    --tr-fast: 120ms cubic-bezier(0.2, 0, 0, 1);
+    --tr-phosphor: 850ms cubic-bezier(0.04, 0.92, 0.12, 1);
+    --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--gold);
+    /* Keycap geometry (unified desktop / mobile) */
+    --kc-w: 36px;
+    --kc-h: 28px;
+    --kc-hdr-w: 38px;
+    --kc-hdr-h: 30px;
+  }
+  @media (max-width: 640px) {
+    :global(:root) {
+      --kc-w: 40px;
+      --kc-h: 32px;
+      --kc-hdr-w: 40px;
+      --kc-hdr-h: 32px;
+    }
+  }
+  @media (max-width: 420px) {
+    :global(:root) {
+      --kc-hdr-w: 36px;
+      --kc-hdr-h: 30px;
+    }
   }
 
-  /* ── Buttons ── */
+  /* ── Buttons (3-token formula: --_c, --_g, --_d) ── */
   :global(.btn) {
+    --_c: var(--text);
+    --_g: var(--surf3);
+    --_d: color-mix(in srgb, var(--text2) 55%, transparent);
+
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -961,62 +1081,158 @@
     height: 28px;
     padding: 0 0.6rem;
     font-family: inherit;
-    font-size: 0.7rem;
+    font-size: var(--fs-sm);
     font-weight: 500;
     line-height: 1;
-    color: var(--text2);
-    background: var(--surf2);
-    border: 1px solid var(--border2);
+    color: var(--_c);
+    background: var(--_g);
+    border: 1px solid var(--_d);
     border-radius: var(--r-md);
+    background-clip: padding-box;
     cursor: pointer;
     white-space: nowrap;
     transition:
-      background 120ms,
-      border-color 120ms,
-      color 120ms,
+      background var(--tr-fast),
+      border-color var(--tr-fast),
+      color var(--tr-fast),
       transform 80ms;
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
   }
+  :global(.btn:focus-visible) {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
   :global(.btn:hover:not(:disabled)) {
-    color: var(--text);
-    background: var(--surf3);
-    border-color: var(--border3);
+    background: color-mix(in srgb, var(--_c) 16%, transparent);
+    border-color: var(--_c);
   }
   :global(.btn:active:not(:disabled)) {
     transform: scale(0.97);
   }
   :global(.btn:disabled) {
-    opacity: 0.35;
+    color: var(--text3);
+    background: transparent;
+    border-color: transparent;
+    opacity: 0.65;
     cursor: default;
   }
   :global(.btn-g) {
-    color: var(--green);
-    background: var(--green-g);
-    border-color: var(--green-d);
+    --_c: var(--green);
+    --_g: var(--green-g);
+    --_d: var(--green-d);
   }
   :global(.btn-au) {
-    color: var(--gold);
-    background: var(--gold-g);
-    border-color: var(--gold-d);
+    --_c: var(--gold);
+    --_g: var(--gold-g);
+    --_d: var(--gold-d);
   }
   :global(.btn-r) {
+    --_c: var(--red);
+    --_g: var(--red-g);
+    --_d: var(--red-d);
+  }
+  :global(.btn-ghost) {
+    --_c: var(--text2);
+    --_g: transparent;
+    --_d: transparent;
+  }
+  :global(.btn-ghost:hover:not(:disabled)) {
+    color: var(--text);
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+    border-color: var(--border3);
+  }
+  :global(.btn-ghost.btn-r:hover:not(:disabled)) {
     color: var(--red);
     background: var(--red-g);
     border-color: var(--red-d);
   }
-  :global(.btn-ghost) {
-    background: transparent;
-    border-color: transparent;
-    color: var(--text3);
-  }
-  :global(.btn-ghost:hover:not(:disabled)) {
-    background: var(--surf2);
-    border-color: var(--border);
-    color: var(--text2);
-  }
   :global(.btn-active) {
     color: var(--gold) !important;
+  }
+  :global(.btn-ic:active:not(:disabled)),
+  :global(.btn-icon:active:not(:disabled)),
+  :global(.btn-icon-sm:active:not(:disabled)) {
+    transform: translateY(1px);
+  }
+  :global(.btn-keycap) {
+    --_kc: var(--gold);
+    --_kd: var(--gold-d);
+    --_kg: var(--gold-g);
+    margin: 0 0 2px 0;
+    border: 1px solid var(--border2);
+    border-radius: var(--r-lg);
+    background: var(--surf2);
+    color: var(--text2);
+    background-clip: padding-box;
+    box-shadow: 0 2px 0 var(--border3);
+    transition:
+      background var(--tr-phosphor),
+      border-color var(--tr-phosphor),
+      color var(--tr-phosphor),
+      transform 360ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow var(--tr-phosphor);
+  }
+  :global(.btn-keycap.btn-r) {
+    --_kc: var(--red);
+    --_kd: var(--red-d);
+    --_kg: var(--red-g);
+  }
+  :global(.btn-keycap.btn-g) {
+    --_kc: var(--green);
+    --_kd: var(--green-d);
+    --_kg: var(--green-g);
+    color: var(--green);
+    background: var(--green-g);
+    border-color: var(--green-d);
+    box-shadow: 0 2px 0 var(--green-d);
+  }
+  :global(.btn-keycap:hover:not(:disabled)) {
+    color: var(--text);
+    background: var(--surf3);
+    border-color: var(--border3);
+    box-shadow: 0 2px 0 var(--_kd);
+    transition-duration: 90ms;
+  }
+  :global(.btn-keycap.btn-g:hover:not(:disabled)) {
+    color: var(--green);
+    border-color: var(--green);
+    box-shadow:
+      0 2px 0 var(--green),
+      0 0 6px color-mix(in srgb, var(--green) 16%, transparent);
+  }
+  :global(.btn-keycap[aria-pressed='true']),
+  :global(.btn-keycap.btn-active) {
+    color: var(--_kc);
+    background: var(--_kg);
+    border-color: var(--_kd);
+    box-shadow:
+      0 2px 0 var(--_kd),
+      0 0 6px color-mix(in srgb, var(--_kc) 12%, transparent);
+  }
+  :global(.btn-keycap[aria-pressed='true']:hover:not(:disabled)),
+  :global(.btn-keycap.btn-active:hover:not(:disabled)) {
+    color: var(--_kc);
+    border-color: var(--_kd);
+    box-shadow:
+      0 2px 0 var(--_kc),
+      0 0 7px color-mix(in srgb, var(--_kc) 16%, transparent);
+  }
+  :global(.btn-keycap:disabled) {
+    color: var(--text3);
+    background: color-mix(in srgb, var(--surf2) 55%, transparent);
+    border-color: var(--border);
+    box-shadow: none;
+    transform: translateY(1px);
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  :global(.btn-keycap:active:not(:disabled)) {
+    transform: translateY(1.5px);
+    box-shadow:
+      0 0.5px 0 var(--_kd),
+      0 0 8px color-mix(in srgb, var(--_kc) 20%, transparent);
+    transition-duration: 45ms;
   }
   /*
    * ── Button size tokens (design system) ─────────────────────────────────
@@ -1039,6 +1255,10 @@
     flex-shrink: 0;
     box-sizing: border-box;
   }
+  :global(.btn-ic.btn-keycap) {
+    width: var(--kc-hdr-w);
+    height: var(--kc-hdr-h);
+  }
   :global(.btn-sm) {
     height: 26px;
     padding: 0 0.48rem;
@@ -1058,6 +1278,10 @@
       padding: 0 !important;
       gap: 0 !important;
       box-sizing: border-box !important;
+    }
+    :global(.btn.btn-ic.btn-keycap) {
+      width: var(--kc-hdr-w) !important;
+      height: var(--kc-hdr-h) !important;
     }
     :global(.btn) {
       height: 36px;
@@ -1125,7 +1349,7 @@
     min-width: 0;
   }
   :global(.fg label) {
-    font-size: 0.52rem;
+    font-size: var(--fs-label);
     color: var(--text3);
     text-transform: uppercase;
     letter-spacing: 0.09em;
@@ -1161,7 +1385,7 @@
     border-bottom: 1px solid var(--border);
   }
   :global(.sec-title) {
-    font-size: 0.62rem;
+    font-size: var(--fs-xs);
     font-weight: 600;
     color: var(--text3);
     text-transform: uppercase;
@@ -1171,7 +1395,7 @@
     width: 100%;
     max-width: 100%;
     border-collapse: collapse;
-    font-size: 0.77rem;
+    font-size: var(--fs-base);
     table-layout: fixed;
   }
   :global(.data-table th),
@@ -1182,7 +1406,7 @@
   :global(.data-table th) {
     text-align: left;
     padding: 0.28rem 0.52rem;
-    font-size: 0.52rem;
+    font-size: var(--fs-label);
     color: var(--text3);
     text-transform: uppercase;
     letter-spacing: 0.09em;
@@ -1202,13 +1426,13 @@
   :global(.td-name) {
     color: var(--gold);
     font-weight: 600;
-    font-size: 0.78rem;
+    font-size: var(--fs-base);
     overflow-wrap: anywhere;
     word-break: break-word;
   }
   :global(.td-sub) {
     color: var(--text2);
-    font-size: 0.7rem;
+    font-size: var(--fs-sm);
     overflow-wrap: anywhere;
     word-break: break-word;
   }
@@ -1305,13 +1529,13 @@
     margin-bottom: 0.6rem;
   }
   :global(.empty h3) {
-    font-size: 0.82rem;
+    font-size: var(--fs-md);
     font-weight: 600;
     color: var(--text2);
     margin-bottom: 0.25rem;
   }
   :global(.empty p) {
-    font-size: 0.72rem;
+    font-size: var(--fs-sm);
   }
   :global(.modal-overlay) {
     position: fixed;
@@ -1333,13 +1557,13 @@
     box-shadow: 0 8px 32px var(--shd-lg);
   }
   :global(.modal-title) {
-    font-size: 0.82rem;
+    font-size: var(--fs-md);
     font-weight: 700;
     color: var(--text);
     margin-bottom: 0.4rem;
   }
   :global(.modal-body) {
-    font-size: 0.75rem;
+    font-size: var(--fs-base);
     color: var(--text2);
     margin-bottom: 0.85rem;
     line-height: 1.6;
@@ -1441,7 +1665,7 @@
   .tbr {
     display: flex;
     align-items: center;
-    gap: 0.1rem;
+    gap: 0.35rem;
     flex-shrink: 0;
   }
   /* Header separator (between logo and tabs) */
@@ -1456,39 +1680,24 @@
   .header-tabs {
     display: flex;
     align-items: center;
-    gap: 0.25rem;
+    gap: 0.35rem;
     flex-shrink: 0;
   }
   .htab {
     display: flex;
     align-items: center;
     gap: 0.3rem;
-    height: 32px;
-    padding: 0 0.6rem;
-    border-radius: var(--r-md);
-    border: 1px solid transparent;
-    background: transparent;
-    color: var(--text3);
+    height: var(--kc-hdr-h);
+    padding: 0 0.65rem;
     cursor: pointer;
     font-family: inherit;
-    font-size: 0.62rem;
+    font-size: var(--fs-xs);
     font-weight: 600;
     letter-spacing: 0.04em;
-    transition: all 120ms;
     white-space: nowrap;
   }
-  .htab:hover:not(.on) {
-    color: var(--text2);
-    background: var(--surf2);
-    border-color: var(--border);
-  }
-  .htab.on {
-    color: var(--gold);
-    background: var(--gold-g);
-    border-color: var(--gold-d);
-  }
   .ev-badge {
-    font-size: 0.5rem;
+    font-size: var(--fs-label);
     font-weight: 600;
     letter-spacing: 0.04em;
     padding: 2px 5px;
@@ -1507,7 +1716,7 @@
     display: flex;
     align-items: center;
     gap: 0.3rem;
-    font-size: 0.8rem;
+    font-size: var(--fs-md);
     font-weight: 700;
     color: var(--gold);
     cursor: pointer;
@@ -1562,7 +1771,7 @@
     justify-content: flex-end;
     width: 100%;
     height: var(--mob-bar-h, 56px); /* content zone only, excludes safe area */
-    gap: 0.15rem;
+    gap: 0.35rem;
     /* Match top bar horizontal padding exactly */
     padding: 0 max(0.5rem, env(safe-area-inset-right, 0.5rem)) 0
       max(0.5rem, env(safe-area-inset-left, 0.5rem));
@@ -1573,7 +1782,7 @@
   .mb-right {
     display: flex;
     align-items: center;
-    gap: 0.15rem;
+    gap: 0.35rem;
   }
   /*
    * .mb-btn — exactly mirrors .btn.btn-ic.btn-ghost from the top bar.
@@ -1585,39 +1794,11 @@
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    width: 36px;
-    height: 36px;
-    border: 1px solid transparent;
-    border-radius: var(--r-md);
-    background: transparent;
-    color: var(--text3);
+    width: var(--kc-hdr-w);
+    height: var(--kc-hdr-h);
     cursor: pointer;
-    transition:
-      background 120ms,
-      border-color 120ms,
-      color 120ms;
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
-  }
-  .mb-btn:active,
-  .mb-btn:hover {
-    background: var(--surf2);
-    border-color: var(--border);
-    color: var(--text2);
-  }
-  /* active/selected tab — matches .btn-active */
-  .mb-btn.mb-on {
-    color: var(--gold);
-    background: var(--gold-g);
-    border-color: var(--gold-d);
-  }
-  .mb-btn.mb-add {
-    color: var(--green);
-  }
-  .mb-btn.mb-add:hover {
-    color: var(--green);
-    border-color: var(--green-d);
-    background: var(--green-g);
   }
   /* vertical divider between tabs and utils - removed */
 
@@ -1637,13 +1818,13 @@
     margin-bottom: 1rem;
   }
   .no-db-inner h1 {
-    font-size: 0.95rem;
+    font-size: var(--fs-lg);
     font-weight: 700;
     color: var(--text);
     margin-bottom: 0.5rem;
   }
   .no-db-inner p {
-    font-size: 0.75rem;
+    font-size: var(--fs-base);
     color: var(--text2);
     margin-bottom: 1.4rem;
     line-height: 1.65;
@@ -1692,15 +1873,25 @@
       padding-top: 0;
       padding-bottom: var(--mob-bar-h, 56px);
     }
-    /* Header tabs mobile styles */
-    .header-tabs {
-      gap: 0.15rem;
+    /* Header mobile styles */
+    .top-bar {
+      padding: env(safe-area-inset-top, 0px) 8px 0;
+      gap: 4px;
+    }
+    .tbl {
+      gap: 4px;
+    }
+    .hdr-sep {
+      margin: 0 2px;
+    }
+    .header-tabs,
+    .tbr {
+      gap: 4px;
     }
     .htab {
-      width: 36px !important;
-      height: 36px !important;
+      width: var(--kc-hdr-w) !important;
+      height: var(--kc-hdr-h) !important;
       padding: 0 !important;
-      border-radius: var(--r-md);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -1785,6 +1976,25 @@
       max-width: 100%;
     }
   }
+  @media (max-width: 420px) {
+    .top-bar {
+      padding: env(safe-area-inset-top, 0px) 6px 0;
+    }
+    .header-tabs,
+    .tbr,
+    .mb-inner,
+    .mb-right {
+      gap: 3px;
+    }
+    .hdr-sep {
+      margin: 0 1px;
+    }
+  }
+  @media (max-width: 380px) {
+    .ev-badge {
+      display: none;
+    }
+  }
 
   /* ── New-item bottom sheet ── */
   .sheet-backdrop {
@@ -1834,7 +2044,7 @@
     margin: 0 auto 0.7rem;
   }
   .sheet-title {
-    font-size: 0.62rem;
+    font-size: var(--fs-xs);
     font-weight: 700;
     color: var(--text3);
     text-transform: uppercase;
@@ -1852,7 +2062,7 @@
     background: transparent;
     border: 1px solid transparent;
     font-family: inherit;
-    font-size: 0.82rem;
+    font-size: var(--fs-md);
     color: var(--text2);
     transition: all 140ms;
     text-align: left;
@@ -1864,13 +2074,13 @@
     color: var(--text);
   }
   .sheet-item-icon {
-    font-size: 1rem;
+    font-size: var(--fs-lg);
     width: 24px;
     text-align: center;
     flex-shrink: 0;
   }
   .sheet-item-label {
-    font-size: 0.78rem;
+    font-size: var(--fs-base);
     font-weight: 500;
   }
 
@@ -1896,14 +2106,14 @@
     background: var(--surf2);
   }
   .debug-title {
-    font-size: 0.62rem;
+    font-size: var(--fs-xs);
     font-weight: 700;
     color: var(--gold);
     text-transform: uppercase;
     letter-spacing: 0.08em;
   }
   .debug-btn {
-    font-size: 0.58rem;
+    font-size: var(--fs-label);
     padding: 0.15rem 0.4rem;
     border-radius: var(--r-sm);
     border: 1px solid var(--border);
@@ -1921,7 +2131,7 @@
     overflow-y: auto;
     padding: 0.35rem 0.75rem;
     font-family: 'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace;
-    font-size: 0.55rem;
+    font-size: var(--fs-label);
     line-height: 1.4;
   }
   .debug-line {

@@ -115,7 +115,7 @@
   }
   .el-status {
     padding: 1.2rem 0.5rem;
-    font-size: 0.72rem;
+    font-size: var(--fs-sm);
     color: var(--sb-text2);
     text-align: center;
   }
@@ -148,7 +148,7 @@
     margin-bottom: 0.1rem;
   }
   .el-name {
-    font-size: 0.73rem;
+    font-size: var(--fs-sm);
     font-weight: 600;
     color: var(--sb-text);
   }
@@ -156,28 +156,28 @@
     color: var(--gold);
   }
   .el-type {
-    font-size: 0.5rem;
+    font-size: var(--fs-label);
     color: var(--sb-text2);
-    background: rgba(128, 128, 128, 0.1);
+    background: var(--surf2);
     padding: 1px 4px;
     border-radius: 2px;
   }
   .el-gram {
-    font-size: 0.55rem;
+    font-size: var(--fs-label);
     color: var(--teal);
   }
   .el-cnt {
-    font-size: 0.5rem;
+    font-size: var(--fs-label);
     color: var(--blue);
-    background: rgba(106, 154, 200, 0.1);
-    border: 1px solid rgba(106, 154, 200, 0.25);
+    background: var(--blue-g);
+    border: 1px solid var(--blue-d);
     padding: 0 3px;
     border-radius: 2px;
     margin-left: auto;
   }
 
   .el-snip {
-    font-size: 0.63rem;
+    font-size: var(--fs-xs);
     color: var(--sb-text2);
     line-height: 1.5;
     overflow: hidden;
@@ -202,7 +202,7 @@
   }
 
   .el-more {
-    font-size: 0.6rem;
+    font-size: var(--fs-xs);
     color: var(--sb-text2);
     padding: 0.5rem 0.5rem 0.8rem;
     text-align: center;
@@ -214,10 +214,10 @@
       padding: 0.4rem 0.5rem;
     }
     .el-name {
-      font-size: 0.82rem;
+      font-size: var(--fs-md);
     }
     .el-snip {
-      font-size: 0.72rem;
+      font-size: var(--fs-sm);
     }
   }
 </style>

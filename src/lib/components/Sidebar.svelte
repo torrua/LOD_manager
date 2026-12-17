@@ -36,19 +36,202 @@
     e.preventDefault();
   }
 
-  // ── Virtual scroll ────────────────────────────────────────────────────────
-  const ROW_H = 28;
+  // ── Virtual scroll & Calendar Reticle ─────────────────────────────────────
+  let isCompact = $state(
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 640px)').matches : false
+  );
+  $effect(() => {
+    const mq = window.matchMedia('(max-width: 640px)');
+    const onChange = (e: MediaQueryListEvent) => {
+      isCompact = e.matches;
+    };
+    isCompact = mq.matches;
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  });
+  const rowH = $derived(isCompact ? 44 : 28);
+  const RETICLE_TOP = 4;
   let listEl = $state<HTMLElement | undefined>(undefined);
   let scrollTop = $state(0),
-    clientH = $state(600);
-  const vStart = $derived(Math.max(0, Math.floor(scrollTop / ROW_H) - 10));
-  const vEnd = $derived(
-    Math.min(app.filteredWords?.length ?? 0, Math.ceil((scrollTop + clientH) / ROW_H) + 10)
+    clientH = $state(600),
+    listClientW = $state(0);
+  const showReticle = $derived(
+    app.tab === 'words' && app.searchMode === 'le' && (app.filteredWords?.length ?? 0) > 0
   );
-  const topPad = $derived(vStart * ROW_H);
-  const botPad = $derived(Math.max(0, ((app.filteredWords?.length ?? 0) - vEnd) * ROW_H));
+  const vStart = $derived(Math.max(0, Math.floor(scrollTop / rowH) - 10));
+  const vEnd = $derived(
+    Math.min(app.filteredWords?.length ?? 0, Math.ceil((scrollTop + clientH) / rowH) + 10)
+  );
+  const topPad = $derived(vStart * rowH);
+  const botPad = $derived(Math.max(0, ((app.filteredWords?.length ?? 0) - vEnd) * rowH));
+  const tailPad = $derived(showReticle ? Math.max(0, clientH - RETICLE_TOP - rowH) : 0);
 
-  // Auto-scroll functionality removed
+  let reticleIdx = $state(0);
+  let isScrolling = $state(false);
+  let lastTickIdx = 0;
+  let lastTickAt = 0;
+  let scrollSelectTimer: ReturnType<typeof setTimeout> | undefined;
+  let scrollHoverTimer: ReturnType<typeof setTimeout> | undefined;
+  let suppressTimer: ReturnType<typeof setTimeout> | undefined;
+  let suppressAutoSelect = false;
+  let suppressTargetTop = 0;
+  let suppressTargetIdx = 0;
+  let isFlyingToReticle = $state(false);
+
+  type TgWindow = Window & {
+    Telegram?: { WebApp?: { HapticFeedback?: { selectionChanged?: () => void } } };
+  };
+
+  function hapticTick() {
+    const now = performance.now();
+    if (now - lastTickAt < 30) return;
+    lastTickAt = now;
+    try {
+      (window as TgWindow).Telegram?.WebApp?.HapticFeedback?.selectionChanged?.();
+    } catch {
+      // ignore unsupported environments
+    }
+    try {
+      const ua = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } })
+        .userActivation;
+      if (!ua || ua.hasBeenActive) navigator.vibrate?.(5);
+    } catch {
+      // ignore unsupported environments
+    }
+  }
+
+  function scrollRowIntoReticle(absIdx: number, smooth: boolean) {
+    if (!listEl || !showReticle) return;
+    clearTimeout(scrollSelectTimer);
+    clearTimeout(suppressTimer);
+    const targetTop = absIdx * rowH;
+    suppressTargetTop = targetTop;
+    suppressTargetIdx = absIdx;
+    suppressAutoSelect = true;
+    lastTickIdx = absIdx;
+    const farFromReticle = smooth && Math.abs(listEl.scrollTop - targetTop) > rowH * 0.4;
+    isFlyingToReticle = farFromReticle;
+    reticleIdx = farFromReticle ? -1 : absIdx;
+    if (!smooth) scrollTop = targetTop;
+    listEl.scrollTo({ top: targetTop, behavior: smooth ? 'smooth' : 'auto' });
+    suppressTimer = setTimeout(
+      () => {
+        suppressAutoSelect = false;
+        isFlyingToReticle = false;
+        reticleIdx = absIdx;
+      },
+      smooth ? 1000 : 60
+    );
+  }
+
+  function onListWheel(e: WheelEvent) {
+    if (app.mobileListCollapsed) expandMobileList();
+    if (!showReticle || !listEl || e.ctrlKey) return;
+    clearTimeout(suppressTimer);
+    suppressAutoSelect = false;
+    isFlyingToReticle = false;
+    // Discrete mouse wheel notch (deltaMode=1 lines, or |deltaY| >= 50px): step exactly 3 rows
+    if (e.deltaMode === 1 || Math.abs(e.deltaY) >= 50) {
+      e.preventDefault();
+      const dir = Math.sign(e.deltaY);
+      if (dir === 0) return;
+      const maxIdx = Math.max(0, (app.filteredWords?.length ?? 1) - 1);
+      const curIdx = Math.round(listEl.scrollTop / rowH);
+      const nextIdx = Math.max(0, Math.min(maxIdx, curIdx + dir * 3));
+      scrollTop = nextIdx * rowH;
+      reticleIdx = nextIdx;
+      listEl.scrollTop = nextIdx * rowH;
+    }
+  }
+
+  function onListScroll(e: Event) {
+    const top = (e.currentTarget as HTMLElement).scrollTop;
+    scrollTop = top;
+    isScrolling = true;
+    clearTimeout(scrollHoverTimer);
+    scrollHoverTimer = setTimeout(() => {
+      isScrolling = false;
+    }, 120);
+    if (!showReticle || app.mobileListCollapsed) return;
+    const words = app.filteredWords;
+    if (!words || words.length === 0) return;
+    if (suppressAutoSelect) {
+      if (isFlyingToReticle && Math.abs(top - suppressTargetTop) <= rowH * 0.4) {
+        isFlyingToReticle = false;
+        reticleIdx = suppressTargetIdx;
+      }
+      if (Math.abs(top - suppressTargetTop) <= 1) {
+        clearTimeout(suppressTimer);
+        suppressAutoSelect = false;
+        isFlyingToReticle = false;
+        reticleIdx = suppressTargetIdx;
+      }
+      return;
+    }
+    const idx = Math.max(0, Math.min(words.length - 1, Math.round(top / rowH)));
+    reticleIdx = idx;
+    if (idx !== lastTickIdx) {
+      lastTickIdx = idx;
+      hapticTick();
+    }
+    if (!app.prefs.autoOpenOnScroll) return;
+    clearTimeout(scrollSelectTimer);
+    scrollSelectTimer = setTimeout(() => {
+      const w = app.filteredWords[idx];
+      if (w && app.curWord?.id !== w.id && app.loadingWordId !== w.id) {
+        selectWord(w.id);
+      }
+    }, 260);
+  }
+
+  $effect(() => {
+    // Keep reticle index in bounds when filteredWords changes
+    const len = app.filteredWords?.length ?? 0;
+    if (len === 0) {
+      reticleIdx = 0;
+      lastTickIdx = 0;
+    } else if (reticleIdx >= len) {
+      reticleIdx = 0;
+      lastTickIdx = 0;
+    }
+  });
+
+  $effect(() => {
+    const onGlobalKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || !showReticle || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (typeMenuOpen || app.toolsOpen || document.querySelector('[role="dialog"]')) return;
+      const words = app.filteredWords;
+      if (!words || words.length === 0) return;
+      e.preventDefault();
+      const dir = e.key === 'ArrowDown' ? 1 : -1;
+      const nextIdx = Math.max(0, Math.min(words.length - 1, reticleIdx + dir));
+      const nextWord = words[nextIdx];
+      if (!nextWord) return;
+      scrollRowIntoReticle(nextIdx, false);
+      hapticTick();
+      if (app.curWord?.id !== nextWord.id && app.loadingWordId !== nextWord.id) {
+        selectWord(nextWord.id);
+      }
+    };
+    window.addEventListener('keydown', onGlobalKey);
+    return () => {
+      window.removeEventListener('keydown', onGlobalKey);
+      clearTimeout(scrollSelectTimer);
+      clearTimeout(scrollHoverTimer);
+      clearTimeout(suppressTimer);
+    };
+  });
 
   const filteredEvents = $derived(
     (() => {
@@ -67,16 +250,21 @@
   function focusItem(absIdx: number) {
     if (!listEl) return;
     if (app.tab === 'words') {
-      const itemTop = absIdx * ROW_H;
-      if (itemTop < listEl.scrollTop) {
-        listEl.scrollTop = itemTop;
-      } else if (itemTop + ROW_H > listEl.scrollTop + clientH) {
-        listEl.scrollTop = itemTop + ROW_H - clientH;
+      if (showReticle) {
+        scrollRowIntoReticle(absIdx, false);
+        hapticTick();
+      } else {
+        const itemTop = absIdx * rowH;
+        if (itemTop < listEl.scrollTop) {
+          listEl.scrollTop = itemTop;
+        } else if (itemTop + rowH > listEl.scrollTop + clientH) {
+          listEl.scrollTop = itemTop + rowH - clientH;
+        }
       }
     }
     requestAnimationFrame(() => {
       const el = listEl?.querySelector<HTMLElement>(`.si[data-idx="${absIdx}"]`);
-      el?.focus();
+      el?.focus({ preventScroll: true });
     });
   }
 
@@ -228,6 +416,14 @@
     const targetId = app.tab === 'words' ? app.curWord?.id : app.curEvent?.id;
     if (!targetId) return;
     requestAnimationFrame(() => {
+      if (showReticle && app.tab === 'words') {
+        const idx = app.filteredWords.findIndex((w) => w.id === targetId);
+        if (idx >= 0) {
+          collapsedRowH = rowH;
+          scrollRowIntoReticle(idx, false);
+          return;
+        }
+      }
       const sel = listEl?.querySelector<HTMLElement>('.si.on, .el-row.on');
       if (sel) {
         collapsedRowH = Math.max(44, sel.offsetHeight);
@@ -332,9 +528,10 @@
             <div class="type-picker">
               <button
                 type="button"
-                class="type-icon-btn"
+                class="type-icon-btn btn-keycap"
                 class:open={typeMenuOpen}
                 class:active={!!app.typeFilter}
+                aria-pressed={!!app.typeFilter}
                 title={app.typeFilter ? typeLabel : t('sidebar.allTypes')}
                 aria-label={t('sidebar.allTypes')}
                 aria-haspopup="listbox"
@@ -404,7 +601,13 @@
               {/if}
             </div>
           {/if}
-          <button class="mode-btn" class:el={elMode} title={modeTitle} onclick={toggleMode}>
+          <button
+            class="mode-btn btn-keycap"
+            class:el={elMode}
+            aria-pressed={elMode}
+            title={modeTitle}
+            onclick={toggleMode}
+          >
             <span>{modeLabel}</span>
             {#if app.prefs.autoSearchLang}<span class="mode-auto">A</span>{/if}
           </button>
@@ -472,85 +675,120 @@
     </div>
   {/if}
 
-  <!-- List — scrollbar on the LEFT via direction:rtl trick -->
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div
-    class="sb-list"
-    id="sb-list"
-    bind:this={listEl}
-    bind:clientHeight={clientH}
-    style={app.mobileListCollapsed ? `--mob-row-h: ${collapsedRowH}px;` : undefined}
-    onwheel={() => {
-      if (app.mobileListCollapsed) expandMobileList();
-    }}
-    ontouchmove={() => {
-      if (app.mobileListCollapsed) expandMobileList();
-    }}
-    onscroll={(e) => (scrollTop = (e.currentTarget as HTMLElement).scrollTop)}
-  >
-    <!-- inner wrapper restores LTR for content -->
-    <div class="sb-list-inner">
-      {#if app.tab === 'words'}
-        {#if app.searchMode === 'el'}
-          <ELResults />
-        {:else if !app.filteredWords || app.filteredWords.length === 0}
-          <div class="empty">{t('sidebar.noWords')}</div>
-        {:else}
-          <div style="height:{topPad}px;flex-shrink:0"></div>
-          {#each app.filteredWords.slice(vStart, vEnd) as w, i (w.id)}
+  <!-- List wrapper: hosts non-scrolling absolute reticle aligned to #sb-list clientWidth -->
+  <div class="sb-list-wrap">
+    {#if showReticle && listClientW > 4}
+      <div
+        class="sb-reticle-bg"
+        style="width:{listClientW - 4}px;height:{rowH}px"
+        aria-hidden="true"
+      ></div>
+      <div
+        class="sb-reticle"
+        style="width:{listClientW - 4}px;height:{rowH}px"
+        aria-hidden="true"
+      ></div>
+    {/if}
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div
+      class="sb-list"
+      class:sb-list--reticle={showReticle}
+      class:sb-list--auto-open={app.prefs.autoOpenOnScroll}
+      class:sb-list--flying={isFlyingToReticle}
+      class:sb-list--scrolling={isScrolling}
+      id="sb-list"
+      bind:this={listEl}
+      bind:clientHeight={clientH}
+      bind:clientWidth={listClientW}
+      style={app.mobileListCollapsed ? `--mob-row-h: ${collapsedRowH}px;` : undefined}
+      onwheel={onListWheel}
+      onmousemove={() => {
+        if (isScrolling) isScrolling = false;
+      }}
+      ontouchstart={() => {
+        clearTimeout(suppressTimer);
+        suppressAutoSelect = false;
+        isFlyingToReticle = false;
+      }}
+      ontouchmove={() => {
+        if (app.mobileListCollapsed) expandMobileList();
+      }}
+      onscroll={onListScroll}
+    >
+      <!-- inner wrapper restores LTR for content -->
+      <div class="sb-list-inner">
+        {#if app.tab === 'words'}
+          {#if app.searchMode === 'el'}
+            <ELResults />
+          {:else if !app.filteredWords || app.filteredWords.length === 0}
+            <div class="empty">{t('sidebar.noWords')}</div>
+          {:else}
+            <div style="height:{topPad}px;flex-shrink:0"></div>
+            {#each app.filteredWords.slice(vStart, vEnd) as w, i (w.id)}
+              <div
+                class="si"
+                data-idx={vStart + i}
+                style="height:{rowH}px"
+                class:on={app.curWord?.id === w.id || app.loadingWordId === w.id}
+                class:in-reticle={showReticle && reticleIdx === vStart + i}
+                class:loading={app.loadingWordId === w.id}
+                role="button"
+                tabindex="0"
+                onclick={(e) => {
+                  e.preventDefault();
+                  if (app.mobileListCollapsed) {
+                    expandMobileList();
+                    return;
+                  }
+                  hapticTick();
+                  scrollRowIntoReticle(vStart + i, true);
+                  selectWord(w.id);
+                }}
+                onkeydown={(e) => itemKeydown(e, vStart + i)}
+              >
+                <span class="sn">{w.name}</span>
+                {#if app.prefs.showTypeTag && w.type_name}
+                  <span class="st">{w.type_name}</span>
+                {/if}
+                {#if app.prefs.showDefCount && w.def_count > 0}
+                  <span class="sdc">{w.def_count}</span>
+                {/if}
+              </div>
+            {/each}
+            <div style="height:{botPad}px;flex-shrink:0"></div>
+            {#if tailPad > 0}
+              <div style="height:{tailPad}px;flex-shrink:0"></div>
+            {/if}
+          {/if}
+        {:else if app.tab === 'events'}
+          {#each filteredEvents as ev, i (ev.id)}
             <div
               class="si"
-              data-idx={vStart + i}
-              style="height:{ROW_H}px"
-              class:on={app.curWord?.id === w.id || app.loadingWordId === w.id}
-              class:loading={app.loadingWordId === w.id}
+              data-idx={i}
+              style="height:{rowH}px"
+              class:on={app.curEvent?.id === ev.id}
               role="button"
               tabindex="0"
               onclick={(e) => {
                 e.preventDefault();
-                selectWord(w.id);
+                selectEvent(ev.id);
               }}
-              onkeydown={(e) => itemKeydown(e, vStart + i)}
+              onkeydown={(e) => itemKeydown(e, i)}
             >
-              <span class="sn">{w.name}</span>
-              {#if app.prefs.showTypeTag && w.type_name}
-                <span class="st">{w.type_name}</span>
-              {/if}
-              {#if app.prefs.showDefCount && w.def_count > 0}
-                <span class="sdc">{w.def_count}</span>
-              {/if}
+              <span class="sn">{ev.name}</span>
             </div>
+          {:else}
+            <div class="empty">{t('sidebar.noEvents')}</div>
           {/each}
-          <div style="height:{botPad}px;flex-shrink:0"></div>
-        {/if}
-      {:else if app.tab === 'events'}
-        {#each filteredEvents as ev, i (ev.id)}
-          <div
-            class="si"
-            data-idx={i}
-            style="height:{ROW_H}px"
-            class:on={app.curEvent?.id === ev.id}
-            role="button"
-            tabindex="0"
-            onclick={(e) => {
-              e.preventDefault();
-              selectEvent(ev.id);
-            }}
-            onkeydown={(e) => itemKeydown(e, i)}
-          >
-            <span class="sn">{ev.name}</span>
+        {:else if app.tab === 'types' || app.tab === 'authors'}
+          <div class="sb-redirect">
+            <Icon name={app.tab} size={20} />
+            <span>{app.tab === 'types' ? t('tab.types') : t('tab.authors')}</span>
           </div>
-        {:else}
-          <div class="empty">{t('sidebar.noEvents')}</div>
-        {/each}
-      {:else if app.tab === 'types' || app.tab === 'authors'}
-        <div class="sb-redirect">
-          <Icon name={app.tab} size={20} />
-          <span>{app.tab === 'types' ? t('tab.types') : t('tab.authors')}</span>
-        </div>
-      {/if}
+        {/if}
+      </div>
+      <!-- /sb-list-inner -->
     </div>
-    <!-- /sb-list-inner -->
   </div>
 
   <!-- Resize handle — far right, doesn't touch scrollbar -->
@@ -601,7 +839,7 @@
   }
   .sb-resize:hover,
   .drag {
-    background: rgba(106, 170, 112, 0.45);
+    background: color-mix(in srgb, var(--green) 45%, transparent);
   }
   @media (max-width: 640px) {
     .sb-resize {
@@ -618,7 +856,7 @@
     flex-shrink: 0;
     background: var(--sb-bg); /* always opaque — list can't show through */
     position: relative; /* stacking context above the list */
-    z-index: 2;
+    z-index: 10;
   }
 
   .filter-row {
@@ -633,34 +871,18 @@
   }
   .type-icon-btn {
     flex-shrink: 0;
-    min-width: 28px;
-    height: 28px;
+    min-width: var(--kc-w);
+    height: var(--kc-h);
     padding: 0 0.35rem;
-    border-radius: 4px;
-    border: 1px solid var(--inp-border);
-    background: var(--inp-bg);
-    color: var(--sb-text2);
     font-family: inherit;
-    font-size: 0.6rem;
+    font-size: var(--fs-xs);
     font-weight: 600;
     cursor: pointer;
-    transition: all 140ms;
     display: flex;
     align-items: center;
     justify-content: center;
     max-width: 86px;
     -webkit-tap-highlight-color: transparent;
-  }
-  .type-icon-btn:hover,
-  .type-icon-btn.open {
-    background: var(--sb-hover);
-    color: var(--sb-text);
-    border-color: var(--gold-d);
-  }
-  .type-icon-btn.active {
-    background: var(--gold-g);
-    border-color: var(--gold-d);
-    color: var(--gold);
   }
   .type-btn-text {
     overflow: hidden;
@@ -669,10 +891,8 @@
   }
   @media (max-width: 640px) {
     .type-icon-btn {
-      min-width: 36px;
-      height: 36px;
       padding: 0 0.45rem;
-      font-size: 0.72rem;
+      font-size: var(--fs-sm);
       max-width: 100px;
     }
   }
@@ -711,7 +931,7 @@
     padding: 0.3rem 0.45rem;
     color: var(--text);
     font-family: inherit;
-    font-size: 0.68rem;
+    font-size: var(--fs-xs);
     cursor: pointer;
     transition:
       background 100ms,
@@ -732,12 +952,12 @@
     border-top: 1px solid var(--border);
     color: var(--text2);
     font-weight: 700;
-    font-size: 0.62rem;
+    font-size: var(--fs-xs);
     letter-spacing: 0.04em;
     text-transform: uppercase;
   }
   .type-arrow {
-    font-size: 0.5rem;
+    font-size: var(--fs-label);
     opacity: 0.8;
   }
   .type-item {
@@ -770,10 +990,10 @@
     }
     .type-opt {
       padding: 0.42rem 0.5rem;
-      font-size: 0.78rem;
+      font-size: var(--fs-base);
     }
     .type-group {
-      font-size: 0.68rem;
+      font-size: var(--fs-xs);
     }
     .type-item {
       padding: 0.4rem 0.25rem;
@@ -802,7 +1022,7 @@
     padding: 0 1.6rem 0 0.42rem;
     border-radius: var(--r-md);
     font-family: inherit;
-    font-size: 0.68rem;
+    font-size: var(--fs-xs);
     outline: none;
     -webkit-appearance: none;
     appearance: none;
@@ -812,11 +1032,11 @@
   }
   .sb-fi::placeholder {
     color: var(--sb-text2);
-    font-size: 0.64rem;
+    font-size: var(--fs-xs);
   }
   @media (max-width: 640px) {
     .sb-fi {
-      font-size: 1rem;
+      font-size: var(--fs-lg);
       height: 36px;
     }
   }
@@ -832,61 +1052,43 @@
     border: none;
     color: var(--sb-text2);
     cursor: pointer;
-    font-size: 0.7rem;
+    font-size: var(--fs-sm);
   }
   .fi-clr:hover {
     color: var(--text);
   }
 
-  /* Mode toggle button — compact square right of input */
+  /* Mode toggle button — compact keycap right of input */
   .mode-btn {
     position: relative;
     flex-shrink: 0;
-    width: 28px;
-    height: 28px;
-    border-radius: 4px;
-    border: 1px solid var(--inp-border);
-    background: var(--inp-bg);
-    color: var(--sb-text2);
+    width: var(--kc-w);
+    height: var(--kc-h);
     font-family: inherit;
-    font-size: 0.62rem;
+    font-size: var(--fs-xs);
     font-weight: 700;
     letter-spacing: 0.02em;
     cursor: pointer;
-    transition: all 140ms;
     display: flex;
     align-items: center;
     justify-content: center;
     -webkit-tap-highlight-color: transparent;
   }
-  .mode-btn:hover {
-    background: var(--sb-hover);
-    color: var(--sb-text);
-    border-color: var(--gold-d);
-  }
-  /* When in E→L mode, button shows "L" and is tinted */
-  .mode-btn.el {
-    background: var(--gold-g);
-    border-color: var(--gold-d);
-    color: var(--gold);
-  }
   .mode-auto {
     position: absolute;
     top: 1px;
     right: 2px;
-    font-size: 0.45rem;
+    font-size: var(--fs-label);
     line-height: 1;
     font-weight: 700;
     opacity: 0.85;
   }
   @media (max-width: 640px) {
     .mode-btn {
-      width: 36px;
-      height: 36px;
-      font-size: 1rem;
+      font-size: var(--fs-md);
     }
     .mode-auto {
-      font-size: 0.55rem;
+      font-size: var(--fs-label);
       top: 2px;
       right: 3px;
     }
@@ -904,7 +1106,7 @@
     background: var(--inp-bg);
     color: var(--sb-text2);
     font-family: inherit;
-    font-size: 0.54rem;
+    font-size: var(--fs-label);
     font-weight: 600;
     letter-spacing: 0.02em;
     cursor: pointer;
@@ -924,7 +1126,7 @@
   @media (max-width: 640px) {
     .el-filter-btn {
       height: 28px;
-      font-size: 0.62rem;
+      font-size: var(--fs-xs);
       padding: 0 0.3rem;
     }
   }
@@ -940,18 +1142,18 @@
     /* already inside .sb-filter which is opaque */
   }
   .status-count {
-    font-size: 0.58rem;
+    font-size: var(--fs-label);
     color: var(--sb-text2);
     letter-spacing: 0.03em;
   }
   .fts-warn {
-    font-size: 0.54rem;
+    font-size: var(--fs-label);
     color: var(--red, var(--red));
     cursor: help;
   }
   .clr-all {
     margin-left: auto;
-    font-size: 0.52rem;
+    font-size: var(--fs-label);
     color: var(--text3);
     background: none;
     border: none;
@@ -966,9 +1168,31 @@
   /* ── List ─────────────────────────────────────────────────────────────────── */
   /* Resize handle is 3px wide at right:0.
      Scrollbar sits just left of it: we reserve 8px on the right so they never overlap. */
+  .sb-list-wrap {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .sb-list-wrap::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 18px;
+    pointer-events: none;
+    z-index: 2;
+    background: linear-gradient(to top, var(--sb-bg), transparent);
+  }
   .sb-list {
+    position: relative;
+    z-index: 1;
     flex: 1;
     overflow-y: auto;
+    scrollbar-gutter: stable;
     display: flex;
     flex-direction: column;
     min-height: 0;
@@ -977,6 +1201,12 @@
     /* NO padding-right: items fill full width so highlight reaches edge */
     /* Prevent scroll on focus */
     scroll-behavior: auto;
+  }
+  @media (pointer: coarse) {
+    .sb-list--reticle {
+      scroll-snap-type: y proximity;
+      scroll-padding-top: 4px;
+    }
   }
   .sb-list::-webkit-scrollbar {
     width: 5px;
@@ -989,11 +1219,49 @@
     border-radius: 3px;
   }
 
-  /* Inner wrapper: no extra padding needed now */
+  /* Inner wrapper */
   .sb-list-inner {
+    position: relative;
     flex: 1;
     display: flex;
     flex-direction: column;
+  }
+  .sb-list--reticle .sb-list-inner {
+    padding-top: 4px;
+  }
+  .sb-reticle-bg {
+    position: absolute;
+    top: 4px;
+    left: 2px;
+    height: 28px;
+    z-index: 0;
+    pointer-events: none;
+    border-radius: var(--r-lg);
+    background: color-mix(in srgb, var(--surf2) 45%, transparent);
+  }
+  .sb-reticle {
+    position: absolute;
+    top: 4px;
+    left: 2px;
+    height: 28px;
+    z-index: 3;
+    pointer-events: none;
+    border: 1px solid var(--border3);
+    border-radius: var(--r-lg);
+    background: transparent;
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--border3) 35%, transparent);
+  }
+  .sb-reticle::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 0;
+    height: 0;
+    transform: translateY(-50%);
+    border-top: 3.5px solid transparent;
+    border-bottom: 3.5px solid transparent;
+    border-left: 4.5px solid var(--border3);
   }
 
   /* ── List items ──────────────────────────────────────────────────────────── */
@@ -1016,19 +1284,68 @@
     scroll-margin: 0;
     scroll-padding: 0;
   }
-  .si:hover,
-  .si:focus {
+  .sb-list--reticle .si {
+    margin: 0 2px;
+    padding: 0 6px 0 12px;
+    border-left: none;
+    border-radius: var(--r-lg);
+    scroll-snap-align: start;
+    opacity: 0.72;
+    transition: opacity 120ms ease;
+  }
+  .sb-list:not(.sb-list--scrolling):not(.sb-list--flying) .si:not(.in-reticle):hover,
+  .si:not(.in-reticle):focus-visible {
     background: var(--sb-hover);
+  }
+  .sb-list--reticle:not(.sb-list--scrolling):not(.sb-list--flying) .si:not(.in-reticle):hover,
+  .sb-list--reticle .si:focus-visible,
+  .sb-list--reticle .si.in-reticle,
+  .sb-list--reticle:not(.sb-list--auto-open):not(.sb-list--flying) .si.on {
+    opacity: 1;
   }
   .si.on {
     background: var(--gold-g);
     border-left-color: var(--gold);
+  }
+  .sb-list--reticle .si.on {
+    background: transparent;
+  }
+  .sb-list--reticle:not(.sb-list--scrolling):not(.sb-list--flying) .si.on:not(.in-reticle):hover {
+    background: var(--sb-hover);
+  }
+  .sb-list--reticle .si.on .sn {
+    color: var(--sb-text);
+    font-weight: 500;
+  }
+  .sb-list.sb-list--auto-open:not(.sb-list--flying) .si.in-reticle .sn,
+  .sb-list--reticle:not(.sb-list--auto-open):not(.sb-list--flying) .si.on .sn,
+  .sb-list--reticle:not(.sb-list--flying) .si.in-reticle.on .sn {
+    color: var(--gold);
+    font-weight: 600;
   }
   .si.loading {
     background: var(--sb-hover);
     border-left-color: var(--gold);
     animation: si-pulse 0.9s ease-in-out infinite alternate;
     pointer-events: none;
+  }
+  .sb-list--reticle .si.loading {
+    background: transparent;
+    animation: none;
+    pointer-events: auto;
+  }
+  /* Reticle style always takes highest precedence with instant snap-in */
+  .sb-list--reticle .si.in-reticle,
+  .sb-list--reticle .si.in-reticle:hover,
+  .sb-list--reticle .si.in-reticle:focus-visible,
+  .sb-list--reticle .si.in-reticle.on,
+  .sb-list--reticle .si.in-reticle.loading {
+    opacity: 1;
+    background: transparent;
+    transition: none;
+  }
+  .sb-list--reticle .si.in-reticle .sn {
+    font-weight: 600;
   }
   @keyframes si-pulse {
     from {
@@ -1039,7 +1356,7 @@
     }
   }
   .sn {
-    font-size: 0.73rem;
+    font-size: var(--fs-sm);
     font-weight: 500;
     color: var(--sb-text);
     flex: 1;
@@ -1052,9 +1369,9 @@
     color: var(--gold);
   }
   .st {
-    font-size: 0.5rem;
+    font-size: var(--fs-label);
     color: var(--sb-text2);
-    background: rgba(128, 128, 128, 0.1);
+    background: var(--surf2);
     padding: 2px 5px;
     border-radius: var(--r-sm);
     flex-shrink: 0;
@@ -1065,9 +1382,9 @@
     text-align: center;
   }
   .sdc {
-    font-size: 0.5rem;
+    font-size: var(--fs-label);
     color: var(--blue);
-    background: rgba(106, 154, 200, 0.1);
+    background: var(--blue-g);
     padding: 2px 5px;
     border-radius: var(--r-sm);
     flex-shrink: 0;
@@ -1078,29 +1395,49 @@
     .sb.mob-collapsed {
       height: auto;
     }
+    .sb.mob-collapsed .sb-list-wrap::after {
+      display: none;
+    }
     .sb.mob-collapsed .sb-list {
       flex: 0 0 auto;
       overflow-y: auto;
       scrollbar-width: none;
+      scrollbar-gutter: auto;
       max-height: var(--mob-row-h, 44px);
       padding: 0;
+    }
+    .sb.mob-collapsed .sb-list.sb-list--reticle {
+      height: calc(var(--mob-row-h, 44px) + 8px);
+      max-height: calc(var(--mob-row-h, 44px) + 8px);
+      overflow-y: hidden;
+    }
+    .sb.mob-collapsed .sb-list--reticle .si:not(.in-reticle) {
+      visibility: hidden;
     }
     .sb.mob-collapsed .sb-list::-webkit-scrollbar {
       display: none;
     }
     .si {
-      height: 44px !important;
+      height: 44px;
+    }
+    .sb-reticle-bg,
+    .sb-reticle,
+    .sb-list--reticle .si {
+      border-radius: var(--r-xl);
+    }
+    .sb-list--reticle .si {
+      padding: 0 8px 0 14px;
     }
     .sn {
-      font-size: 1rem;
+      font-size: var(--fs-lg);
     }
     .st {
-      font-size: 0.65rem;
+      font-size: var(--fs-xs);
       padding: 4px 8px;
       border-radius: var(--r-md);
     }
     .sdc {
-      font-size: 0.65rem;
+      font-size: var(--fs-xs);
       padding: 4px 8px;
       border-radius: var(--r-md);
       min-width: 20px;
@@ -1109,7 +1446,7 @@
 
   .empty {
     padding: 1.2rem 0.5rem;
-    font-size: 0.68rem;
+    font-size: var(--fs-xs);
     color: var(--sb-text2);
     text-align: center;
   }
@@ -1118,7 +1455,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.65rem;
+    font-size: var(--fs-xs);
     color: var(--sb-text2);
     padding: 1rem;
     opacity: 0.5;

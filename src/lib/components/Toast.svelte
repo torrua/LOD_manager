@@ -21,11 +21,11 @@
     right: 1rem;
     z-index: 300;
     padding: 0.38rem 0.85rem;
-    border-radius: 4px;
-    font-size: 0.72rem;
+    border-radius: var(--r-md);
+    font-size: var(--fs-sm);
     font-weight: 600;
-    border: 1px solid var(--border);
-    background: var(--surf);
+    border: 1px solid var(--border2);
+    background: var(--surf3);
     color: var(--text);
     box-shadow: 0 4px 16px var(--shd);
     animation: toast-in 180ms ease;
@@ -34,13 +34,18 @@
   }
   .toast.ok {
     color: var(--green);
-    border-color: var(--green);
-    background: var(--surf);
+    border-color: var(--green-d);
+    background: var(--surf3);
   }
   .toast.err {
     color: var(--red);
-    border-color: var(--red);
-    background: var(--surf);
+    border-color: var(--red-d);
+    background: var(--surf3);
+  }
+  .toast.info {
+    color: var(--blue);
+    border-color: var(--blue-d);
+    background: var(--surf3);
   }
   @keyframes toast-in {
     from {

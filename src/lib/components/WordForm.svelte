@@ -343,7 +343,7 @@
     border-color: var(--red-d);
   }
   .errtxt {
-    font-size: 0.58rem;
+    font-size: var(--fs-label);
     color: var(--red);
     margin-top: 0.1rem;
   }
@@ -376,7 +376,7 @@
     border: none;
     outline: none;
     font-family: inherit;
-    font-size: 0.68rem;
+    font-size: var(--fs-xs);
     color: var(--text);
     padding: 0;
   }
@@ -392,7 +392,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.75rem;
+    font-size: var(--fs-base);
     font-weight: 700;
     line-height: 1;
     border-radius: 3px;
@@ -405,9 +405,9 @@
     flex-shrink: 0;
   }
   .btn-add:hover {
-    background: var(--green-g, rgba(90, 160, 80, 0.12));
-    border-color: var(--green-d, color-mix(in srgb, var(--green) 70%, black));
-    color: var(--green, var(--green));
+    background: var(--green-g);
+    border-color: var(--green-d);
+    color: var(--green);
   }
 
   .badge {
@@ -420,14 +420,14 @@
     line-height: 1.4;
   }
   .bd-afx {
-    background: rgba(106, 170, 112, 0.12);
-    color: var(--green, var(--green));
-    border: 1px solid rgba(106, 170, 112, 0.25);
+    background: var(--green-g);
+    color: var(--green);
+    border: 1px solid var(--green-d);
   }
   .bd-spell {
-    background: rgba(106, 154, 200, 0.12);
+    background: var(--blue-g);
     color: var(--blue);
-    border: 1px solid rgba(106, 154, 200, 0.25);
+    border: 1px solid var(--blue-d);
   }
   .tag-rm {
     background: none;
@@ -435,7 +435,7 @@
     color: currentColor;
     cursor: pointer;
     padding: 0;
-    font-size: 0.72rem;
+    font-size: var(--fs-sm);
     opacity: 0.6;
     line-height: 1;
   }

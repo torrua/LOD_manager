@@ -1,4 +1,4 @@
-import { adapter, isRemoteApiMode, isTauri, isTelegram, setRemoteApiMode } from './api';
+import { adapter, isRemoteApiMode, isTauri, setRemoteApiMode } from './api';
 import {
   getPlatform,
   readBinaryFile,
@@ -96,6 +96,7 @@ export const app = $state({
     eventFilter: (loadPrefs().eventFilter ?? null) as number | null,
     showTooltips: (loadPrefs().showTooltips ?? true) as boolean,
     autoCollapseList: (loadPrefs().autoCollapseList ?? false) as boolean,
+    autoOpenOnScroll: (loadPrefs().autoOpenOnScroll ?? true) as boolean,
     autoSearchLang: (loadPrefs().autoSearchLang ?? false) as boolean,
   } as {
     showTypeTag: boolean;
@@ -111,6 +112,7 @@ export const app = $state({
     eventFilter: number | null;
     showTooltips: boolean;
     autoCollapseList: boolean;
+    autoOpenOnScroll: boolean;
     autoSearchLang: boolean;
   },
 });

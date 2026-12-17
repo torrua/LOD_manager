@@ -1,6 +1,6 @@
 {
   "productName": "LOD Manager",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "identifier": "com.lod.manager",
   "build": {
     "frontendDist": "../dist",

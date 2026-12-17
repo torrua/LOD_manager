@@ -1,0 +1,3286 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LOD Manager — UI & Brand Design Guide</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;1,400&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      /* ==========================================================================
+       1. TOKENS (Core + Themes)
+       ========================================================================== */
+      :root {
+        color-scheme: dark;
+        --font-mono: 'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace;
+
+        /* Spacing (4px base) */
+        --sp-1: 4px;
+        --sp-2: 8px;
+        --sp-3: 12px;
+        --sp-4: 16px;
+        --sp-5: 24px;
+        --sp-6: 32px;
+
+        /* Border Radius */
+        --r-sm: 3px;
+        --r-md: 4px;
+        --r-lg: 6px;
+        --r-xl: 8px;
+
+        /* Type Scale */
+        --fs-label: 0.52rem;
+        --fs-xs: 0.65rem;
+        --fs-sm: 0.72rem;
+        --fs-base: 0.78rem;
+        --fs-md: 0.82rem;
+        --fs-lg: 1rem;
+        --fs-xl: 1.4rem;
+
+        /* Motion & Focus */
+        --tr-fast: 120ms cubic-bezier(0.2, 0, 0, 1);
+        --tr-phosphor: 850ms cubic-bezier(0.04, 0.92, 0.12, 1);
+        --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--gold);
+
+        /* Semantic Palette: light-dark(light, dark) */
+        --bg: light-dark(#f0ebe0, #0d0c09);
+        --surf: light-dark(#faf6ee, #141210);
+        --surf2: light-dark(#f3ede2, #1a1815);
+        --surf3: light-dark(#ece5d8, #201e1a);
+        --border: light-dark(#d8d0c0, #2a2620);
+        --border2: light-dark(#c8bfad, #38342c);
+        --border3: light-dark(#b8ae9a, #4a4438);
+        --text: light-dark(#1e1608, #ddd0b8);
+        --text2: light-dark(#6a5c48, #8a7e6c);
+        --text3: light-dark(#80725e, #756a58);
+
+        --gold: light-dark(#7a5418, #c8a454);
+        --gold-d: light-dark(#c8a050, #7a6030);
+        --gold-g: light-dark(rgba(122, 84, 24, 0.08), rgba(200, 164, 84, 0.1));
+
+        --green: light-dark(#246028, #6aaa70);
+        --green-d: light-dark(#7ab87a, #2a5a30);
+        --green-g: light-dark(rgba(36, 96, 40, 0.08), rgba(106, 170, 112, 0.1));
+
+        --red: light-dark(#8a2418, #c07060);
+        --red-d: light-dark(#d07060, #6a2818);
+        --red-g: light-dark(rgba(138, 36, 24, 0.08), rgba(192, 112, 96, 0.1));
+
+        --blue: light-dark(#1e4a7a, #6a9ac8);
+        --blue-d: light-dark(#7aa6d2, #284c6e);
+        --blue-g: light-dark(rgba(30, 74, 122, 0.08), rgba(106, 154, 200, 0.1));
+
+        --teal: light-dark(#1a6860, #5ab8b0);
+        --teal-d: light-dark(#5ab8b0, #1a5850);
+        --teal-g: light-dark(rgba(26, 104, 96, 0.1), rgba(90, 184, 176, 0.12));
+
+        --sb-bg: light-dark(#e8e0d0, #090806);
+        --sb-text: light-dark(#2a2018, #c8bfa8);
+        --sb-text2: light-dark(#7a6c58, #605848);
+        --sb-border: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.05));
+        --sb-hover: light-dark(rgba(0, 0, 0, 0.04), rgba(255, 255, 255, 0.04));
+
+        --inp-bg: light-dark(#f3ede2, #1a1815);
+        --inp-border: light-dark(#c8bfad, #38342c);
+        --shd: light-dark(rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0.45));
+        --shd-lg: light-dark(rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0.72));
+        --overlay: light-dark(rgba(0, 0, 0, 0.52), rgba(0, 0, 0, 0.65));
+      }
+
+      [data-theme='light'] {
+        color-scheme: light;
+      }
+      [data-theme='dark'] {
+        color-scheme: dark;
+      }
+
+      /* ==========================================================================
+       2. LAYOUT & BASE
+       ========================================================================== */
+      * {
+        box-sizing: border-box;
+        scrollbar-width: thin;
+        scrollbar-color: var(--border2) transparent;
+      }
+
+      input,
+      textarea {
+        caret-color: var(--gold);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0.01ms !important;
+          transition-duration: 0.01ms !important;
+        }
+      }
+
+      body {
+        margin: 0;
+        font-family: var(--font-mono);
+        font-size: var(--fs-base);
+        font-feature-settings:
+          'zero' 1,
+          'ss01' 1;
+        font-variant-ligatures: contextual;
+        line-height: 1.5;
+        color: var(--text);
+        background: var(--bg);
+        display: grid;
+        grid-template-columns: 230px 1fr;
+        min-height: 100vh;
+        transition:
+          background var(--tr-fast),
+          color var(--tr-fast);
+      }
+
+      body::before {
+        content: '';
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 9998;
+        opacity: 0.009;
+        background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 128 128' xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      }
+
+      /* Sidebar */
+      .sidebar {
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        background: var(--sb-bg);
+        border-right: 1px solid var(--sb-border);
+        padding: var(--sp-5) var(--sp-4);
+        display: flex;
+        flex-direction: column;
+        gap: var(--sp-5);
+      }
+
+      .brand {
+        display: flex;
+        flex-direction: column;
+        gap: var(--sp-1);
+        padding-bottom: var(--sp-4);
+        border-bottom: 1px solid var(--sb-border);
+      }
+
+      .brand__title {
+        font-size: var(--fs-md);
+        font-weight: 600;
+        color: var(--gold);
+        letter-spacing: 0.04em;
+      }
+
+      .brand__sub {
+        font-size: var(--fs-xs);
+        color: var(--sb-text2);
+      }
+
+      .nav {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        flex: 1;
+      }
+
+      .nav a {
+        padding: 6px var(--sp-2);
+        border-radius: var(--r-md);
+        color: var(--sb-text);
+        text-decoration: none;
+        font-size: var(--fs-sm);
+        transition:
+          background var(--tr-fast),
+          color var(--tr-fast);
+      }
+
+      .nav a:hover {
+        background: var(--sb-hover);
+        color: var(--gold);
+      }
+
+      /* Main Content */
+      .main {
+        padding: var(--sp-6) 40px 80px;
+        max-width: 1020px;
+        width: 100%;
+      }
+
+      .page-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        padding-bottom: var(--sp-4);
+        margin-bottom: var(--sp-6);
+        border-bottom: 1px solid var(--border);
+      }
+
+      .page-header h1 {
+        margin: 0 0 var(--sp-1);
+        font-size: var(--fs-xl);
+        color: var(--gold);
+        font-weight: 600;
+      }
+
+      .page-header p {
+        margin: 0;
+        color: var(--text2);
+        font-size: var(--fs-sm);
+      }
+
+      section {
+        margin-bottom: 44px;
+        scroll-margin-top: var(--sp-5);
+      }
+
+      .section-title {
+        font-size: var(--fs-md);
+        font-weight: 600;
+        color: var(--text);
+        margin: 0 0 var(--sp-3);
+        display: flex;
+        align-items: center;
+        gap: var(--sp-2);
+      }
+
+      .section-title::before {
+        content: '//';
+        color: var(--gold-d);
+      }
+
+      .demo-box {
+        background: var(--surf);
+        border: 1px solid var(--border);
+        border-radius: var(--r-lg);
+        padding: var(--sp-4);
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--sp-3);
+        align-items: center;
+      }
+
+      .demo-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: var(--sp-3);
+        width: 100%;
+      }
+
+      /* Color Swatches */
+      .swatch-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        gap: var(--sp-2);
+      }
+
+      .swatch {
+        background: var(--surf);
+        border: 1px solid var(--border);
+        border-radius: var(--r-md);
+        padding: var(--sp-2);
+        cursor: pointer;
+        transition:
+          border-color var(--tr-fast),
+          transform var(--tr-fast);
+      }
+
+      .swatch:hover {
+        border-color: var(--gold-d);
+        transform: translateY(-1px);
+      }
+
+      .swatch__color {
+        height: 36px;
+        border-radius: var(--r-sm);
+        border: 1px solid rgba(128, 128, 128, 0.2);
+        margin-bottom: var(--sp-2);
+      }
+
+      .swatch__name {
+        font-size: var(--fs-xs);
+        font-weight: 600;
+        color: var(--text);
+      }
+
+      .swatch__role {
+        font-size: var(--fs-label);
+        color: var(--text2);
+        margin-top: 2px;
+      }
+
+      /* Typography & Spacing */
+      .type-list {
+        display: flex;
+        flex-direction: column;
+        gap: var(--sp-2);
+        width: 100%;
+      }
+
+      .type-row {
+        display: grid;
+        grid-template-columns: 110px 70px 1fr;
+        align-items: baseline;
+        gap: var(--sp-3);
+        padding: 6px 0;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .type-row:last-child {
+        border-bottom: none;
+      }
+      .type-row__meta {
+        font-size: var(--fs-xs);
+        color: var(--text2);
+      }
+
+      /* ==========================================================================
+       3. LOD UI COMPONENTS
+       ========================================================================== */
+      /* Buttons (3-token formula: --_c color, --_g ghost/fill, --_d border-dim) */
+      .lod-btn {
+        --_c: var(--text);
+        --_g: var(--surf2);
+        --_d: var(--border2);
+
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: var(--sp-2);
+        height: 28px;
+        padding: 0 var(--sp-3);
+        font-family: inherit;
+        font-size: var(--fs-sm);
+        font-weight: 500;
+        line-height: 1;
+        color: var(--_c);
+        background: var(--_g);
+        border: 1px solid var(--_d);
+        border-radius: var(--r-md);
+        background-clip: padding-box;
+        cursor: pointer;
+        user-select: none;
+        transition:
+          background var(--tr-fast),
+          border-color var(--tr-fast),
+          color var(--tr-fast),
+          transform 80ms;
+      }
+      .lod-btn:focus-visible {
+        outline: none;
+        box-shadow: var(--focus-ring);
+      }
+      .lod-btn:hover:not(:disabled) {
+        background: color-mix(in srgb, var(--_c) 16%, transparent);
+        border-color: var(--_c);
+      }
+      .lod-btn:active:not(:disabled) {
+        transform: scale(0.97);
+      }
+      .lod-btn:disabled {
+        color: var(--text3);
+        background: transparent;
+        border-color: transparent;
+        opacity: 0.65;
+        cursor: not-allowed;
+        pointer-events: none;
+      }
+
+      /* Size scale (ratio: icon ≈ 0.52 × height) */
+      .lod-btn--lg {
+        height: 32px;
+        padding: 0 var(--sp-4);
+        font-size: var(--fs-base);
+        border-radius: var(--r-lg);
+      }
+      .lod-btn--sm {
+        height: 22px;
+        padding: 0 var(--sp-2);
+        font-size: var(--fs-xs);
+        border-radius: var(--r-sm);
+      }
+
+      /* Semantic variants (only 3 tokens overridden) */
+      .lod-btn--primary,
+      .lod-btn--gold {
+        --_c: var(--gold);
+        --_g: var(--gold-g);
+        --_d: var(--gold-d);
+      }
+      .lod-btn--green {
+        --_c: var(--green);
+        --_g: var(--green-g);
+        --_d: var(--green-d);
+      }
+      .lod-btn--danger,
+      .lod-btn--red {
+        --_c: var(--red);
+        --_g: var(--red-g);
+        --_d: var(--red-d);
+      }
+      .lod-btn--blue {
+        --_c: var(--blue);
+        --_g: var(--blue-g);
+        --_d: var(--blue-d);
+      }
+      .lod-btn--teal {
+        --_c: var(--teal);
+        --_g: var(--teal-g);
+        --_d: var(--teal-d);
+      }
+
+      .lod-btn--secondary {
+        --_c: var(--text);
+        --_g: var(--surf3);
+        --_d: color-mix(in srgb, var(--text2) 55%, transparent);
+      }
+      .lod-btn--secondary:hover:not(:disabled) {
+        background: var(--surf3);
+        border-color: var(--border3);
+      }
+
+      .lod-btn--ghost {
+        --_c: var(--text2);
+        --_g: transparent;
+        --_d: transparent;
+      }
+      .lod-btn--ghost:hover:not(:disabled) {
+        color: var(--text);
+        background: var(--surf2);
+        border-color: var(--border);
+      }
+
+      /* Icon Buttons */
+      .lod-btn--icon {
+        width: 28px;
+        padding: 0;
+        flex-shrink: 0;
+        --_c: var(--text2);
+        --_g: transparent;
+        --_d: transparent;
+      }
+      .lod-btn--icon svg {
+        width: 15px;
+        height: 15px;
+        stroke: currentColor;
+        stroke-width: 1.5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        fill: none;
+        pointer-events: none;
+      }
+      .lod-btn--icon.lod-btn--lg {
+        width: 32px;
+      }
+      .lod-btn--icon.lod-btn--lg svg {
+        width: 17px;
+        height: 17px;
+      }
+
+      .lod-btn--icon-sm,
+      .lod-btn--icon.lod-btn--sm {
+        width: 22px;
+        height: 22px;
+        border-radius: var(--r-md);
+      }
+      .lod-btn--icon-sm svg,
+      .lod-btn--icon.lod-btn--sm svg {
+        width: 12px;
+        height: 12px;
+      }
+
+      .lod-btn--icon:hover:not(:disabled) {
+        color: var(--text);
+        background: color-mix(in srgb, var(--text) 8%, transparent);
+        border-color: var(--border3);
+      }
+      .lod-btn--icon:active:not(:disabled) {
+        transform: translateY(1px);
+      }
+      .lod-btn--icon-danger:hover:not(:disabled),
+      .lod-btn--icon-danger:focus-visible {
+        color: var(--red);
+        background: var(--red-g);
+        border-color: var(--red-d);
+      }
+      .lod-btn--icon-gold:hover:not(:disabled) {
+        color: var(--gold);
+        background: var(--gold-g);
+        border-color: var(--gold-d);
+      }
+      .lod-btn--icon[aria-pressed='true'],
+      .lod-btn--icon.is-active {
+        color: var(--gold);
+        background: var(--gold-g);
+        border-color: var(--gold-d);
+      }
+
+      /* Mechanical Keycap Modifier (bottom bevel + color-matched analog phosphor afterglow) */
+      .lod-btn--keycap {
+        --_kc: var(--gold);
+        --_kd: var(--gold-d);
+        --_kg: var(--gold-g);
+
+        width: 36px;
+        margin: 0 0 2px 0;
+        border-radius: var(--r-lg);
+        background: var(--surf2);
+        border-color: var(--border2);
+        box-shadow: 0 2px 0 var(--border3);
+        transition:
+          background 850ms cubic-bezier(0.04, 0.92, 0.12, 1),
+          border-color 850ms cubic-bezier(0.04, 0.92, 0.12, 1),
+          color 850ms cubic-bezier(0.04, 0.92, 0.12, 1),
+          transform 360ms cubic-bezier(0.22, 1, 0.36, 1),
+          box-shadow 850ms cubic-bezier(0.04, 0.92, 0.12, 1);
+      }
+      .lod-btn--keycap.lod-btn--red,
+      .lod-btn--keycap.lod-btn--danger,
+      .lod-btn--keycap.lod-btn--icon-danger {
+        --_kc: var(--red);
+        --_kd: var(--red-d);
+        --_kg: var(--red-g);
+      }
+      .lod-btn--keycap.lod-btn--green {
+        --_kc: var(--green);
+        --_kd: var(--green-d);
+        --_kg: var(--green-g);
+      }
+      .lod-btn--keycap.lod-btn--blue {
+        --_kc: var(--blue);
+        --_kd: var(--blue-d);
+        --_kg: var(--blue-g);
+      }
+      .lod-btn--keycap.lod-btn--teal {
+        --_kc: var(--teal);
+        --_kd: var(--teal-d);
+        --_kg: var(--teal-g);
+      }
+
+      .lod-btn--keycap:hover:not(:disabled) {
+        background: var(--surf3);
+        border-color: var(--border3);
+        box-shadow: 0 2px 0 var(--_kd);
+        transition-duration: 90ms;
+      }
+      .lod-btn--keycap.lod-btn--icon-danger:hover:not(:disabled) {
+        border-color: var(--_kd);
+      }
+      .lod-btn--keycap[aria-pressed='true'] {
+        color: var(--_kc);
+        background: var(--_kg);
+        border-color: var(--_kd);
+        box-shadow:
+          0 2px 0 var(--_kd),
+          0 0 6px color-mix(in srgb, var(--_kc) 12%, transparent);
+      }
+      .lod-btn--keycap[aria-pressed='true']:hover:not(:disabled) {
+        color: var(--_kc);
+        border-color: var(--_kd);
+        box-shadow:
+          0 2px 0 var(--_kc),
+          0 0 7px color-mix(in srgb, var(--_kc) 16%, transparent);
+      }
+      .lod-btn--keycap:active:not(:disabled) {
+        transform: translateY(1.5px);
+        box-shadow:
+          0 0.5px 0 var(--_kd),
+          0 0 8px color-mix(in srgb, var(--_kc) 20%, transparent);
+        transition-duration: 45ms;
+      }
+      .lod-btn--keycap:disabled {
+        color: var(--text3);
+        background: color-mix(in srgb, var(--surf2) 55%, transparent);
+        border-color: var(--border);
+        box-shadow: none;
+        transform: translateY(1px);
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
+      .lod-icon-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .lod-icon-divider {
+        width: 1px;
+        height: 14px;
+        background: var(--border2);
+        margin: 0 2px;
+      }
+      @media (hover: hover) {
+        .lod-table tbody tr .lod-icon-group {
+          opacity: 0;
+          transition: opacity var(--tr-fast);
+        }
+        .lod-table tbody tr:hover .lod-icon-group,
+        .lod-table tbody tr:focus-within .lod-icon-group,
+        .lod-table tbody tr.is-selected .lod-icon-group {
+          opacity: 1;
+        }
+      }
+
+      /* Inputs */
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: var(--sp-1);
+      }
+      .field__label {
+        font-size: var(--fs-xs);
+        color: var(--text2);
+      }
+
+      .lod-input {
+        width: 100%;
+        height: 28px;
+        padding: 0 var(--sp-2);
+        font-family: inherit;
+        font-size: var(--fs-base);
+        color: var(--text);
+        background: var(--inp-bg);
+        border: 1px solid var(--inp-border);
+        border-radius: var(--r-md);
+        transition:
+          border-color var(--tr-fast),
+          box-shadow var(--tr-fast);
+      }
+      .lod-input::placeholder {
+        color: var(--text3);
+      }
+      .lod-input:hover:not(:disabled):not(:focus) {
+        border-color: var(--border3);
+      }
+      .lod-input:focus {
+        outline: none;
+        border-color: var(--gold);
+        box-shadow: 0 0 0 2px var(--gold-g);
+      }
+      .lod-input--error {
+        border-color: var(--red);
+        background: var(--red-g);
+      }
+      .lod-input--error:focus {
+        box-shadow: 0 0 0 2px var(--red-g);
+      }
+      .lod-input:disabled {
+        background: var(--surf);
+        border-color: var(--border);
+        color: var(--text3);
+        cursor: not-allowed;
+      }
+
+      /* Badges */
+      .lod-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--sp-1);
+        height: 18px;
+        padding: 0 6px;
+        font-size: var(--fs-xs);
+        font-weight: 500;
+        letter-spacing: 0.02em;
+        border-radius: var(--r-sm);
+        border: 1px solid var(--border2);
+        background: var(--surf2);
+        color: var(--text2);
+        white-space: nowrap;
+      }
+      .lod-badge--gold {
+        background: var(--gold-g);
+        border-color: var(--gold-d);
+        color: var(--gold);
+      }
+      .lod-badge--teal {
+        background: var(--teal-g);
+        border-color: var(--teal-d);
+        color: var(--teal);
+      }
+      .lod-badge--green {
+        background: var(--green-g);
+        border-color: var(--green-d);
+        color: var(--green);
+      }
+      .lod-badge--red {
+        background: var(--red-g);
+        border-color: var(--red-d);
+        color: var(--red);
+      }
+      .lod-badge--blue {
+        background: var(--blue-g);
+        border-color: var(--blue-d);
+        color: var(--blue);
+      }
+
+      /* Table */
+      .lod-table-wrap {
+        width: 100%;
+        overflow: auto;
+        background: var(--surf);
+        border: 1px solid var(--border);
+        border-radius: var(--r-lg);
+      }
+      .lod-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: var(--fs-base);
+        font-variant-numeric: tabular-nums;
+        text-align: left;
+      }
+      .lod-table thead th {
+        padding: var(--sp-2) var(--sp-3);
+        font-size: var(--fs-xs);
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--text2);
+        background: var(--surf2);
+        border-bottom: 1px solid var(--border2);
+      }
+      .lod-table tbody td {
+        padding: 7px var(--sp-3);
+        border-bottom: 1px solid var(--border);
+        vertical-align: middle;
+      }
+      .lod-table tbody tr {
+        cursor: pointer;
+        transition: background var(--tr-fast);
+      }
+      .lod-table tbody tr:hover {
+        background: var(--surf2);
+      }
+      .lod-table tbody tr.is-selected {
+        background: var(--gold-g);
+      }
+      .lod-table tbody tr.is-selected td:first-child {
+        box-shadow: inset 2px 0 0 var(--gold);
+        color: var(--gold);
+        font-weight: 500;
+      }
+      .lod-table__muted {
+        color: var(--text2);
+        font-size: var(--fs-sm);
+      }
+
+      /* Card */
+      .lod-card {
+        display: flex;
+        flex-direction: column;
+        background: var(--surf);
+        border: 1px solid var(--border);
+        border-radius: var(--r-xl);
+        overflow: hidden;
+      }
+      .lod-card--active {
+        border-color: var(--gold-d);
+        box-shadow: 0 0 0 1px var(--gold-g);
+      }
+      .lod-card__header {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: var(--sp-3);
+        padding: var(--sp-3) var(--sp-4);
+        background: var(--surf2);
+        border-bottom: 3px double var(--border2);
+      }
+      .lod-card__term {
+        margin: 0;
+        font-size: var(--fs-lg);
+        font-weight: 600;
+        color: var(--gold);
+      }
+      .lod-card__meta {
+        display: flex;
+        align-items: center;
+        gap: var(--sp-2);
+      }
+      .lod-card__body {
+        padding: var(--sp-4);
+        font-size: var(--fs-base);
+        line-height: 1.55;
+      }
+      .lod-card__example {
+        margin-top: var(--sp-2);
+        padding-left: var(--sp-3);
+        border-left: 2px solid var(--border3);
+        color: var(--text2);
+        font-style: italic;
+      }
+      .lod-card__footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4);
+        background: var(--surf);
+        border-top: 1px solid var(--border);
+        font-size: var(--fs-xs);
+        color: var(--text2);
+      }
+
+      /* Toast */
+      .toast {
+        position: fixed;
+        bottom: var(--sp-5);
+        right: var(--sp-5);
+        background: var(--surf3);
+        border: 1px solid var(--gold-d);
+        color: var(--gold);
+        padding: var(--sp-2) var(--sp-3);
+        border-radius: var(--r-md);
+        font-size: var(--fs-xs);
+        box-shadow: 0 6px 20px var(--shd);
+        opacity: 0;
+        transform: translateY(8px);
+        pointer-events: none;
+        transition:
+          opacity var(--tr-fast),
+          transform var(--tr-fast);
+      }
+      .toast.is-visible {
+        opacity: 1;
+        transform: translateY(0);
+      }
+
+      /* Print / PDF Rules */
+      @media print {
+        body {
+          display: block;
+          background: #ffffff !important;
+          color: #1e1608 !important;
+        }
+        body.crt-scanlines::after {
+          display: none !important;
+        }
+        .sidebar,
+        .no-print {
+          display: none !important;
+        }
+        .main {
+          max-width: 100%;
+          padding: 0;
+        }
+        section,
+        .lod-card,
+        .lod-table-wrap {
+          break-inside: avoid;
+        }
+      }
+
+      /* ==========================================================================
+       4. RETRO TERMINAL EFFECTS
+       ========================================================================== */
+
+      /* Retro Terminal Effects (subtle, readability-safe) */
+      .term-glow {
+        text-shadow:
+          0 0 10px var(--gold-g),
+          0 0 2px color-mix(in srgb, var(--gold) 25%, transparent);
+      }
+      .term-cursor::after {
+        content: '▋';
+        display: inline-block;
+        margin-left: 3px;
+        color: var(--gold);
+        animation: termBlink 1.1s steps(1, end) infinite;
+      }
+      @keyframes termBlink {
+        0%,
+        49% {
+          opacity: 1;
+        }
+        50%,
+        100% {
+          opacity: 0;
+        }
+      }
+      .term-leaders {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        width: 100%;
+      }
+      .term-leader-row {
+        display: flex;
+        align-items: baseline;
+        gap: var(--sp-2);
+        font-size: var(--fs-sm);
+        font-variant-numeric: tabular-nums;
+      }
+      .term-leader-row__key {
+        color: var(--text2);
+        text-transform: uppercase;
+        font-size: var(--fs-xs);
+      }
+      .term-leader-row__dots {
+        flex: 1;
+        border-bottom: 1px dotted var(--border2);
+        transform: translateY(-2px);
+      }
+      .term-leader-row__val {
+        color: var(--text);
+        font-weight: 500;
+      }
+
+      .term-reticle {
+        position: relative;
+        padding: var(--sp-3) var(--sp-4);
+        background: var(--surf);
+        border: 1px solid var(--border);
+      }
+      .term-reticle::before {
+        content: '';
+        position: absolute;
+        inset: -1px;
+        pointer-events: none;
+        background-image:
+          linear-gradient(var(--gold), var(--gold)), linear-gradient(var(--gold), var(--gold)),
+          linear-gradient(var(--gold), var(--gold)), linear-gradient(var(--gold), var(--gold)),
+          linear-gradient(var(--gold), var(--gold)), linear-gradient(var(--gold), var(--gold)),
+          linear-gradient(var(--gold), var(--gold)), linear-gradient(var(--gold), var(--gold));
+        background-repeat: no-repeat;
+        background-size:
+          9px 1px,
+          1px 9px,
+          9px 1px,
+          1px 9px,
+          9px 1px,
+          1px 9px,
+          9px 1px,
+          1px 9px;
+        background-position:
+          top left,
+          top left,
+          top right,
+          top right,
+          bottom left,
+          bottom left,
+          bottom right,
+          bottom right;
+      }
+
+      body.crt-scanlines::after {
+        content: '';
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 9999;
+        background: repeating-linear-gradient(
+          to bottom,
+          transparent 0px,
+          transparent 2px,
+          rgba(0, 0, 0, 0.12) 3px,
+          transparent 4px
+        );
+        opacity: 0.35;
+      }
+      [data-theme='light'] body.crt-scanlines::after,
+      html[data-theme='light'] body.crt-scanlines::after {
+        opacity: 0.12;
+      }
+
+      /* Branded Text Selection */
+      ::selection {
+        background: var(--gold);
+        color: var(--bg);
+      }
+
+      /* Retro Mechanical Keycaps (<kbd>) */
+      .lod-kbd {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 20px;
+        height: 18px;
+        padding: 0 5px;
+        font-family: inherit;
+        font-size: var(--fs-label);
+        font-weight: 600;
+        line-height: 1;
+        color: var(--text2);
+        background: var(--surf2);
+        border: 1px solid var(--border2);
+        border-bottom: 2px solid var(--border3);
+        border-radius: var(--r-sm);
+        box-shadow: 0 1px 0 var(--shd);
+      }
+
+      /* Live Hardware LED Indicator */
+      .lod-led {
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        flex-shrink: 0;
+      }
+      .lod-led--green {
+        background: var(--green);
+        box-shadow:
+          0 0 6px var(--green-g),
+          0 0 3px var(--green);
+        animation: ledPulse 2.4s ease-in-out infinite;
+      }
+      .lod-led--gold {
+        background: var(--gold);
+        box-shadow:
+          0 0 6px var(--gold-g),
+          0 0 3px var(--gold);
+        animation: ledPulse 2.4s ease-in-out infinite;
+      }
+      @keyframes ledPulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.45;
+        }
+      }
+
+      /* v2.1 Native Tags & Instrumental Patterns */
+      del {
+        color: var(--red);
+        background: var(--red-g);
+        text-decoration: line-through;
+        text-decoration-color: var(--red);
+        padding: 0 3px;
+        border-radius: 2px;
+      }
+      ins {
+        color: var(--green);
+        background: var(--green-g);
+        text-decoration: none;
+        border-bottom: 1px solid var(--green-d);
+        padding: 0 3px;
+        border-radius: 2px;
+      }
+      .lod-hatch {
+        padding: var(--sp-4);
+        border: 1px dashed var(--border2);
+        border-radius: var(--r-lg);
+        text-align: center;
+        color: var(--text2);
+        font-size: var(--fs-xs);
+        background-image: repeating-linear-gradient(
+          -45deg,
+          transparent,
+          transparent 6px,
+          var(--border) 6px,
+          var(--border) 7px
+        );
+      }
+      .lod-marginalia {
+        color: var(--text3);
+        font-variant-numeric: tabular-nums;
+        user-select: none;
+      }
+      .lod-statusbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 24px;
+        padding: 0 var(--sp-3);
+        font-size: var(--fs-xs);
+        font-variant-numeric: tabular-nums;
+        color: var(--text2);
+        background: var(--sb-bg);
+        border: 1px solid var(--border);
+        border-radius: var(--r-md);
+        width: 100%;
+      }
+      dialog.lod-palette {
+        width: min(520px, 92vw);
+        margin: auto;
+        padding: 0;
+        color: var(--text);
+        background: var(--surf2);
+        border: 1px solid var(--border2);
+        border-radius: var(--r-xl);
+        box-shadow: 0 16px 40px var(--shd-lg);
+      }
+      dialog.lod-palette::backdrop {
+        background: var(--overlay);
+        backdrop-filter: blur(2px);
+      }
+
+      /* App Patterns (Section 11) */
+      .app-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: var(--sp-3);
+        width: 100%;
+      }
+      .app-card {
+        background: var(--surf);
+        border: 1px solid var(--border);
+        border-radius: var(--r-lg);
+        padding: var(--sp-3);
+        display: flex;
+        flex-direction: column;
+        gap: var(--sp-2);
+      }
+      .app-card__title {
+        font-size: var(--fs-xs);
+        font-weight: 600;
+        color: var(--text2);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+
+      /* 1. Drawer & Internal Tabs */
+      .lod-drawer-tabs {
+        display: flex;
+        gap: var(--sp-1);
+        border-bottom: 1px solid var(--border);
+        padding-bottom: var(--sp-2);
+      }
+
+      /* 12. Manila Folder Tabs (Variant A: Rounded, Variant B: Trapezoid) */
+      .folder-shell {
+        position: relative;
+        isolation: isolate;
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+      }
+      .folder-rail {
+        position: relative;
+        overflow: hidden;
+        display: flex;
+        align-items: flex-end;
+        gap: 4px;
+        padding: 8px 10px 0;
+        background: var(--sb-bg);
+        border: 1px solid var(--border);
+        border-bottom: none;
+        border-radius: var(--r-lg) var(--r-lg) 0 0;
+      }
+      .folder-rail::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 1px;
+        background: var(--border2);
+        z-index: 3;
+        pointer-events: none;
+      }
+      .folder-sheet {
+        position: relative;
+        background: var(--surf);
+        border: 1px solid var(--border2);
+        border-top: none;
+        border-radius: 0 0 var(--r-lg) var(--r-lg);
+        padding: var(--sp-4);
+        font-size: var(--fs-sm);
+        color: var(--text2);
+      }
+
+      /* Variant A: Classic Rounded Manila Tab */
+      .ftab-a {
+        position: relative;
+        z-index: 1;
+        height: 28px;
+        padding: 0 14px;
+        font-family: inherit;
+        font-size: var(--fs-xs);
+        font-weight: 600;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: var(--text2);
+        background: var(--surf2);
+        border: 1px solid var(--border);
+        border-bottom: none;
+        border-radius: 6px 6px 0 0;
+        cursor: pointer;
+        transform: translateY(2px);
+        transition:
+          color var(--tr-fast),
+          background var(--tr-fast),
+          border-color var(--tr-fast),
+          transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .ftab-a:hover:not(.is-on) {
+        z-index: 2;
+        color: var(--text);
+        background: var(--surf3);
+        transform: translateY(0);
+      }
+      .ftab-a.is-on {
+        z-index: 4;
+        height: 30px;
+        padding-top: 3px;
+        transform: translateY(0);
+        color: var(--gold);
+        background: var(--surf);
+        border-color: var(--border2);
+        border-bottom: none;
+        box-shadow: inset 0 2px 0 var(--gold);
+      }
+
+      /* Variant B: Trapezoid Angled Manila Folder Tab */
+      .folder-rail--trap {
+        gap: 0;
+        padding: 8px 14px 0;
+      }
+      .ftab-b {
+        position: relative;
+        z-index: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 28px;
+        padding: 4px 18px 0;
+        font-family: inherit;
+        font-size: var(--fs-xs);
+        font-weight: 600;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: var(--text2);
+        background: transparent;
+        border: none;
+        cursor: pointer;
+        transform: translateY(2px);
+        transition:
+          color 260ms ease,
+          transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .ftab-b + .ftab-b {
+        margin-left: -10px;
+      }
+      .ftab-b::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: var(--surf2);
+        border: 1px solid var(--border);
+        border-bottom: none;
+        border-radius: 6px 6px 0 0;
+        transform: perspective(36px) rotateX(14deg);
+        transform-origin: bottom;
+        transition:
+          background 280ms ease,
+          border-color 280ms ease,
+          box-shadow 420ms cubic-bezier(0.04, 0.92, 0.12, 1);
+      }
+      .ftab-b:active:not(.is-on) {
+        color: var(--gold);
+        transform: translateY(3.5px);
+        transition-duration: 50ms;
+      }
+      .ftab-b:active:not(.is-on)::before {
+        border-color: var(--gold-d);
+        transition-duration: 50ms;
+      }
+      .ftab-b:hover:not(.is-on) {
+        z-index: 2;
+        color: var(--text);
+      }
+      .ftab-b:hover:not(.is-on)::before {
+        background: var(--surf3);
+        border-color: var(--border2);
+      }
+      .ftab-b.is-on {
+        z-index: 4;
+        height: 30px;
+        padding-top: 8px;
+        transform: translateY(0);
+        color: var(--gold);
+      }
+      .ftab-b.is-on::before {
+        background: var(--surf);
+        background-clip: padding-box;
+        border-color: var(--border2);
+        border-top-color: transparent;
+        border-bottom: none;
+      }
+      .ftab-b.is-on::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        border: 1px solid var(--gold);
+        border-top-width: 2px;
+        border-bottom: none;
+        border-radius: 6px 6px 0 0;
+        transform: perspective(36px) rotateX(14deg);
+        transform-origin: bottom;
+        clip-path: inset(0 0 calc(100% - 4.5px) 0 round 0 0 1.5px 1.5px);
+      }
+      .lod-drawer-tab {
+        padding: 4px 10px;
+        font-family: inherit;
+        font-size: var(--fs-xs);
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--text2);
+        background: transparent;
+        border: 1px solid transparent;
+        border-radius: var(--r-md);
+        cursor: pointer;
+        transition:
+          color var(--tr-fast),
+          background var(--tr-fast),
+          border-color var(--tr-fast);
+      }
+      .lod-drawer-tab:hover {
+        color: var(--text);
+        background: var(--surf2);
+      }
+      .lod-drawer-tab.is-active {
+        color: var(--gold);
+        background: var(--gold-g);
+        border-color: var(--gold-d);
+      }
+
+      /* 2. Toast Variants */
+      .toast--ok {
+        border-color: var(--green-d);
+        color: var(--green);
+      }
+      .toast--err {
+        border-color: var(--red-d);
+        color: var(--red);
+      }
+      .toast--info {
+        border-color: var(--blue-d);
+        color: var(--blue);
+      }
+
+      /* 3. Type Picker Dropdown */
+      .lod-picker-menu {
+        background: var(--surf2);
+        border: 1px solid var(--border2);
+        border-radius: var(--r-lg);
+        padding: var(--sp-1);
+        box-shadow: 0 8px 24px var(--shd);
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .lod-picker-group {
+        padding: 4px 8px 2px;
+        font-size: var(--fs-label);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--text3);
+      }
+      .lod-picker-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 5px 8px;
+        border-radius: var(--r-sm);
+        font-size: var(--fs-xs);
+        color: var(--text2);
+        cursor: pointer;
+        border: none;
+        background: transparent;
+        font-family: inherit;
+        text-align: left;
+      }
+      .lod-picker-item:hover {
+        background: var(--surf3);
+        color: var(--text);
+      }
+      .lod-picker-item.is-on {
+        background: var(--gold-g);
+        color: var(--gold);
+        font-weight: 600;
+      }
+
+      /* 4. Empty State */
+      .lod-empty {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: var(--sp-2);
+        padding: var(--sp-5) var(--sp-3);
+        color: var(--text3);
+        text-align: center;
+        border: 1px dashed var(--border);
+        border-radius: var(--r-lg);
+      }
+
+      /* 5. Sidebar Word List */
+      .lod-sb-list {
+        background: var(--sb-bg);
+        border: 1px solid var(--border);
+        border-radius: var(--r-lg);
+        overflow: hidden;
+      }
+      .lod-sb-count {
+        padding: 5px 10px;
+        font-size: var(--fs-xs);
+        color: var(--text2);
+        border-bottom: 1px solid var(--sb-border);
+        font-variant-numeric: tabular-nums;
+      }
+      .lod-sb-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 7px 10px;
+        font-size: var(--fs-sm);
+        color: var(--sb-text);
+        border-bottom: 1px solid var(--sb-border);
+      }
+      .lod-sb-row.is-active {
+        background: var(--gold-g);
+        box-shadow: inset 2px 0 0 var(--gold);
+        color: var(--gold);
+        font-weight: 600;
+      }
+
+      /* 6. Dirty Form State & Select */
+      .lod-input.is-dirty,
+      select.lod-input.is-dirty,
+      textarea.lod-input.is-dirty {
+        border-color: var(--gold-d);
+        box-shadow: 0 0 0 1px var(--gold-g);
+      }
+
+      /* 7. Mobile Bottom Sheet Preview */
+      .lod-sheet-preview {
+        background: var(--surf2);
+        border: 1px solid var(--border2);
+        border-radius: var(--r-xl) var(--r-xl) var(--r-md) var(--r-md);
+        padding: var(--sp-2) var(--sp-3) var(--sp-3);
+        display: flex;
+        flex-direction: column;
+        gap: var(--sp-2);
+      }
+      .lod-sheet-handle {
+        width: 32px;
+        height: 3px;
+        border-radius: 2px;
+        background: var(--border3);
+        margin: 0 auto var(--sp-1);
+      }
+
+      /* 13. Calendar Reticle Word List Prototypes (Variant A & B) */
+      .cal-demo-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: var(--sp-4);
+      }
+      .cal-panel {
+        display: flex;
+        flex-direction: column;
+        background: var(--sb-bg);
+        border: 1px solid var(--border);
+        border-radius: var(--r-lg);
+        overflow: hidden;
+      }
+      .cal-panel__hdr {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--sp-2);
+        padding: var(--sp-2) var(--sp-3);
+        background: var(--surf);
+        border-bottom: 1px solid var(--border);
+        font-size: var(--fs-xs);
+      }
+      .cal-panel__title {
+        font-weight: 600;
+        color: var(--gold);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+      .cal-panel__meta {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--text2);
+        font-variant-numeric: tabular-nums;
+      }
+      .cal-tick-led {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--border3);
+        transition:
+          background 240ms ease,
+          box-shadow 240ms ease;
+      }
+      .cal-tick-led.is-tick {
+        background: var(--gold);
+        box-shadow: 0 0 6px var(--gold);
+        transition-duration: 30ms;
+      }
+      .cal-viewport {
+        position: relative;
+        height: 224px; /* 8 × 28px */
+        overflow: hidden;
+      }
+      .cal-viewport::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 18px;
+        pointer-events: none;
+        z-index: 2;
+        background: linear-gradient(to top, var(--sb-bg), transparent);
+      }
+      .cal-list {
+        height: 100%;
+        overflow-y: auto;
+        scrollbar-gutter: stable;
+        outline: none;
+        scrollbar-width: thin;
+        scrollbar-color: var(--border2) transparent;
+      }
+      .cal-list--snap {
+        scroll-snap-type: y proximity;
+        scroll-padding-top: 4px;
+      }
+      .cal-list-inner {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        padding: 4px 0;
+      }
+      .cal-list--snap .cal-list-inner {
+        padding: 4px 0 192px; /* 4px top gap + tail (224 - 28 - 4) so last row reaches 1st-row window */
+      }
+      .cal-row {
+        position: relative;
+        z-index: 1;
+        height: 28px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin: 0 2px;
+        padding: 0 6px 0 12px;
+        border-radius: var(--r-lg);
+        cursor: pointer;
+        user-select: none;
+        color: var(--sb-text);
+        font-size: var(--fs-sm);
+        transition:
+          color 140ms ease,
+          background 100ms ease;
+      }
+      .cal-list--snap .cal-row {
+        scroll-snap-align: start;
+        opacity: 0.72;
+      }
+      .cal-row:hover {
+        background: var(--sb-hover);
+        opacity: 1;
+      }
+      .cal-row.is-active {
+        color: var(--gold);
+        font-weight: 600;
+        opacity: 1;
+        background: color-mix(in srgb, var(--surf2) 45%, transparent);
+      }
+      .cal-row__name {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .cal-row__type {
+        font-size: var(--fs-label);
+        color: var(--sb-text2);
+        background: var(--surf2);
+        padding: 2px 5px;
+        border-radius: var(--r-sm);
+      }
+      .cal-row__cnt {
+        font-size: var(--fs-label);
+        color: var(--blue);
+        background: var(--blue-g);
+        border: 1px solid var(--blue-d);
+        padding: 1px 4px;
+        border-radius: var(--r-sm);
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Sliding / Fixed Calendar Reticle Frame */
+      .cal-reticle {
+        position: absolute;
+        left: 2px;
+        right: 2px;
+        top: 4px;
+        height: 28px;
+        z-index: 2;
+        pointer-events: none;
+        border: 1px solid var(--border3);
+        border-radius: var(--r-lg);
+        background: transparent;
+        box-shadow: inset 0 1px 0 color-mix(in srgb, var(--border3) 35%, transparent);
+        transform: translateY(0);
+        transition:
+          transform 190ms cubic-bezier(0.22, 1, 0.36, 1),
+          opacity 140ms ease;
+      }
+      /* Integral pointer triangle welded inside the left edge of the frame */
+      .cal-reticle::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 50%;
+        width: 0;
+        height: 0;
+        transform: translateY(-50%);
+        border-top: 3.5px solid transparent;
+        border-bottom: 3.5px solid transparent;
+        border-left: 4.5px solid var(--border3);
+      }
+      /* Sticky 1st-row window inside .cal-list-inner */
+      .cal-reticle--fixed {
+        position: sticky;
+        top: 4px;
+        left: auto;
+        right: auto;
+        height: 28px;
+        margin: 0 2px -28px;
+        flex-shrink: 0;
+        transform: none;
+        transition: opacity 140ms ease;
+      }
+      .cal-viewport.is-empty .cal-reticle--fixed {
+        opacity: 0;
+      }
+      .cal-empty {
+        padding: var(--sp-5) var(--sp-3);
+        text-align: center;
+        font-size: var(--fs-xs);
+        color: var(--text3);
+      }
+      .cal-filter-bar {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 6px var(--sp-3);
+        background: var(--surf2);
+        border-bottom: 1px solid var(--border);
+      }
+      .cal-filter-pill {
+        height: 20px;
+        padding: 0 7px;
+        font-family: inherit;
+        font-size: var(--fs-label);
+        font-weight: 600;
+        color: var(--text2);
+        background: transparent;
+        border: 1px solid var(--border2);
+        border-radius: var(--r-sm);
+        cursor: pointer;
+        transition:
+          color var(--tr-fast),
+          background var(--tr-fast),
+          border-color var(--tr-fast);
+      }
+      .cal-filter-pill:hover {
+        color: var(--text);
+        border-color: var(--border3);
+      }
+      .cal-filter-pill.is-on {
+        color: var(--gold);
+        background: var(--gold-g);
+        border-color: var(--gold-d);
+      }
+      .cal-panel__foot {
+        padding: var(--sp-2) var(--sp-3);
+        background: var(--surf);
+        border-top: 1px solid var(--border);
+        font-size: var(--fs-xs);
+        color: var(--text2);
+        line-height: 1.45;
+      }
+    </style>
+  </head>
+  <body>
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand__title">LOD MANAGER</div>
+        <div class="brand__sub">UI &amp; Brand Guide v2.1</div>
+      </div>
+
+      <nav class="nav">
+        <a href="#colors">01. Палитра и токены</a>
+        <a href="#typography">02. Типографика</a>
+        <a href="#buttons">03. Кнопки</a>
+        <a href="#icon-buttons">04. Иконочные кнопки</a>
+        <a href="#inputs">05. Поля ввода</a>
+        <a href="#badges">06. Бейджи и теги</a>
+        <a href="#table">07. Таблица словаря</a>
+        <a href="#card">08. Карточка статьи</a>
+        <a href="#retro-terminal">09. Ретро-терминал</a>
+        <a href="#v2-patterns">10. Паттерны v2.1</a>
+        <a href="#app-patterns">11. Паттерны приложения</a>
+        <a href="#manila-folder">12. Манильская папка</a>
+        <a href="#calendar-reticle">13. Бегунок списка</a>
+      </nav>
+
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <button id="themeToggle" class="lod-btn lod-btn--primary" type="button">
+          Тема: Dark → Light
+        </button>
+        <button onclick="window.print()" class="lod-btn lod-btn--secondary" type="button">
+          Экспорт в PDF
+        </button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="page-header">
+        <div>
+          <h1>Тёплый архив / Техническая рукопись</h1>
+          <p>
+            Интерактивная спецификация дизайн-системы LOD Manager. Кликните на цвет, чтобы
+            скопировать переменную.
+          </p>
+        </div>
+        <span class="lod-badge lod-badge--teal">WCAG 2.1 AA+</span>
+      </header>
+
+      <!-- 1. PALETTE -->
+      <section id="colors">
+        <h2 class="section-title">Палитра и поверхности</h2>
+        <div class="swatch-grid" id="swatchGrid"></div>
+      </section>
+
+      <!-- 2. TYPOGRAPHY -->
+      <section id="typography">
+        <h2 class="section-title">Шкала типографики (JetBrains Mono)</h2>
+        <div class="demo-box">
+          <div class="type-list">
+            <div class="type-row">
+              <span class="type-row__meta">--fs-xl</span>
+              <span class="type-row__meta">1.40rem</span>
+              <span style="font-size: var(--fs-xl); color: var(--gold); font-weight: 600"
+                >palimpsest · Заголовок статьи</span
+              >
+            </div>
+            <div class="type-row">
+              <span class="type-row__meta">--fs-lg</span>
+              <span class="type-row__meta">1.00rem</span>
+              <span style="font-size: var(--fs-lg); font-weight: 600"
+                >Словарный термин и секция</span
+              >
+            </div>
+            <div class="type-row">
+              <span class="type-row__meta">--fs-md</span>
+              <span class="type-row__meta">0.82rem</span>
+              <span style="font-size: var(--fs-md)">Подзаголовок панели и акценты</span>
+            </div>
+            <div class="type-row">
+              <span class="type-row__meta">--fs-base</span>
+              <span class="type-row__meta">0.78rem</span>
+              <span style="font-size: var(--fs-base)"
+                >Основной текст толкований, таблиц и форм</span
+              >
+            </div>
+            <div class="type-row">
+              <span class="type-row__meta">--fs-sm</span>
+              <span class="type-row__meta">0.72rem</span>
+              <span style="font-size: var(--fs-sm); color: var(--text2)"
+                >Кнопки, навигация, вторичные данные</span
+              >
+            </div>
+            <div class="type-row">
+              <span class="type-row__meta">--fs-xs</span>
+              <span class="type-row__meta">0.65rem</span>
+              <span style="font-size: var(--fs-xs); color: var(--text2)"
+                >Бейджи, шапки таблиц, метаданные</span
+              >
+            </div>
+            <div class="type-row">
+              <span class="type-row__meta">--fs-label</span>
+              <span class="type-row__meta">0.52rem</span>
+              <span
+                style="
+                  font-size: var(--fs-label);
+                  color: var(--text2);
+                  text-transform: uppercase;
+                  letter-spacing: 0.06em;
+                "
+                >Микро-подпись / статус-бар</span
+              >
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. BUTTONS -->
+      <section id="buttons">
+        <h2 class="section-title">Кнопки (.lod-btn — формула --_c / --_g / --_d)</h2>
+        <div
+          class="demo-box"
+          style="flex-direction: column; align-items: flex-start; gap: var(--sp-3)"
+        >
+          <div style="display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center">
+            <button class="lod-btn lod-btn--gold" type="button">+ Новая статья</button>
+            <button class="lod-btn lod-btn--green" type="button">+ Новая БД</button>
+            <button class="lod-btn lod-btn--secondary" type="button">Закрыть (нейтральная)</button>
+            <button class="lod-btn lod-btn--ghost" type="button">Фильтры</button>
+            <button class="lod-btn lod-btn--red" type="button">Удалить БД</button>
+            <button class="lod-btn lod-btn--secondary" type="button" disabled>Неактивна</button>
+          </div>
+          <div
+            style="
+              width: 100%;
+              padding-top: var(--sp-3);
+              border-top: 1px solid var(--border);
+              display: flex;
+              align-items: center;
+              justify-content: space-between;
+              flex-wrap: wrap;
+              gap: var(--sp-2);
+            "
+          >
+            <span class="field__label"
+              >Паттерн футера модалки (1 Primary + Semantic + Quiet Dismiss):</span
+            >
+            <div style="display: flex; gap: var(--sp-2)">
+              <button class="lod-btn lod-btn--gold" type="button">Сменить БД</button>
+              <button class="lod-btn lod-btn--green" type="button">+ Новая БД</button>
+              <button class="lod-btn lod-btn--secondary" type="button">Закрыть</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. ICON BUTTONS -->
+      <section id="icon-buttons">
+        <h2 class="section-title">Иконочные кнопки и тулбар (.lod-btn--icon)</h2>
+        <div
+          class="demo-box"
+          style="flex-direction: column; align-items: flex-start; gap: var(--sp-3)"
+        >
+          <div
+            style="
+              display: flex;
+              align-items: center;
+              gap: var(--sp-4);
+              flex-wrap: wrap;
+              width: 100%;
+              padding-bottom: var(--sp-3);
+              border-bottom: 1px solid var(--border);
+            "
+          >
+            <span class="field__label" style="min-width: 130px">Тулбар (32×32):</span>
+            <div class="lod-icon-group">
+              <button
+                class="lod-btn lod-btn--icon lod-btn--lg"
+                type="button"
+                aria-label="Словарь"
+                aria-pressed="true"
+                title="Словарь"
+              >
+                <svg viewBox="0 0 24 24">
+                  <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+                  <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+                </svg>
+              </button>
+              <button
+                class="lod-btn lod-btn--icon lod-btn--lg"
+                type="button"
+                aria-label="События"
+                aria-pressed="false"
+                title="События"
+              >
+                <svg viewBox="0 0 24 24">
+                  <rect width="18" height="18" x="3" y="4" rx="2" />
+                  <path d="M16 2v4" />
+                  <path d="M8 2v4" />
+                  <path d="M3 10h18" />
+                </svg>
+              </button>
+              <button
+                class="lod-btn lod-btn--icon lod-btn--lg"
+                type="button"
+                aria-label="Типы"
+                aria-pressed="false"
+                title="Типы"
+              >
+                <svg viewBox="0 0 24 24">
+                  <path
+                    d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"
+                  />
+                  <path d="M7 7h.01" />
+                </svg>
+              </button>
+              <span class="lod-icon-divider" aria-hidden="true"></span>
+              <button
+                class="lod-btn lod-btn--icon lod-btn--lg"
+                type="button"
+                aria-label="Назад"
+                disabled
+                title="Назад"
+              >
+                <svg viewBox="0 0 24 24">
+                  <path d="m12 19-7-7 7-7" />
+                  <path d="M19 12H5" />
+                </svg>
+              </button>
+              <button
+                class="lod-btn lod-btn--icon lod-btn--lg"
+                type="button"
+                aria-label="Вперёд"
+                disabled
+                title="Вперёд"
+              >
+                <svg viewBox="0 0 24 24">
+                  <path d="M5 12h14" />
+                  <path d="m12 5 7 7-7 7" />
+                </svg>
+              </button>
+              <span class="lod-icon-divider" aria-hidden="true"></span>
+              <button
+                class="lod-btn lod-btn--icon lod-btn--lg"
+                type="button"
+                aria-label="Справка"
+                title="Справка"
+              >
+                <svg viewBox="0 0 24 24">
+                  <circle cx="12" cy="12" r="10" />
+                  <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+                  <path d="M12 17h.01" />
+                </svg>
+              </button>
+              <button
+                class="lod-btn lod-btn--icon lod-btn--lg"
+                type="button"
+                aria-label="Настройки"
+                title="Настройки"
+              >
+                <svg viewBox="0 0 24 24">
+                  <circle cx="12" cy="12" r="3" />
+                  <path
+                    d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+                  />
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div style="display: flex; align-items: center; gap: var(--sp-4); flex-wrap: wrap">
+            <span class="field__label" style="min-width: 130px">Стандарт (28×28):</span>
+            <div class="lod-icon-group">
+              <button
+                class="lod-btn lod-btn--icon"
+                type="button"
+                aria-label="Редактировать"
+                title="Редактировать (E)"
+              >
+                <svg viewBox="0 0 24 24">
+                  <path d="M12 20h9" />
+                  <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                </svg>
+              </button>
+              <button
+                class="lod-btn lod-btn--icon"
+                type="button"
+                aria-label="Копировать"
+                title="Копировать (C)"
+              >
+                <svg viewBox="0 0 24 24">
+                  <rect width="14" height="14" x="8" y="8" rx="2" />
+                  <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                </svg>
+              </button>
+              <button
+                class="lod-btn lod-btn--icon lod-btn--icon-gold"
+                type="button"
+                aria-label="Закрепить"
+                aria-pressed="true"
+                title="Закрепить (P)"
+              >
+                <svg viewBox="0 0 24 24">
+                  <path d="M12 17v5" />
+                  <path
+                    d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
+                  />
+                </svg>
+              </button>
+              <span class="lod-icon-divider" aria-hidden="true"></span>
+              <button
+                class="lod-btn lod-btn--icon lod-btn--icon-danger"
+                type="button"
+                aria-label="Удалить"
+                title="Удалить (Del)"
+              >
+                <svg viewBox="0 0 24 24">
+                  <path d="M3 6h18" />
+                  <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                  <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div style="display: flex; align-items: center; gap: var(--sp-4); flex-wrap: wrap">
+            <span class="field__label" style="min-width: 130px">Компакт (22×22):</span>
+            <div class="lod-icon-group">
+              <button
+                class="lod-btn lod-btn--icon lod-btn--icon-sm"
+                type="button"
+                aria-label="Редактировать"
+                title="Редактировать (E)"
+              >
+                <svg viewBox="0 0 24 24">
+                  <path d="M12 20h9" />
+                  <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                </svg>
+              </button>
+              <button
+                class="lod-btn lod-btn--icon lod-btn--icon-sm lod-btn--icon-gold"
+                type="button"
+                aria-label="Закрепить"
+                aria-pressed="false"
+                title="Закрепить (P)"
+              >
+                <svg viewBox="0 0 24 24">
+                  <path d="M12 17v5" />
+                  <path
+                    d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
+                  />
+                </svg>
+              </button>
+              <span class="lod-icon-divider" aria-hidden="true"></span>
+              <button
+                class="lod-btn lod-btn--icon lod-btn--icon-sm lod-btn--icon-danger"
+                type="button"
+                aria-label="Удалить"
+                title="Удалить (Del)"
+              >
+                <svg viewBox="0 0 24 24">
+                  <path d="M3 6h18" />
+                  <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                  <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div
+            style="
+              display: flex;
+              align-items: center;
+              gap: var(--sp-4);
+              flex-wrap: wrap;
+              padding-top: var(--sp-3);
+              border-top: 1px solid var(--border);
+              width: 100%;
+            "
+          >
+            <span class="field__label" style="min-width: 130px">Клавиши (.lod-btn--keycap):</span>
+            <div class="lod-icon-group">
+              <button
+                class="lod-btn lod-btn--icon lod-btn--keycap"
+                type="button"
+                aria-label="Фильтр по тегам"
+                aria-pressed="false"
+                title="Фильтр по тегам (T)"
+              >
+                <svg viewBox="0 0 24 24">
+                  <path
+                    d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"
+                  />
+                  <path d="M7 7h.01" />
+                </svg>
+              </button>
+              <button
+                class="lod-btn lod-btn--icon lod-btn--keycap"
+                type="button"
+                aria-label="Язык поиска"
+                aria-pressed="true"
+                title="Логлан / Англ (L)"
+                style="font-size: var(--fs-sm); font-weight: 600"
+              >
+                L
+              </button>
+              <button
+                class="lod-btn lod-btn--icon lod-btn--keycap lod-btn--icon-gold"
+                type="button"
+                aria-label="Избранное"
+                aria-pressed="false"
+                title="Избранное (F)"
+              >
+                <svg viewBox="0 0 24 24">
+                  <polygon
+                    points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"
+                  />
+                </svg>
+              </button>
+              <span class="lod-icon-divider" aria-hidden="true"></span>
+              <button
+                class="lod-btn lod-btn--icon lod-btn--keycap lod-btn--icon-danger"
+                type="button"
+                aria-label="Сбросить фильтры"
+                title="Сбросить (Esc)"
+              >
+                <svg viewBox="0 0 24 24">
+                  <path d="M18 6 6 18" />
+                  <path d="m6 6 12 12" />
+                </svg>
+              </button>
+              <span class="lod-icon-divider" aria-hidden="true"></span>
+              <button
+                class="lod-btn lod-btn--icon lod-btn--keycap"
+                type="button"
+                disabled
+                aria-label="Назад (неактивно)"
+                title="Назад (неактивно)"
+              >
+                <svg viewBox="0 0 24 24">
+                  <path d="m15 18-6-6 6-6" />
+                </svg>
+              </button>
+              <button
+                class="lod-btn lod-btn--icon lod-btn--keycap"
+                type="button"
+                disabled
+                aria-label="Вперёд (неактивно)"
+                title="Вперёд (неактивно)"
+              >
+                <svg viewBox="0 0 24 24">
+                  <path d="m9 18 6-6-6-6" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. INPUTS -->
+      <section id="inputs">
+        <h2 class="section-title">Поля ввода (.lod-input)</h2>
+        <div class="demo-box">
+          <div class="demo-grid">
+            <div class="field">
+              <label class="field__label">Поиск по словарю (Default)</label>
+              <input class="lod-input" type="text" placeholder="Введите термин или тег..." />
+            </div>
+            <div class="field">
+              <label class="field__label">Ошибка валидации (Error)</label>
+              <input class="lod-input lod-input--error" type="text" value="duplicate_key_04" />
+            </div>
+            <div class="field">
+              <label class="field__label">Системный ID (Disabled)</label>
+              <input class="lod-input" type="text" value="LOD-2026-00412" disabled />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. BADGES -->
+      <section id="badges">
+        <h2 class="section-title">Бейджи и теги (.lod-badge)</h2>
+        <div class="demo-box">
+          <span class="lod-badge">default</span>
+          <span class="lod-badge lod-badge--gold">★ ключевой</span>
+          <span class="lod-badge lod-badge--teal">noun · en-US</span>
+          <span class="lod-badge lod-badge--green">✓ проверено</span>
+          <span class="lod-badge lod-badge--red">! конфликт</span>
+          <span class="lod-badge lod-badge--blue">↗ см. также (3)</span>
+        </div>
+      </section>
+
+      <!-- 6. TABLE -->
+      <section id="table">
+        <h2 class="section-title">Таблица словаря (.lod-table)</h2>
+        <div class="lod-table-wrap">
+          <table class="lod-table" id="dictTable">
+            <thead>
+              <tr>
+                <th>Термин</th>
+                <th>Часть речи</th>
+                <th>Язык</th>
+                <th>Статус</th>
+                <th>Обновлено</th>
+                <th style="width: 112px; text-align: right">Действия</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="is-selected">
+                <td>palimpsest</td>
+                <td><span class="lod-badge lod-badge--teal">noun</span></td>
+                <td class="lod-table__muted">en-GB</td>
+                <td><span class="lod-badge lod-badge--green">verified</span></td>
+                <td class="lod-table__muted">2026-12-14</td>
+                <td style="text-align: right">
+                  <div class="lod-icon-group">
+                    <button
+                      class="lod-btn lod-btn--icon lod-btn--icon-sm"
+                      type="button"
+                      aria-label="Редактировать"
+                      title="Редактировать"
+                    >
+                      <svg viewBox="0 0 24 24">
+                        <path d="M12 20h9" />
+                        <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                      </svg>
+                    </button>
+                    <button
+                      class="lod-btn lod-btn--icon lod-btn--icon-sm lod-btn--icon-gold"
+                      type="button"
+                      aria-label="Закрепить"
+                      aria-pressed="true"
+                      title="Открепить"
+                    >
+                      <svg viewBox="0 0 24 24">
+                        <path d="M12 17v5" />
+                        <path
+                          d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
+                        />
+                      </svg>
+                    </button>
+                    <button
+                      class="lod-btn lod-btn--icon lod-btn--icon-sm lod-btn--icon-danger"
+                      type="button"
+                      aria-label="Удалить"
+                      title="Удалить"
+                    >
+                      <svg viewBox="0 0 24 24">
+                        <path d="M3 6h18" />
+                        <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                        <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                      </svg>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+              <tr>
+                <td>scriptorium</td>
+                <td><span class="lod-badge lod-badge--teal">noun</span></td>
+                <td class="lod-table__muted">la / en</td>
+                <td><span class="lod-badge lod-badge--gold">draft</span></td>
+                <td class="lod-table__muted">2026-12-15</td>
+                <td style="text-align: right">
+                  <div class="lod-icon-group">
+                    <button
+                      class="lod-btn lod-btn--icon lod-btn--icon-sm"
+                      type="button"
+                      aria-label="Редактировать"
+                      title="Редактировать"
+                    >
+                      <svg viewBox="0 0 24 24">
+                        <path d="M12 20h9" />
+                        <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                      </svg>
+                    </button>
+                    <button
+                      class="lod-btn lod-btn--icon lod-btn--icon-sm lod-btn--icon-gold"
+                      type="button"
+                      aria-label="Закрепить"
+                      aria-pressed="false"
+                      title="Закрепить"
+                    >
+                      <svg viewBox="0 0 24 24">
+                        <path d="M12 17v5" />
+                        <path
+                          d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
+                        />
+                      </svg>
+                    </button>
+                    <button
+                      class="lod-btn lod-btn--icon lod-btn--icon-sm lod-btn--icon-danger"
+                      type="button"
+                      aria-label="Удалить"
+                      title="Удалить"
+                    >
+                      <svg viewBox="0 0 24 24">
+                        <path d="M3 6h18" />
+                        <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                        <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                      </svg>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+              <tr>
+                <td>colophon</td>
+                <td><span class="lod-badge lod-badge--teal">noun</span></td>
+                <td class="lod-table__muted">en-US</td>
+                <td><span class="lod-badge lod-badge--blue">linked</span></td>
+                <td class="lod-table__muted">2026-12-16</td>
+                <td style="text-align: right">
+                  <div class="lod-icon-group">
+                    <button
+                      class="lod-btn lod-btn--icon lod-btn--icon-sm"
+                      type="button"
+                      aria-label="Редактировать"
+                      title="Редактировать"
+                    >
+                      <svg viewBox="0 0 24 24">
+                        <path d="M12 20h9" />
+                        <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                      </svg>
+                    </button>
+                    <button
+                      class="lod-btn lod-btn--icon lod-btn--icon-sm lod-btn--icon-gold"
+                      type="button"
+                      aria-label="Закрепить"
+                      aria-pressed="false"
+                      title="Закрепить"
+                    >
+                      <svg viewBox="0 0 24 24">
+                        <path d="M12 17v5" />
+                        <path
+                          d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
+                        />
+                      </svg>
+                    </button>
+                    <button
+                      class="lod-btn lod-btn--icon lod-btn--icon-sm lod-btn--icon-danger"
+                      type="button"
+                      aria-label="Удалить"
+                      title="Удалить"
+                    >
+                      <svg viewBox="0 0 24 24">
+                        <path d="M3 6h18" />
+                        <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                        <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                      </svg>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 7. CARD -->
+      <section id="card">
+        <h2 class="section-title">Карточка словарной статьи (.lod-card)</h2>
+        <article class="lod-card lod-card--active">
+          <header class="lod-card__header">
+            <h3 class="lod-card__term">palimpsest</h3>
+            <div class="lod-card__meta">
+              <span class="lod-badge lod-badge--teal">noun</span>
+              <span class="lod-badge lod-badge--green">verified</span>
+            </div>
+          </header>
+          <div class="lod-card__body">
+            Рукопись на пергаменте, написанная поверх смытого или соскобленного более раннего
+            текста; в переносном смысле — многослойная структура, сохраняющая следы предыдущих
+            состояний.
+            <div class="lod-card__example">
+              «Город представлял собой архитектурный палимпсест, где средневековые фундаменты
+              проступали сквозь модернистские фасады.»
+            </div>
+          </div>
+          <footer class="lod-card__footer">
+            <span
+              >ID: LOD-00412 · Связи: <span class="lod-badge lod-badge--blue">codex</span>
+              <span class="lod-badge lod-badge--blue">vellum</span></span
+            >
+            <div class="lod-icon-group">
+              <button
+                class="lod-btn lod-btn--icon lod-btn--icon-sm"
+                type="button"
+                aria-label="Редактировать статью"
+                title="Редактировать (E)"
+              >
+                <svg viewBox="0 0 24 24">
+                  <path d="M12 20h9" />
+                  <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                </svg>
+              </button>
+              <button
+                class="lod-btn lod-btn--icon lod-btn--icon-sm lod-btn--icon-gold"
+                type="button"
+                aria-label="Закрепить статью"
+                aria-pressed="true"
+                title="Открепить (P)"
+              >
+                <svg viewBox="0 0 24 24">
+                  <path d="M12 17v5" />
+                  <path
+                    d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
+                  />
+                </svg>
+              </button>
+              <span class="lod-icon-divider" aria-hidden="true"></span>
+              <button
+                class="lod-btn lod-btn--icon lod-btn--icon-sm lod-btn--icon-danger"
+                type="button"
+                aria-label="Удалить статью"
+                title="Удалить (Del)"
+              >
+                <svg viewBox="0 0 24 24">
+                  <path d="M3 6h18" />
+                  <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                  <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                </svg>
+              </button>
+            </div>
+          </footer>
+        </article>
+      </section>
+
+      <!-- 9. RETRO TERMINAL -->
+      <section id="retro-terminal">
+        <h2 class="section-title">Эффекты ретро-терминала (адаптация под LOD)</h2>
+        <div
+          class="demo-box"
+          style="flex-direction: column; align-items: stretch; gap: var(--sp-4)"
+        >
+          <div
+            style="
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              flex-wrap: wrap;
+              gap: var(--sp-2);
+            "
+          >
+            <div
+              style="font-size: var(--fs-md); font-weight: 600; color: var(--gold)"
+              class="term-glow term-cursor"
+            >
+              LOD&gt; QUERY: palimpsest
+            </div>
+            <button id="crtToggle" class="lod-btn lod-btn--teal" type="button">
+              CRT-сканлайны: Выкл
+            </button>
+          </div>
+
+          <div class="term-reticle">
+            <div
+              style="
+                font-size: var(--fs-xs);
+                color: var(--gold);
+                text-transform: uppercase;
+                letter-spacing: 0.06em;
+                margin-bottom: var(--sp-2);
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                flex-wrap: wrap;
+                gap: var(--sp-2);
+              "
+            >
+              <span>Метаданные БД · Отточия + Corner Reticle</span>
+              <span
+                style="
+                  display: inline-flex;
+                  align-items: center;
+                  gap: 6px;
+                  color: var(--green);
+                  text-transform: none;
+                  letter-spacing: 0;
+                "
+              >
+                <span class="lod-led lod-led--green" aria-hidden="true"></span>
+                connected · local.db
+              </span>
+            </div>
+            <div class="term-leaders">
+              <div class="term-leader-row">
+                <span class="term-leader-row__key">Файл</span>
+                <span class="term-leader-row__dots"></span>
+                <span class="term-leader-row__val">api.logli.rutma.top</span>
+              </div>
+              <div class="term-leader-row">
+                <span class="term-leader-row__key">Слова</span>
+                <span class="term-leader-row__dots"></span>
+                <span class="term-leader-row__val">10 173</span>
+              </div>
+              <div class="term-leader-row">
+                <span class="term-leader-row__key">Определения</span>
+                <span class="term-leader-row__dots"></span>
+                <span class="term-leader-row__val">18 974</span>
+              </div>
+            </div>
+          </div>
+
+          <div
+            style="
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              flex-wrap: wrap;
+              gap: var(--sp-3);
+              padding-top: var(--sp-2);
+              border-top: 1px solid var(--border);
+            "
+          >
+            <div
+              style="
+                display: flex;
+                align-items: center;
+                gap: var(--sp-2);
+                flex-wrap: wrap;
+                font-size: var(--fs-xs);
+                color: var(--text2);
+              "
+            >
+              <span>Шорткаты (<code style="color: var(--gold)">.lod-kbd</code>):</span>
+              <span><kbd class="lod-kbd">Ctrl</kbd> + <kbd class="lod-kbd">K</kbd> Поиск</span>
+              <span><kbd class="lod-kbd">E</kbd> Правка</span>
+              <span><kbd class="lod-kbd">Del</kbd> Удалить</span>
+              <span><kbd class="lod-kbd">Esc</kbd> Закрыть</span>
+            </div>
+            <span style="font-size: var(--fs-xs); color: var(--text2)">
+              Выделите любой текст мышкой, чтобы проверить
+              <code style="color: var(--gold)">::selection</code>
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 11. V2.1 PATTERNS -->
+      <section id="v2-patterns">
+        <h2 class="section-title">
+          Паттерны v2.1 (light-dark, &lt;dialog&gt;, &lt;del&gt;/&lt;ins&gt;, flashSaved)
+        </h2>
+        <div
+          class="demo-box"
+          style="flex-direction: column; align-items: stretch; gap: var(--sp-3)"
+        >
+          <div
+            style="
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              flex-wrap: wrap;
+              gap: var(--sp-2);
+            "
+          >
+            <div style="font-size: var(--fs-sm)">
+              Корректура (<code style="color: var(--gold)">&lt;del&gt;/&lt;ins&gt;</code>):
+              <del>устаревшее значение 0</del> → <ins>новое значение 01</ins>
+              <span class="lod-marginalia" style="margin-left: 8px">[§4.2 · 00:14]</span>
+            </div>
+            <div style="display: flex; gap: var(--sp-2)">
+              <button id="openPalette" class="lod-btn lod-btn--secondary" type="button">
+                Палитра команд
+              </button>
+              <button id="flashBtn" class="lod-btn lod-btn--gold" type="button">
+                Вспышка сохранения
+              </button>
+            </div>
+          </div>
+
+          <div class="lod-hatch">
+            Пустая / неактивная зона (.lod-hatch) — диагональная штриховка без визуального шума
+          </div>
+
+          <div class="lod-statusbar">
+            <span style="display: inline-flex; align-items: center; gap: 6px">
+              <span class="lod-led lod-led--green" aria-hidden="true"></span>
+              DB v4.5.8 · 10 173 слов
+            </span>
+            <span>UTF-8 · ZERO=SLASHED</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 11. APP PATTERNS (7 UNCOVERED PATTERNS) -->
+      <section id="app-patterns">
+        <h2 class="section-title">Паттерны приложения (7 системных блоков)</h2>
+        <div class="app-grid">
+          <!-- 1. Drawer Tabs -->
+          <div class="app-card">
+            <div class="app-card__title">1. Табы панели (ToolsDrawer)</div>
+            <div class="lod-drawer-tabs" role="tablist">
+              <button class="lod-drawer-tab" type="button">Настройки</button>
+              <button class="lod-drawer-tab is-active" type="button">База данных</button>
+              <button class="lod-drawer-tab" type="button">Импорт</button>
+              <button class="lod-drawer-tab" type="button">Экспорт</button>
+            </div>
+            <span style="font-size: var(--fs-xs); color: var(--text2)"
+              >Активный таб использует --gold-g и --gold-d.</span
+            >
+          </div>
+
+          <!-- 2. Toasts -->
+          <div class="app-card">
+            <div class="app-card__title">2. Тосты (ok / err / info)</div>
+            <div style="display: flex; gap: var(--sp-2); flex-wrap: wrap">
+              <button
+                class="lod-btn lod-btn--sm lod-btn--green"
+                type="button"
+                onclick="showToast('База сохранена', 'ok')"
+              >
+                Тост: OK
+              </button>
+              <button
+                class="lod-btn lod-btn--sm lod-btn--red"
+                type="button"
+                onclick="showToast('Ошибка импорта SQLite', 'err')"
+              >
+                Тост: Error
+              </button>
+              <button
+                class="lod-btn lod-btn--sm lod-btn--blue"
+                type="button"
+                onclick="showToast('Индекс обновлён', 'info')"
+              >
+                Тост: Info
+              </button>
+            </div>
+          </div>
+
+          <!-- 3. Type Picker -->
+          <div class="app-card">
+            <div class="app-card__title">3. Пикер типов (.type-menu)</div>
+            <div class="lod-picker-menu">
+              <button class="lod-picker-item is-on" type="button">
+                <span>Все типы</span><span>17</span>
+              </button>
+              <div class="lod-picker-group">Предикаты</div>
+              <button class="lod-picker-item" type="button">
+                <span>Cpx · Сложные</span><span>4 210</span>
+              </button>
+              <button class="lod-picker-item" type="button">
+                <span>Prim · Корни</span><span>1 090</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 4. Empty State -->
+          <div class="app-card">
+            <div class="app-card__title">4. Пустое состояние (.empty)</div>
+            <div class="lod-empty">
+              <svg
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+              >
+                <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+                <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+              </svg>
+              <span style="font-size: var(--fs-sm)">Выберите слово</span>
+            </div>
+          </div>
+
+          <!-- 5. Sidebar List -->
+          <div class="app-card">
+            <div class="app-card__title">5. Список в сайдбаре</div>
+            <div class="lod-sb-list">
+              <div class="lod-sb-count">10 105</div>
+              <div class="lod-sb-row is-active">
+                <span>a</span>
+                <span style="display: flex; gap: 4px"
+                  ><span class="lod-badge">LW</span
+                  ><span class="lod-badge lod-badge--blue">2</span></span
+                >
+              </div>
+              <div class="lod-sb-row">
+                <span>aa</span>
+                <span style="display: flex; gap: 4px"
+                  ><span class="lod-badge">LW</span
+                  ><span class="lod-badge lod-badge--blue">1</span></span
+                >
+              </div>
+            </div>
+          </div>
+
+          <!-- 6. Forms & Dirty State -->
+          <div class="app-card">
+            <div class="app-card__title">6. Формы (select / textarea / .dirty)</div>
+            <select class="lod-input is-dirty" aria-label="Тип слова">
+              <option>LW — Little Word (.is-dirty)</option>
+              <option>Prim — Primitive</option>
+            </select>
+            <textarea
+              class="lod-input is-dirty"
+              style="height: auto; min-height: 46px; padding: var(--sp-2)"
+            >
+Несохранённая правка толкования...</textarea>
+          </div>
+
+          <!-- 7. Mobile Bottom Sheet -->
+          <div class="app-card">
+            <div class="app-card__title">7. Мобильный лист (@media ≤ 640px)</div>
+            <div class="lod-sheet-preview">
+              <div class="lod-sheet-handle"></div>
+              <button
+                class="lod-btn lod-btn--gold"
+                style="justify-content: flex-start"
+                type="button"
+              >
+                + Новое слово
+              </button>
+              <button
+                class="lod-btn lod-btn--secondary"
+                style="justify-content: flex-start"
+                type="button"
+              >
+                + Новое событие
+              </button>
+            </div>
+            <span style="font-size: var(--fs-xs); color: var(--text2)"
+              >Touch-цели на мобильном: 40×32px (единый токен --kc-hdr-w / --kc-hdr-h).</span
+            >
+          </div>
+
+          <!-- 8. Accordions & Count Badges -->
+          <div class="app-card">
+            <div class="app-card__title">8. Аккордеоны и счётчики (HelpPanel)</div>
+            <details
+              style="
+                background: var(--surf2);
+                border: 1px solid var(--border);
+                border-radius: var(--r-md);
+                overflow: hidden;
+              "
+              open
+            >
+              <summary
+                style="
+                  padding: 7px 10px;
+                  cursor: pointer;
+                  display: flex;
+                  align-items: center;
+                  justify-content: space-between;
+                  font-size: var(--fs-sm);
+                  font-weight: 600;
+                  color: var(--gold);
+                  list-style: none;
+                "
+              >
+                <span style="display: inline-flex; align-items: center; gap: 6px"
+                  >Типы слов <span class="lod-badge">17</span></span
+                >
+                <span style="color: var(--text2); font-size: var(--fs-xs)">▾</span>
+              </summary>
+              <div
+                style="
+                  padding: 8px 10px;
+                  border-top: 1px solid var(--border);
+                  font-size: var(--fs-xs);
+                  color: var(--text2);
+                "
+              >
+                Счётчики используют прямоугольный стиль
+                <code style="color: var(--gold)">.lod-badge</code> (--r-sm: 3px) вместо 999px.
+              </div>
+            </details>
+          </div>
+
+          <!-- 9. Checkboxes -->
+          <div class="app-card">
+            <div class="app-card__title">9. Чекбоксы настроек (ToolsDrawer)</div>
+            <label
+              style="
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                font-size: var(--fs-xs);
+                color: var(--text);
+                cursor: pointer;
+              "
+            >
+              <input type="checkbox" checked style="accent-color: var(--gold)" />
+              <span>Автопереключение языка поиска (L / E)</span>
+            </label>
+            <label
+              style="
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                font-size: var(--fs-xs);
+                color: var(--text2);
+                cursor: pointer;
+              "
+            >
+              <input type="checkbox" style="accent-color: var(--gold)" />
+              <span>Включить расширенный экспорт FTS5</span>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <!-- 12. MANILA FOLDER TABS -->
+      <section id="manila-folder">
+        <h2 class="section-title">Манильская папка: сравнение ярлычков (Вариант A vs B)</h2>
+        <div
+          class="demo-box"
+          style="flex-direction: column; align-items: stretch; gap: var(--sp-5)"
+        >
+          <!-- Variant A -->
+          <div class="folder-shell">
+            <div style="font-size: var(--fs-xs); color: var(--text2); margin-bottom: var(--sp-2)">
+              <strong style="color: var(--gold)">Вариант A:</strong> классический скруглённый
+              ярлычок (<code style="color: var(--gold)">border-radius: 6px 6px 0 0</code>)
+            </div>
+            <div class="folder-rail" data-folder-group="a">
+              <button class="ftab-a" type="button">Настройки</button>
+              <button class="ftab-a is-on" type="button">База данных</button>
+              <button class="ftab-a" type="button">Импорт</button>
+              <button class="ftab-a" type="button">Экспорт</button>
+            </div>
+            <div class="folder-sheet">
+              Лист папки бесшовно соединяется с активным ярлычком (<code style="color: var(--gold)"
+                >--surf</code
+              >). Неактивные ярлычки сидят на 2px ниже и приподнимаются при наведении.
+            </div>
+          </div>
+
+          <!-- Variant B -->
+          <div class="folder-shell">
+            <div style="font-size: var(--fs-xs); color: var(--text2); margin-bottom: var(--sp-2)">
+              <strong style="color: var(--gold)">Вариант B:</strong> трапециевидный ярлычок со
+              скошенными плечиками (как на фото манильской папки)
+            </div>
+            <div class="folder-rail folder-rail--trap" data-folder-group="b">
+              <button class="ftab-b" type="button">Настройки</button>
+              <button class="ftab-b is-on" type="button">База данных</button>
+              <button class="ftab-b" type="button">Импорт</button>
+              <button class="ftab-b" type="button">Экспорт</button>
+            </div>
+            <div class="folder-sheet">
+              Скошенные плечики через
+              <code style="color: var(--gold)"
+                >::before { transform: perspective(36px) rotateX(14deg) }</code
+              >
+              — текст остаётся строго прямым и чётким, а силуэт повторяет настоящую архивную папку.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 13. CALENDAR RETICLE WORD LIST PROTOTYPES -->
+      <section id="calendar-reticle">
+        <h2 class="section-title">
+          13. Бегунок списка слов (Календарная рамка + тактильные щелчки)
+        </h2>
+        <div class="demo-box">
+          <div class="cal-demo-grid">
+            <!-- Prototype A: Sliding cursor frame -->
+            <div class="cal-panel">
+              <div class="cal-panel__hdr">
+                <span class="cal-panel__title">Вариант A: Скользящая рамка</span>
+                <span class="cal-panel__meta">
+                  <span id="calWordA">bakso</span>
+                  <span class="cal-tick-led" id="calLedA" title="Индикатор щелчка (haptic)"></span>
+                </span>
+              </div>
+              <div class="cal-viewport">
+                <div
+                  class="cal-list"
+                  id="calListA"
+                  tabindex="0"
+                  aria-label="Вариант A: список слов"
+                >
+                  <div class="cal-list-inner" id="calInnerA">
+                    <div class="cal-reticle" id="calReticleA" aria-hidden="true"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="cal-panel__foot">
+                Рамка со стрелкой <strong style="color: var(--gold)">▸</strong> плавно переезжает к
+                выбранному слову (клик или <kbd class="lod-kbd">↑</kbd>
+                <kbd class="lod-kbd">↓</kbd>) и едет вместе со списком. При скролле щёлкает на
+                каждой строке.
+              </div>
+            </div>
+
+            <!-- Prototype B: Fixed calendar window (top-anchored for edge cases) -->
+            <div class="cal-panel">
+              <div class="cal-panel__hdr">
+                <span class="cal-panel__title">Вариант B: Окошко на ленте</span>
+                <span class="cal-panel__meta">
+                  <span id="calWordB">a</span>
+                  <span class="cal-tick-led" id="calLedB" title="Индикатор щелчка (haptic)"></span>
+                </span>
+              </div>
+              <div class="cal-filter-bar" id="calFilterB">
+                <span style="font-size: var(--fs-label); color: var(--text3); margin-right: 4px"
+                  >Фильтр:</span
+                >
+                <button class="cal-filter-pill is-on" type="button" data-count="20">20 слов</button>
+                <button class="cal-filter-pill" type="button" data-count="3">3 слова</button>
+                <button class="cal-filter-pill" type="button" data-count="1">1 слово</button>
+                <button class="cal-filter-pill" type="button" data-count="0">0 слов</button>
+              </div>
+              <div class="cal-viewport" id="calViewportB">
+                <div
+                  class="cal-list cal-list--snap"
+                  id="calListB"
+                  tabindex="0"
+                  aria-label="Вариант B: список слов"
+                >
+                  <div class="cal-list-inner" id="calInnerB">
+                    <div
+                      class="cal-reticle cal-reticle--fixed"
+                      id="calReticleB"
+                      aria-hidden="true"
+                    ></div>
+                  </div>
+                </div>
+              </div>
+              <div class="cal-panel__foot">
+                Окошко закреплено у верхней строки (стрелка
+                <strong style="color: var(--gold)">▸</strong>
+                внутри рамки): при 1–3 словах нет пустоты сверху, при 0 слов рамка скрывается, а
+                хвост снизу позволяет докрутить до окошка даже последнее слово.
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <dialog class="lod-palette" id="cmdPalette">
+      <div
+        style="
+          padding: var(--sp-3);
+          border-bottom: 1px solid var(--border);
+          display: flex;
+          gap: var(--sp-2);
+          align-items: center;
+        "
+      >
+        <input class="lod-input" type="text" placeholder="Поиск команды или словаря..." autofocus />
+        <kbd class="lod-kbd">Esc</kbd>
+      </div>
+      <div
+        style="
+          padding: var(--sp-3);
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+          font-size: var(--fs-sm);
+        "
+      >
+        <div style="display: flex; justify-content: space-between">
+          <span>Открыть базу данных</span><kbd class="lod-kbd">Ctrl+O</kbd>
+        </div>
+        <div style="display: flex; justify-content: space-between">
+          <span>Переключить тему</span><kbd class="lod-kbd">Ctrl+T</kbd>
+        </div>
+      </div>
+      <div
+        style="
+          padding: var(--sp-2) var(--sp-3);
+          border-top: 1px solid var(--border);
+          display: flex;
+          justify-content: flex-end;
+        "
+      >
+        <button id="closePalette" class="lod-btn lod-btn--sm lod-btn--secondary" type="button">
+          Закрыть
+        </button>
+      </div>
+    </dialog>
+
+    <div class="toast" id="toast">Скопировано</div>
+
+    <script>
+      const TOKENS = [
+        { var: '--bg', role: 'Canvas' },
+        { var: '--surf', role: 'Surface Base' },
+        { var: '--surf2', role: 'Surface Elevated' },
+        { var: '--surf3', role: 'Surface Highest' },
+        { var: '--border', role: 'Border Subtle' },
+        { var: '--text', role: 'Text Primary' },
+        { var: '--text2', role: 'Text Muted' },
+        { var: '--text3', role: 'Text Disabled' },
+        { var: '--gold', role: 'Accent Primary' },
+        { var: '--teal', role: 'Accent Meta' },
+        { var: '--green', role: 'Status Success' },
+        { var: '--red', role: 'Status Danger' },
+        { var: '--blue', role: 'Status Info' },
+      ];
+
+      const grid = document.getElementById('swatchGrid');
+      const toast = document.getElementById('toast');
+      let toastTimer;
+
+      function showToast(msg, type) {
+        toast.textContent = msg;
+        toast.className = 'toast is-visible' + (type ? ` toast--${type}` : '');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove('is-visible'), 1600);
+      }
+
+      TOKENS.forEach((t) => {
+        const el = document.createElement('div');
+        el.className = 'swatch';
+        el.innerHTML = `
+        <div class="swatch__color" style="background: var(${t.var})"></div>
+        <div class="swatch__name">${t.var}</div>
+        <div class="swatch__role">${t.role}</div>
+      `;
+        el.addEventListener('click', () => {
+          navigator.clipboard?.writeText(`var(${t.var})`);
+          showToast(`Скопировано: var(${t.var})`);
+        });
+        grid.appendChild(el);
+      });
+
+      // Theme Switcher
+      const html = document.documentElement;
+      const toggleBtn = document.getElementById('themeToggle');
+      toggleBtn.addEventListener('click', () => {
+        const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        html.setAttribute('data-theme', next);
+        toggleBtn.textContent = next === 'dark' ? 'Тема: Dark → Light' : 'Тема: Light → Dark';
+      });
+
+      // Interactive Table Row Selection
+      document.querySelectorAll('#dictTable tbody tr').forEach((row) => {
+        row.addEventListener('click', () => {
+          document
+            .querySelectorAll('#dictTable tbody tr')
+            .forEach((r) => r.classList.remove('is-selected'));
+          row.classList.add('is-selected');
+        });
+      });
+
+      // Interactive Icon Toggle Buttons
+      document.querySelectorAll('.lod-btn--icon[aria-pressed]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const next = btn.getAttribute('aria-pressed') !== 'true';
+          btn.setAttribute('aria-pressed', String(next));
+          showToast(next ? 'Закреплено' : 'Откреплено');
+        });
+      });
+
+      document.querySelectorAll('.lod-btn--icon:not([aria-pressed])').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          showToast(btn.getAttribute('aria-label') || 'Действие');
+        });
+      });
+
+      // Retro CRT Scanlines Toggle
+      const crtBtn = document.getElementById('crtToggle');
+      crtBtn?.addEventListener('click', () => {
+        const on = document.body.classList.toggle('crt-scanlines');
+        crtBtn.textContent = on ? 'CRT-сканлайны: Вкл' : 'CRT-сканлайны: Выкл';
+      });
+
+      // v2.1 Web Animations API Save Flash & <dialog> Command Palette
+      const flashSaved = (el, color = 'var(--gold)') =>
+        el?.animate(
+          [
+            {
+              borderColor: color,
+              boxShadow: `0 0 0 2px color-mix(in srgb, ${color} 18%, transparent)`,
+            },
+            { borderColor: 'var(--border)', boxShadow: 'none' },
+          ],
+          { duration: 900, easing: 'cubic-bezier(0.04, 0.92, 0.12, 1)' }
+        );
+
+      document.getElementById('flashBtn')?.addEventListener('click', () => {
+        flashSaved(document.querySelector('#v2-patterns .demo-box'));
+        showToast('Сохранено (flashSaved)');
+      });
+
+      const palette = document.getElementById('cmdPalette');
+      document.getElementById('openPalette')?.addEventListener('click', () => palette?.showModal());
+      document.getElementById('closePalette')?.addEventListener('click', () => palette?.close());
+      palette?.addEventListener('click', (e) => {
+        if (e.target === palette) palette.close();
+      });
+
+      // Interactive Manila Folder Tabs (Variant A & B)
+      document.querySelectorAll('[data-folder-group]').forEach((rail) => {
+        const tabs = rail.querySelectorAll('button');
+        tabs.forEach((tab) => {
+          tab.addEventListener('click', () => {
+            tabs.forEach((t) => t.classList.remove('is-on'));
+            tab.classList.add('is-on');
+          });
+        });
+      });
+
+      // 13. Calendar Reticle Word List Prototypes (Variant A & B + Haptic Clicks)
+      (() => {
+        const WORDS = [
+          { name: 'a', type: 'LW', cnt: 2 },
+          { name: 'aa', type: 'LW', cnt: 1 },
+          { name: 'abrramiti', type: 'Bor.', cnt: 1 },
+          { name: 'acdi', type: 'Bor.', cnt: 2 },
+          { name: 'acdosi', type: 'Bor.', cnt: 1 },
+          { name: 'bakso', type: 'Prim', cnt: 3 },
+          { name: 'balci', type: 'Prim', cnt: 2 },
+          { name: 'barda', type: 'Prim', cnt: 4 },
+          { name: 'blanu', type: 'Prim', cnt: 2 },
+          { name: 'cabro', type: 'Prim', cnt: 2 },
+          { name: 'cadzu', type: 'Prim', cnt: 3 },
+          { name: 'clika', type: 'Prim', cnt: 2 },
+          { name: 'dakli', type: 'Prim', cnt: 1 },
+          { name: 'donsu', type: 'Prim', cnt: 3 },
+          { name: 'fagro', type: 'Prim', cnt: 2 },
+          { name: 'farfu', type: 'Prim', cnt: 1 },
+          { name: 'gacpi', type: 'Prim', cnt: 2 },
+          { name: 'ganta', type: 'Prim', cnt: 1 },
+          { name: 'jalra', type: 'Prim', cnt: 1 },
+          { name: 'karti', type: 'Prim', cnt: 2 },
+        ];
+        const ROW_H = 28;
+        let lastTickAt = 0;
+
+        function hapticTick(led) {
+          const now = performance.now();
+          if (now - lastTickAt < 30) return;
+          lastTickAt = now;
+          try {
+            window.Telegram?.WebApp?.HapticFeedback?.selectionChanged?.();
+          } catch {}
+          try {
+            navigator.vibrate?.(5);
+          } catch {}
+          if (led) {
+            led.classList.add('is-tick');
+            clearTimeout(led._t);
+            led._t = setTimeout(() => led.classList.remove('is-tick'), 90);
+          }
+        }
+
+        function createRow(w, idx) {
+          const el = document.createElement('div');
+          el.className = 'cal-row';
+          el.dataset.idx = String(idx);
+          el.innerHTML = `<span class="cal-row__name">${w.name}</span><span class="cal-row__type">${w.type}</span><span class="cal-row__cnt">${w.cnt}</span>`;
+          return el;
+        }
+
+        // Variant A: Sliding Cursor Frame
+        const listA = document.getElementById('calListA');
+        const innerA = document.getElementById('calInnerA');
+        const reticleA = document.getElementById('calReticleA');
+        const wordA = document.getElementById('calWordA');
+        const ledA = document.getElementById('calLedA');
+        if (listA && innerA && reticleA) {
+          let activeA = 5;
+          let lastRowA = 0;
+          const rowsA = WORDS.map((w, i) => {
+            const r = createRow(w, i);
+            r.addEventListener('click', () => setActiveA(i, true));
+            innerA.appendChild(r);
+            return r;
+          });
+          function setActiveA(idx, doTick) {
+            activeA = Math.max(0, Math.min(WORDS.length - 1, idx));
+            rowsA.forEach((r, i) => r.classList.toggle('is-active', i === activeA));
+            reticleA.style.transform = `translateY(${activeA * ROW_H}px)`;
+            if (wordA) wordA.textContent = WORDS[activeA].name;
+            if (doTick) hapticTick(ledA);
+          }
+          setActiveA(activeA, false);
+          listA.scrollTop = 2 * ROW_H;
+          lastRowA = Math.round(listA.scrollTop / ROW_H);
+
+          listA.addEventListener('scroll', () => {
+            const cur = Math.round(listA.scrollTop / ROW_H);
+            if (cur !== lastRowA) {
+              lastRowA = cur;
+              hapticTick(ledA);
+            }
+          });
+          listA.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+              e.preventDefault();
+              setActiveA(activeA + (e.key === 'ArrowDown' ? 1 : -1), true);
+              rowsA[activeA]?.scrollIntoView({ block: 'nearest' });
+            }
+          });
+        }
+
+        // Variant B: Top-Anchored Fixed Calendar Window with edge-case filter testing
+        const viewportB = document.getElementById('calViewportB');
+        const listB = document.getElementById('calListB');
+        const innerB = document.getElementById('calInnerB');
+        const wordB = document.getElementById('calWordB');
+        const ledB = document.getElementById('calLedB');
+        const filterB = document.getElementById('calFilterB');
+        if (viewportB && listB && innerB) {
+          let currentWordsB = WORDS.slice();
+          let rowsB = [];
+          let activeB = 0;
+
+          function syncB(idx, doTick) {
+            if (currentWordsB.length === 0) {
+              if (wordB) wordB.textContent = '—';
+              return;
+            }
+            const clamped = Math.max(0, Math.min(currentWordsB.length - 1, idx));
+            if (clamped === activeB && doTick) return;
+            activeB = clamped;
+            rowsB.forEach((r, i) => r.classList.toggle('is-active', i === activeB));
+            if (wordB) wordB.textContent = currentWordsB[activeB].name;
+            if (doTick) hapticTick(ledB);
+          }
+
+          const reticleB = document.getElementById('calReticleB');
+
+          function renderB(count) {
+            currentWordsB = WORDS.slice(0, count);
+            innerB.innerHTML = '';
+            if (reticleB) innerB.appendChild(reticleB);
+            rowsB = [];
+            viewportB.classList.toggle('is-empty', currentWordsB.length === 0);
+            if (currentWordsB.length === 0) {
+              const emp = document.createElement('div');
+              emp.className = 'cal-empty';
+              emp.textContent = 'Слова не найдены';
+              innerB.appendChild(emp);
+              syncB(0, false);
+              return;
+            }
+            rowsB = currentWordsB.map((w, i) => {
+              const r = createRow(w, i);
+              r.addEventListener('click', () => {
+                listB.scrollTo({ top: i * ROW_H, behavior: 'smooth' });
+              });
+              innerB.appendChild(r);
+              return r;
+            });
+            activeB = 0;
+            listB.scrollTop = 0;
+            syncB(0, false);
+          }
+
+          renderB(20);
+
+          filterB?.querySelectorAll('.cal-filter-pill').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              filterB
+                .querySelectorAll('.cal-filter-pill')
+                .forEach((b) => b.classList.remove('is-on'));
+              btn.classList.add('is-on');
+              renderB(Number(btn.dataset.count));
+            });
+          });
+
+          listB.addEventListener('scroll', () => {
+            syncB(Math.round(listB.scrollTop / ROW_H), true);
+          });
+          listB.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+              e.preventDefault();
+              if (currentWordsB.length === 0) return;
+              const next = Math.max(
+                0,
+                Math.min(currentWordsB.length - 1, activeB + (e.key === 'ArrowDown' ? 1 : -1))
+              );
+              listB.scrollTo({ top: next * ROW_H, behavior: 'smooth' });
+            }
+          });
+        }
+      })();
+    </script>
+  </body>
+</html>

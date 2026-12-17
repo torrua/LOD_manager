@@ -266,7 +266,7 @@
   }
 
   .sec-cnt {
-    font-size: 0.55rem;
+    font-size: var(--fs-label);
     font-weight: 700;
     padding: 2px 6px;
     border-radius: var(--r-sm);
@@ -276,7 +276,7 @@
     flex-shrink: 0;
   }
   .sec-arrow {
-    font-size: 0.8rem;
+    font-size: var(--fs-md);
     color: var(--text3);
     flex-shrink: 0;
     transform: rotate(90deg);
@@ -309,28 +309,28 @@
   .wchip {
     padding: 0.22rem 0.52rem;
     font-family: var(--mono, 'ui-monospace', monospace);
-    font-size: 0.68rem;
+    font-size: var(--fs-xs);
     font-weight: 500;
     color: var(--teal);
-    background: rgba(86, 186, 180, 0.07);
-    border: 1px solid rgba(86, 186, 180, 0.2);
+    background: var(--teal-g);
+    border: 1px solid var(--teal-d);
     border-radius: var(--r-md);
     cursor: pointer;
     transition: all 120ms;
     -webkit-tap-highlight-color: transparent;
   }
   .wchip:hover {
-    background: rgba(86, 186, 180, 0.18);
-    border-color: rgba(86, 186, 180, 0.45);
+    background: color-mix(in srgb, var(--teal) 18%, transparent);
+    border-color: var(--teal);
   }
   .wchip.rem {
     color: var(--text3);
-    background: rgba(128, 128, 128, 0.06);
-    border-color: rgba(128, 128, 128, 0.15);
+    background: var(--surf2);
+    border-color: var(--border);
   }
   .wchip.rem:hover {
-    background: rgba(196, 68, 68, 0.08);
-    border-color: rgba(196, 68, 68, 0.25);
+    background: var(--red-g);
+    border-color: var(--red-d);
     color: var(--red, var(--red));
   }
 

@@ -379,6 +379,7 @@ export const en = {
   'tools.set.elResults': 'E→L Search Results',
   'tools.set.autoSearchLang': 'Auto-switch search language (A)',
   'tools.set.autoCollapseList': 'Auto-collapse list on select (mobile)',
+  'tools.set.autoOpenOnScroll': 'Auto-open word card on scroll',
   'tools.set.showDetails': 'Show result details',
   'tools.set.elSnippet': 'Definition snippet',
   'tools.set.elGrammar': 'Grammar code (n, 2v…)',
@@ -416,6 +417,14 @@ export const en = {
   'toast.upToDate': 'Already up to date',
   'toast.updateFailedMsg': 'Update failed: {err}',
   'toast.updateFailed': 'Update failed',
+
+  // ── Help / LOD Reading Guide ──────────────────────────────────────────────
+  'sidebar.help': 'How to Read LOD',
+  'sidebar.helpTitle': 'Dictionary reading guide & abbreviations',
+  'help.title': 'How to Read an LOD Entry',
+  'help.close': 'Close guide',
+  'help.filterPh': 'Filter tables & abbreviations…',
+  'help.noMatches': 'No matching entries.',
 } as const;
 
 export type TranslationKey = keyof typeof en;

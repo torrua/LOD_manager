@@ -656,7 +656,7 @@
     min-height: 26px; /* match btn-ic height */
   }
   .def-lang {
-    font-size: 0.65rem;
+    font-size: var(--fs-xs);
     text-transform: uppercase;
     letter-spacing: 0.04em;
     color: var(--text3);
@@ -799,7 +799,7 @@
     flex-shrink: 0;
   }
   .sec-arrow {
-    font-size: 0.8rem;
+    font-size: var(--fs-md);
     color: var(--text3);
     flex-shrink: 0;
     transform: rotate(90deg);
@@ -831,7 +831,7 @@
     padding: 0.5rem;
     max-width: 200px;
     z-index: 1000;
-    font-size: 0.7rem;
+    font-size: var(--fs-sm);
     line-height: 1.4;
     color: var(--text);
   }
