@@ -891,6 +891,7 @@
     box-sizing: border-box;
     margin: 0;
     padding: 0;
+    -webkit-tap-highlight-color: transparent;
   }
   :global(.hidden) {
     display: none !important;
@@ -1660,7 +1661,10 @@
     gap: 0.25rem;
     min-width: 0;
     flex: 1; /* take remaining space so tbr stays right */
-    overflow: hidden;
+    overflow-x: clip;
+    overflow-y: visible;
+    padding: 4px;
+    margin: 0 -4px;
   }
   .tbr {
     display: flex;
