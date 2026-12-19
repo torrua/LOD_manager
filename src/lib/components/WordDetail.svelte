@@ -333,23 +333,28 @@
     </div>
   </div>
 
-  <!-- ── META CHIPS ─────────────────────────────────────────────── -->
-  {#if visibleMeta.length > 0}
-    <div class="meta-row">
-      {#each visibleMeta as f}
-        <div class="meta-chip">
-          <span class="mc-lbl">{f.label}</span>
-          <span class="mc-val">{f.val}</span>
+  <!-- ── META CHIPS + ORIGINS ───────────────────────────────────── -->
+  {#if visibleMeta.length > 0 || ((word.origin || word.origin_x) && app.prefs.visibleMeta.includes('origin'))}
+    <div class="meta-stack">
+      {#if visibleMeta.length > 0}
+        <div class="meta-row">
+          {#each visibleMeta as f}
+            <div class="meta-chip">
+              <span class="mc-lbl">{f.label}</span>
+              <span class="mc-val">{f.val}</span>
+            </div>
+          {/each}
         </div>
-      {/each}
-    </div>
-  {/if}
+      {/if}
 
-  <!-- ── ORIGINS ────────────────────────────────────────────────── -->
-  {#if (word.origin || word.origin_x) && app.prefs.visibleMeta.includes('origin')}
-    <div class="origin-box">
-      <div class="mc-lbl">{t('word.origins')}</div>
-      <div class="origin-text">{word.origin || ''}{word.origin_x ? ` = ${word.origin_x}` : ''}</div>
+      {#if (word.origin || word.origin_x) && app.prefs.visibleMeta.includes('origin')}
+        <div class="origin-box">
+          <div class="mc-lbl">{t('word.origins')}</div>
+          <div class="origin-text">
+            {word.origin || ''}{word.origin_x ? ` = ${word.origin_x}` : ''}
+          </div>
+        </div>
+      {/if}
     </div>
   {/if}
 
@@ -731,9 +736,7 @@
     font-size: var(--fs-xl);
     font-weight: 700;
     color: var(--text);
-    font-style: italic;
     line-height: 1.2;
-    padding-left: var(--sp-4);
   }
   .wd-badges {
     display: flex;
@@ -786,9 +789,22 @@
   }
 
   /* ── Origins ── */
+  .meta-stack {
+    display: inline-flex;
+    flex-direction: column;
+    max-width: 100%;
+  }
+  @media (max-width: 640px) {
+    .meta-stack {
+      display: flex;
+      width: 100%;
+    }
+  }
   .origin-box {
     display: flex;
     flex-direction: column;
+    width: 100%;
+    box-sizing: border-box;
     gap: var(--gap-xs);
     background: var(--surf2);
     border: 1px solid var(--border);
@@ -799,7 +815,7 @@
   }
   .origin-text {
     font-size: var(--fs-sm);
-    color: var(--text2);
+    color: var(--text);
     font-style: italic;
     line-height: 1.5;
   }
@@ -813,7 +829,7 @@
   .def-list {
     list-style: none;
     counter-reset: def-idx;
-    padding-left: var(--sp-2);
+    padding-left: 0;
     margin: 0 0 var(--sp-1);
   }
   .def-item {
@@ -905,7 +921,6 @@
     flex-wrap: wrap;
     gap: var(--gap-xs);
     margin: var(--sp-1) 0;
-    padding-left: var(--sp-2);
   }
   .ui-word {
     padding: 3px 8px;

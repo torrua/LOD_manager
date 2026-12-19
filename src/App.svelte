@@ -1763,6 +1763,7 @@
 
     /* Top bar: normal layout (no auto-hide) */
     .top-bar {
+      background: var(--bg);
       position: relative;
       flex-shrink: unset;
     }
@@ -1793,7 +1794,7 @@
   }
 
   .top-bar {
-    background: var(--bg);
+    background: var(--sb-bg);
     border-bottom: none;
     padding: env(safe-area-inset-top, 0px) var(--pad-x) 0;
     display: flex;
@@ -2005,6 +2006,17 @@
     padding: 1.25rem 1.5rem;
     min-width: 0;
   }
+  @media (min-width: 641px) {
+    .main-content {
+      background: var(--bg);
+      border: 1px solid var(--border2);
+      border-radius: var(--r-lg);
+      margin: 0 var(--sp-2) var(--sp-2) var(--sp-2);
+    }
+    .app {
+      background: var(--sb-bg);
+    }
+  }
 
   /* Collapse header tab labels to icons dynamically when space runs out */
   .header-tabs.compact .htab {
@@ -2093,7 +2105,7 @@
     }
     .main-content {
       flex: 1;
-      padding: var(--sp-2) var(--pad-x);
+      padding: 1.25rem 1.5rem;
       overflow-y: auto;
       min-height: 0;
     }
@@ -2118,7 +2130,7 @@
     .workspace.tab-panel .main-content {
       display: block;
       flex: 1;
-      padding: var(--sp-2) var(--pad-x);
+      padding: 1.25rem 1.5rem;
       overflow-y: auto;
       overflow-x: hidden;
       min-width: 0;

@@ -37,19 +37,7 @@
   }
 
   // ── Virtual scroll & Calendar Reticle ─────────────────────────────────────
-  let isCompact = $state(
-    typeof window !== 'undefined' ? window.matchMedia('(max-width: 640px)').matches : false
-  );
-  $effect(() => {
-    const mq = window.matchMedia('(max-width: 640px)');
-    const onChange = (e: MediaQueryListEvent) => {
-      isCompact = e.matches;
-    };
-    isCompact = mq.matches;
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  });
-  const rowH = $derived(isCompact ? 44 : 28);
+  const rowH = 36;
   const RETICLE_TOP = 4;
   let listEl = $state<HTMLElement | undefined>(undefined);
   let scrollTop = $state(0),
@@ -897,7 +885,7 @@
   .sb {
     height: 100%;
     background: var(--sb-bg);
-    border-right: 1px solid var(--sb-border);
+    border-right: none;
     display: flex;
     flex-direction: column;
     position: relative;
@@ -915,13 +903,13 @@
     }
   }
 
-  /* Resize handle — right edge, thin, z above scrollbar */
+  /* Resize handle — just outside right edge so it never overlaps the scrollbar */
   .sb-resize {
     position: absolute;
     top: 0;
-    right: 0;
+    right: -6px;
     bottom: 0;
-    width: 3px;
+    width: 4px;
     cursor: col-resize;
     z-index: 30;
     transition: background 140ms;
@@ -951,7 +939,7 @@
     display: flex;
     align-items: center;
     gap: var(--gap-xs);
-    height: 32px;
+    height: 36px;
     border-bottom: 1px solid var(--border);
     transition: border-color var(--tr-fast);
   }
@@ -1096,12 +1084,6 @@
     /* Prevent scroll on focus */
     scroll-behavior: auto;
   }
-  @media (pointer: coarse) {
-    .sb-list--reticle {
-      scroll-snap-type: y proximity;
-      scroll-padding-top: 4px;
-    }
-  }
   .sb-list::-webkit-scrollbar {
     width: 4px;
   }
@@ -1135,10 +1117,10 @@
     top: 4px;
     left: var(--pad-x);
     right: var(--pad-x);
-    height: 28px;
+    height: 36px;
     z-index: 0;
     pointer-events: none;
-    border-radius: var(--r-lg);
+    border-radius: calc(var(--r-md) + 4px);
     background: color-mix(in srgb, var(--surf2) 45%, transparent);
   }
   .sb-reticle {
@@ -1146,15 +1128,15 @@
     top: 4px;
     left: var(--pad-x);
     right: var(--pad-x);
-    height: 28px;
+    height: 36px;
     z-index: 3;
     pointer-events: none;
     display: flex;
     align-items: center;
-    padding: 0 6px 0 12px;
-    gap: var(--gap-xs);
+    padding: 0 5px 0 12px;
+    gap: 4px;
     border: 1px solid var(--border3);
-    border-radius: var(--r-lg);
+    border-radius: calc(var(--r-md) + 4px);
     background: transparent;
     box-shadow: inset 0 1px 0 color-mix(in srgb, var(--border3) 35%, transparent);
     transition:
@@ -1179,7 +1161,7 @@
     display: flex;
     align-items: center;
     font-family: inherit;
-    font-size: var(--fs-sm);
+    font-size: var(--fs-lg);
     font-weight: 600;
     line-height: 1;
     letter-spacing: normal;
@@ -1326,7 +1308,7 @@
     left: var(--pad-x);
     right: var(--pad-x);
     pointer-events: none;
-    border-radius: var(--r-lg);
+    border-radius: calc(var(--r-md) + 4px);
     transition: transform 220ms cubic-bezier(0.2, 0, 0, 1);
   }
   .ev-reticle-bg {
@@ -1357,7 +1339,7 @@
     margin: 0 calc(var(--pad-x) - 4px) 0 var(--pad-x);
     padding: 0 6px 0 12px;
     border-left: none;
-    border-radius: var(--r-lg);
+    border-radius: calc(var(--r-md) + 4px);
     background: transparent;
     transition: background var(--tr-fast);
   }
@@ -1374,10 +1356,10 @@
   }
   .sb-list--reticle .si {
     margin: 0 calc(var(--pad-x) - 4px) 0 var(--pad-x);
-    padding: 0 6px 0 12px;
+    padding: 0 5px 0 12px;
+    gap: 4px;
     border-left: none;
-    border-radius: var(--r-lg);
-    scroll-snap-align: start;
+    border-radius: calc(var(--r-md) + 4px);
     opacity: 0.72;
     transition: opacity 120ms ease;
   }
@@ -1444,7 +1426,7 @@
     }
   }
   .sn {
-    font-size: var(--fs-sm);
+    font-size: var(--fs-lg);
     font-weight: 500;
     color: var(--sb-text);
     flex: 1;
@@ -1457,11 +1439,15 @@
     color: var(--gold);
   }
   .st {
-    font-size: var(--fs-label);
+    font-size: var(--fs-xs);
     color: var(--sb-text2);
     background: var(--surf2);
-    padding: 2px 5px;
-    border-radius: var(--r-sm);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 26px;
+    padding: 0 8px;
+    border-radius: var(--r-md);
     flex-shrink: 0;
     max-width: 45%;
     overflow: hidden;
@@ -1470,13 +1456,17 @@
     text-align: center;
   }
   .sdc {
-    font-size: var(--fs-label);
+    font-size: var(--fs-xs);
     color: var(--blue);
     background: var(--blue-g);
-    padding: 2px 5px;
-    border-radius: var(--r-sm);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 26px;
+    padding: 0 8px;
+    border-radius: var(--r-md);
     flex-shrink: 0;
-    min-width: 16px;
+    min-width: 20px;
     text-align: center;
   }
   @media (max-width: 640px) {
@@ -1504,34 +1494,6 @@
     }
     .sb.mob-collapsed .sb-list::-webkit-scrollbar {
       display: none;
-    }
-    .si {
-      height: 44px;
-    }
-    .sb-reticle-bg,
-    .sb-reticle,
-    .ev-reticle-bg,
-    .ev-reticle,
-    .sb-list--reticle .si,
-    .ev-item {
-      border-radius: var(--r-xl);
-    }
-    .sb-list--reticle .si {
-      padding: 0 6px 0 12px;
-    }
-    .sn {
-      font-size: var(--fs-lg);
-    }
-    .st {
-      font-size: var(--fs-xs);
-      padding: 4px 8px;
-      border-radius: var(--r-md);
-    }
-    .sdc {
-      font-size: var(--fs-xs);
-      padding: 4px 8px;
-      border-radius: var(--r-md);
-      min-width: 20px;
     }
   }
 
