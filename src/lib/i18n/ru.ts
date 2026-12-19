@@ -239,12 +239,12 @@ export const ru: TranslationDict = {
   'types.title': 'Типы слов ({count})',
   'types.newTitle': 'Новый тип',
   'types.editTitle': 'Редактирование: {name}',
-  'types.colName': 'Название',
-  'types.colAbbrev': 'Сокр.',
+  'types.colName': 'Код',
+  'types.colAbbrev': 'Расшифровка',
   'types.colGroup': 'Группа',
   'types.colWords': 'Слова',
   'types.name': 'Название *',
-  'types.abbreviation': 'Сокращение',
+  'types.abbreviation': 'Расшифровка',
   'types.group': 'Группа',
 
   // ── Authors Panel ──────────────────────────────────────────────────────────

@@ -1288,6 +1288,8 @@
     position: fixed;
     inset: 0;
     background: var(--overlay);
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
     border: none;
     padding: 0;
     outline: none;
@@ -1298,17 +1300,16 @@
     position: fixed;
     right: 0;
     top: 0;
-    bottom: 0;
+    bottom: var(--sp-2);
     width: 440px;
     max-width: 94vw;
-    background: var(--surf);
-    border-left: 1px solid var(--border);
+    background: transparent;
+    border: none;
     z-index: 201;
     display: flex;
     flex-direction: column;
-    box-shadow: -4px 0 24px var(--shd-lg);
-    animation: td-in 160ms ease;
-    overflow: hidden;
+    animation: td-in 180ms cubic-bezier(0.2, 0, 0, 1);
+    overflow: visible;
   }
   @keyframes td-in {
     from {
@@ -1351,24 +1352,18 @@
   }
   .td-tabs {
     position: relative;
+    z-index: 2;
+    margin-bottom: -1px;
     overflow: hidden;
     display: flex;
     align-items: flex-end;
     gap: 0;
     padding: 8px 0 0 14px;
-    background: var(--sb-bg);
+    background: transparent;
     flex-shrink: 0;
   }
   .td-tabs::after {
-    content: '';
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: 1px;
-    background: var(--border2);
-    z-index: 3;
-    pointer-events: none;
+    display: none;
   }
   .td-tab {
     position: relative;
@@ -1378,6 +1373,7 @@
     justify-content: center;
     height: 28px;
     padding: 4px 15px 0;
+    margin-bottom: 0;
     font-family: inherit;
     font-size: var(--fs-xs);
     font-weight: 600;
@@ -1388,7 +1384,7 @@
     background: transparent;
     border: none;
     cursor: pointer;
-    transform: translateY(2px);
+    transform: translateY(0);
     transition:
       color 260ms ease,
       transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -1402,8 +1398,7 @@
     inset: 0;
     z-index: -1;
     background: var(--surf2);
-    border: 1px solid var(--border);
-    border-bottom: none;
+    border: 1px solid var(--border2);
     border-radius: 6px 6px 0 0;
     transform: perspective(36px) rotateX(14deg);
     transform-origin: bottom;
@@ -1433,6 +1428,7 @@
     z-index: 4;
     height: 30px;
     padding-top: 8px;
+    margin-bottom: 0;
     transform: translateY(0);
     color: var(--gold);
   }
@@ -1458,10 +1454,41 @@
     clip-path: inset(0 0 calc(100% - 4.5px) 0 round 0 0 1.5px 1.5px);
   }
   .td-tab.td-tab-close {
-    flex: 0 0 96px;
+    flex: 0 0 82px;
     margin-left: auto;
     margin-right: -46px;
     padding: 4px 46px 0 4px;
+    background: transparent;
+    color: var(--red);
+  }
+  .td-tab.td-tab-close::before {
+    background: var(--surf);
+    background-clip: padding-box;
+    border-bottom: none;
+  }
+  .td-tab.td-tab-close:hover {
+    background: transparent;
+    color: var(--red);
+  }
+  .td-tab.td-tab-close:hover::before {
+    background: var(--surf);
+    border-color: var(--border2);
+    border-top-color: transparent;
+    border-bottom: none;
+  }
+  .td-tab.td-tab-close:hover::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    border: 1px solid var(--red);
+    border-top-width: 2px;
+    border-bottom: none;
+    border-radius: 6px 6px 0 0;
+    transform: perspective(36px) rotateX(14deg);
+    transform-origin: bottom;
+    clip-path: inset(0 0 calc(100% - 4.5px) 0 round 0 0 1.5px 1.5px);
   }
   @media (max-width: 640px) {
     .td-tabs {
@@ -1488,6 +1515,14 @@
     display: flex;
     flex-direction: column;
     background: var(--surf);
+    background-clip: padding-box;
+    border: 1px solid var(--border2);
+    border-right: none;
+    border-radius: var(--r-md) 0 0 var(--r-lg);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--border3) 22%, transparent),
+      -8px 4px 28px var(--shd-lg);
+    overflow: hidden;
   }
   .td-body-wrap::before {
     content: '';

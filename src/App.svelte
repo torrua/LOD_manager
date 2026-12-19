@@ -28,6 +28,7 @@
   import Icon from './lib/components/Icon.svelte';
   import type { Tab } from './types';
   import Sidebar from './lib/components/Sidebar.svelte';
+  import SearchControls from './lib/components/SearchControls.svelte';
   import WordDetail from './lib/components/WordDetail.svelte';
   import WordForm from './lib/components/WordForm.svelte';
   import EventDetail from './lib/components/EventDetail.svelte';
@@ -238,6 +239,30 @@
         e.preventDefault();
         goForward();
       }
+      // Desktop type-to-search: route printable chars into #wsearch when outside editable controls
+      if (
+        app.tab === 'words' &&
+        app.dbOpen &&
+        !app.toolsOpen &&
+        !app.editing &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        !e.metaKey &&
+        e.key.length === 1 &&
+        e.key !== ' '
+      ) {
+        const tgt = e.target as HTMLElement | null;
+        const isEditable =
+          tgt &&
+          (tgt.tagName === 'INPUT' ||
+            tgt.tagName === 'TEXTAREA' ||
+            tgt.tagName === 'SELECT' ||
+            tgt.isContentEditable);
+        if (!isEditable) {
+          const inp = document.getElementById('wsearch') as HTMLInputElement | null;
+          inp?.focus();
+        }
+      }
     };
     // Mouse back (button 3) / forward (button 4) — extra side buttons on desktop mice
     const mouseHandler = (e: MouseEvent) => {
@@ -411,6 +436,12 @@
       app.mobileShowList = true;
       if (app.curWord) pushHistory({ tab: 'words', id: app.curWord.id });
     } else if (t === 'events') {
+      if (!app.curEvent && app.events.length > 0) {
+        app.curEvent =
+          [...app.events].sort(
+            (a, b) => (b.date || '').localeCompare(a.date || '') || b.event_id - a.event_id
+          )[0] ?? null;
+      }
       app.panel = app.curEvent ? 'event' : 'welcome';
       app.mobileShowList = true;
       if (app.curEvent) pushHistory({ tab: 'events', id: app.curEvent.id });
@@ -564,6 +595,10 @@
             </button>
           {/each}
         </nav>
+        {#if app.tab === 'words'}
+          <div class="hdr-sep hide-compact"></div>
+          <SearchControls />
+        {/if}
       {/if}
     </div>
 
@@ -571,7 +606,7 @@
     <div class="tbr" bind:this={tbrEl}>
       {#if app.dbOpen}
         <button
-          class="btn btn-ic btn-keycap"
+          class="btn btn-ic btn-keycap hide-compact"
           onclick={goBack}
           disabled={!canGoBack()}
           title={t('nav.back')}
@@ -579,7 +614,7 @@
           <Icon name="arrow-left" size={18} />
         </button>
         <button
-          class="btn btn-ic btn-keycap"
+          class="btn btn-ic btn-keycap hide-compact"
           onclick={goForward}
           disabled={!canGoForward()}
           title={t('nav.forward')}
@@ -809,6 +844,29 @@
     <div class="mob-bar show-compact">
       <!-- Utility buttons only on mobile -->
       <div class="mb-inner">
+        {#if app.dbOpen}
+          <div class="mb-left">
+            <button
+              class="mb-btn btn-keycap"
+              onclick={goBack}
+              disabled={!canGoBack()}
+              title={t('nav.back')}
+              aria-label={t('nav.back')}
+            >
+              <Icon name="arrow-left" size={18} />
+            </button>
+            <button
+              class="mb-btn btn-keycap"
+              onclick={goForward}
+              disabled={!canGoForward()}
+              title={t('nav.forward')}
+              aria-label={t('nav.forward')}
+            >
+              <Icon name="arrow-right" size={18} />
+            </button>
+          </div>
+          <div class="mb-spacer"></div>
+        {/if}
         {#if canNew}
           <button class="mb-btn btn-keycap btn-g" onclick={handleNew} title={t('nav.new')}>
             <Icon name="plus" size={18} />
@@ -1753,14 +1811,19 @@
     flex: 1; /* take remaining space so tbr stays right */
     overflow-x: clip;
     overflow-y: visible;
-    padding: 6px 4px;
-    margin: -2px 0 -2px -4px;
+    padding: 6px 0;
+    margin: -2px 0;
   }
   .tbr {
     display: flex;
     align-items: center;
-    gap: var(--sp-1);
+    gap: var(--gap-xs);
     flex-shrink: 0;
+  }
+  @media (max-width: 640px) {
+    .tbr {
+      display: none;
+    }
   }
   /* Header separator (between logo and tabs) */
   .hdr-sep {
@@ -1774,7 +1837,7 @@
   .header-tabs {
     display: flex;
     align-items: center;
-    gap: var(--gap-sm);
+    gap: var(--gap-xs);
     flex-shrink: 0;
   }
   .htab {
@@ -1856,10 +1919,15 @@
   .mb-spacer {
     flex: 1;
   }
+  .mb-left {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-xs);
+  }
   .mb-right {
     display: flex;
     align-items: center;
-    gap: var(--gap-sm);
+    gap: var(--gap-xs);
   }
   /*
    * .mb-btn — exactly mirrors .btn.btn-ic.btn-ghost from the top bar.
@@ -1977,6 +2045,7 @@
     .header-tabs,
     .tbr,
     .mb-inner,
+    .mb-left,
     .mb-right {
       gap: 4px;
     }
@@ -2060,6 +2129,7 @@
     .header-tabs,
     .tbr,
     .mb-inner,
+    .mb-left,
     .mb-right {
       gap: 3px;
     }

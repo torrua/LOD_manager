@@ -235,12 +235,12 @@ export const en = {
   'types.title': 'Word Types ({count})',
   'types.newTitle': 'New Type',
   'types.editTitle': 'Edit: {name}',
-  'types.colName': 'Name',
-  'types.colAbbrev': 'Abbrev',
+  'types.colName': 'Code',
+  'types.colAbbrev': 'Full name',
   'types.colGroup': 'Group',
   'types.colWords': 'Words',
   'types.name': 'Name *',
-  'types.abbreviation': 'Abbreviation',
+  'types.abbreviation': 'Full name',
   'types.group': 'Group',
 
   // ── Authors Panel ──────────────────────────────────────────────────────────
