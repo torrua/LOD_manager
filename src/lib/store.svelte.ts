@@ -1,4 +1,5 @@
 import { adapter, isRemoteApiMode, isTauri, setRemoteApiMode } from './api';
+import { HttpAdapter } from './api/httpAdapter';
 import {
   getPlatform,
   readBinaryFile,
@@ -35,11 +36,24 @@ function savePrefs() {
   localStorage.setItem('lod-prefs', JSON.stringify(app.prefs));
 }
 
-const DEFAULT_META = ['type', 'source', 'year', 'rank', 'match', 'event'];
+const DEFAULT_META = ['type', 'source', 'year', 'rank', 'match', 'event', 'origin'];
+const _savedPrefs = loadPrefs();
+const _initialMeta: string[] = Array.isArray(_savedPrefs.visibleMeta)
+  ? [...(_savedPrefs.visibleMeta as string[])]
+  : [...DEFAULT_META];
+const _initialDefLangs: string[] = Array.isArray(_savedPrefs.defLangs)
+  ? (_savedPrefs.defLangs as string[])
+      .map((l) => String(l).trim().toLowerCase())
+      .filter((l, i, arr) => l.length > 0 && arr.indexOf(l) === i)
+  : [];
+if (!_savedPrefs.originMetaMigrated && !_initialMeta.includes('origin')) {
+  _initialMeta.push('origin');
+}
 
 export const app = $state({
   dbOpen: false,
   dbPath: '',
+  remoteApi: isRemoteApiMode(),
   wordCount: 0,
   theme: (localStorage.getItem('lod-theme') || 'dark') as 'dark' | 'light',
   isAdmin: isTauri as boolean,
@@ -84,8 +98,10 @@ export const app = $state({
   prefs: {
     showTypeTag: (loadPrefs().showTypeTag ?? true) as boolean,
     showDefCount: (loadPrefs().showDefCount ?? true) as boolean,
-    visibleMeta: (loadPrefs().visibleMeta ?? [...DEFAULT_META]) as string[],
     ...loadPrefs(),
+    visibleMeta: _initialMeta,
+    defLangs: _initialDefLangs,
+    originMetaMigrated: true,
     elShowSnippet: (loadPrefs().elShowSnippet ?? true) as boolean,
     elShowGrammar: (loadPrefs().elShowGrammar ?? true) as boolean,
     elShowType: (loadPrefs().elShowType ?? true) as boolean,
@@ -98,10 +114,15 @@ export const app = $state({
     autoCollapseList: (loadPrefs().autoCollapseList ?? false) as boolean,
     autoOpenOnScroll: (loadPrefs().autoOpenOnScroll ?? true) as boolean,
     autoSearchLang: (loadPrefs().autoSearchLang ?? false) as boolean,
+    defOpenDefs: (loadPrefs().defOpenDefs ?? true) as boolean,
+    defOpenUsedIn: (loadPrefs().defOpenUsedIn ?? false) as boolean,
+    defOpenParents: (loadPrefs().defOpenParents ?? true) as boolean,
+    defOpenChildren: (loadPrefs().defOpenChildren ?? true) as boolean,
   } as {
     showTypeTag: boolean;
     showDefCount: boolean;
     visibleMeta: string[];
+    defLangs: string[];
     elShowSnippet: boolean;
     elShowGrammar: boolean;
     elShowType: boolean;
@@ -114,6 +135,11 @@ export const app = $state({
     autoCollapseList: boolean;
     autoOpenOnScroll: boolean;
     autoSearchLang: boolean;
+    defOpenDefs: boolean;
+    defOpenUsedIn: boolean;
+    defOpenParents: boolean;
+    defOpenChildren: boolean;
+    originMetaMigrated?: boolean;
   },
 });
 
@@ -131,6 +157,22 @@ export function toggleMetaField(field: string) {
   const idx = app.prefs.visibleMeta.indexOf(field);
   if (idx >= 0) app.prefs.visibleMeta = app.prefs.visibleMeta.filter((f) => f !== field);
   else app.prefs.visibleMeta = [...app.prefs.visibleMeta, field];
+  savePrefs();
+}
+
+export function toggleDefLang(lang: string) {
+  const norm = lang.trim().toLowerCase();
+  if (!norm) return;
+  if (app.prefs.defLangs.includes(norm)) {
+    app.prefs.defLangs = app.prefs.defLangs.filter((l) => l !== norm);
+  } else {
+    app.prefs.defLangs = [...app.prefs.defLangs, norm];
+  }
+  savePrefs();
+}
+
+export function clearDefLangs() {
+  app.prefs.defLangs = [];
   savePrefs();
 }
 
@@ -189,12 +231,17 @@ export async function initWebMode() {
   }
 }
 
+export function setRemoteApi(enabled: boolean) {
+  setRemoteApiMode(enabled);
+  app.remoteApi = enabled;
+}
+
 export async function openDb(path: string) {
   if (!isTauri || (!path && isRemoteApiMode())) {
     await initWebMode();
     return;
   }
-  setRemoteApiMode(false);
+  setRemoteApi(false);
   // Android file picker returns content:// URIs which SQLite cannot open
   // directly. Copy the file into app_data_dir as lod.db (the canonical path)
   // so that it survives app restarts and updates.
@@ -227,7 +274,6 @@ export async function openDb(path: string) {
   await loadAll();
   await autoSelectLatestEvent();
   app.panel = 'welcome';
-  app.toolsOpen = false;
   toast(t('toast.opened', { count: app.words.length.toLocaleString() }), 'ok');
   if (app.words.length === 0) app.suggestImport = true;
   checkFts().catch(() => {});
@@ -244,7 +290,6 @@ export async function createDb(path: string) {
   await loadAll();
   await autoSelectLatestEvent();
   app.panel = 'welcome';
-  app.toolsOpen = false;
   toast(t('toast.newDbCreated'), 'ok');
   app.suggestImport = true;
 }
@@ -266,7 +311,6 @@ export function closeDb() {
   app.loadingWordId = null;
   app.curEvent = null;
   app.panel = 'welcome';
-  app.toolsOpen = false;
   app.mobileShowList = true;
   app.editing = false;
   app.tab = 'words';
@@ -730,9 +774,24 @@ export async function convertTextFiles(textDir: string): Promise<ImportResult> {
   return result;
 }
 
+export async function exportHtmlContent(eventName: string | null): Promise<string> {
+  if (!isRemoteApiMode() && isTauri) {
+    const { invoke } = await import('@tauri-apps/api/core');
+    return (await invoke('export_html', { eventName })) as string;
+  }
+  const http = adapter instanceof HttpAdapter ? adapter : new HttpAdapter();
+  return http.exportHtml(eventName);
+}
+
 export async function exportHtmlToFile(path: string, eventName: string | null): Promise<void> {
   if (!isTauri) {
     throw new Error(t('toast.exportDesktopOnly'));
+  }
+  if (isRemoteApiMode()) {
+    const html = await exportHtmlContent(eventName);
+    const { writeFile } = await import('@tauri-apps/plugin-fs');
+    await writeFile(path, new TextEncoder().encode(html));
+    return;
   }
   const { invoke } = await import('@tauri-apps/api/core');
   await invoke('export_html_to_file', { path, eventName });

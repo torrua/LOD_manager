@@ -4,6 +4,7 @@
     applyFilter,
     selectWord,
     selectEvent,
+    getActiveEvent,
     setSearchMode,
     searchEnglishDebounced,
     searchEnglishNow,
@@ -72,7 +73,12 @@
   let lastTickAt = 0;
   let scrollSelectTimer: ReturnType<typeof setTimeout> | undefined;
   let scrollHoverTimer: ReturnType<typeof setTimeout> | undefined;
+  let snapTimer: ReturnType<typeof setTimeout> | undefined;
+  let snapFinishTimer: ReturnType<typeof setTimeout> | undefined;
   let suppressTimer: ReturnType<typeof setTimeout> | undefined;
+  let isTouching = false;
+  let isPointerDown = false;
+  let prevRowH = 0;
   let suppressAutoSelect = false;
   let suppressTargetTop = 0;
   let suppressTargetIdx = 0;
@@ -81,6 +87,29 @@
   type TgWindow = Window & {
     Telegram?: { WebApp?: { HapticFeedback?: { selectionChanged?: () => void } } };
   };
+
+  let modePressTimer: ReturnType<typeof setTimeout> | undefined;
+  let modeLongPressed = false;
+  function onModePointerDown(e: PointerEvent) {
+    if (e.button !== 0) return;
+    modeLongPressed = false;
+    clearTimeout(modePressTimer);
+    modePressTimer = setTimeout(() => {
+      modeLongPressed = true;
+      hapticTick();
+      setPref('autoSearchLang', !app.prefs.autoSearchLang);
+    }, 450);
+  }
+  function onModePointerCancel() {
+    clearTimeout(modePressTimer);
+  }
+  function onModeClick() {
+    if (modeLongPressed) {
+      modeLongPressed = false;
+      return;
+    }
+    toggleMode();
+  }
 
   function hapticTick() {
     const now = performance.now();
@@ -103,6 +132,7 @@
   function scrollRowIntoReticle(absIdx: number, smooth: boolean) {
     if (!listEl || !showReticle) return;
     clearTimeout(scrollSelectTimer);
+    clearTimeout(snapTimer);
     clearTimeout(suppressTimer);
     const targetTop = absIdx * rowH;
     suppressTargetTop = targetTop;
@@ -124,9 +154,80 @@
     );
   }
 
+  function scheduleSnapToReticle(delay = 120) {
+    clearTimeout(snapTimer);
+    clearTimeout(snapFinishTimer);
+    if (!showReticle || !listEl || isTouching || isPointerDown || app.mobileListCollapsed) return;
+    snapTimer = setTimeout(() => {
+      if (
+        !listEl ||
+        !showReticle ||
+        isTouching ||
+        isPointerDown ||
+        suppressAutoSelect ||
+        isFlyingToReticle
+      ) {
+        return;
+      }
+      const words = app.filteredWords;
+      if (!words || words.length === 0) return;
+      const top = listEl.scrollTop;
+      const idx = Math.max(0, Math.min(words.length - 1, Math.round(top / rowH)));
+      const targetTop = idx * rowH;
+      const diff = Math.abs(top - targetTop);
+      if (diff <= 0.5) return;
+      reticleIdx = idx;
+      if (diff <= 3) {
+        scrollTop = targetTop;
+        listEl.scrollTop = targetTop;
+      } else {
+        listEl.scrollTo({ top: targetTop, behavior: 'smooth' });
+        snapFinishTimer = setTimeout(() => {
+          if (!listEl || isTouching || isPointerDown || suppressAutoSelect) return;
+          const curDiff = Math.abs(listEl.scrollTop - targetTop);
+          if (curDiff > 0.5 && curDiff <= rowH * 0.5) {
+            scrollTop = targetTop;
+            listEl.scrollTop = targetTop;
+          }
+        }, 220);
+      }
+    }, delay);
+  }
+
+  $effect(() => {
+    const h = rowH;
+    if (prevRowH === 0 || h === prevRowH) {
+      prevRowH = h;
+      return;
+    }
+    prevRowH = h;
+    if (!listEl || !showReticle || app.mobileListCollapsed) return;
+    const len = app.filteredWords?.length ?? 0;
+    if (len === 0) return;
+    const idx = Math.max(0, Math.min(len - 1, reticleIdx));
+    const targetTop = idx * h;
+    scrollTop = targetTop;
+    listEl.scrollTop = targetTop;
+  });
+
+  $effect(() => {
+    const onPointerRelease = () => {
+      if (!isPointerDown) return;
+      isPointerDown = false;
+      scheduleSnapToReticle(40);
+    };
+    window.addEventListener('pointerup', onPointerRelease);
+    window.addEventListener('pointercancel', onPointerRelease);
+    return () => {
+      window.removeEventListener('pointerup', onPointerRelease);
+      window.removeEventListener('pointercancel', onPointerRelease);
+    };
+  });
+
   function onListWheel(e: WheelEvent) {
     if (app.mobileListCollapsed) expandMobileList();
     if (!showReticle || !listEl || e.ctrlKey) return;
+    clearTimeout(snapTimer);
     clearTimeout(suppressTimer);
     suppressAutoSelect = false;
     isFlyingToReticle = false;
@@ -174,6 +275,7 @@
       lastTickIdx = idx;
       hapticTick();
     }
+    scheduleSnapToReticle();
     if (!app.prefs.autoOpenOnScroll) return;
     clearTimeout(scrollSelectTimer);
     scrollSelectTimer = setTimeout(() => {
@@ -466,8 +568,16 @@
       const filteredCount = app.filteredWords?.length ?? 0,
         totalCount = app.words?.length ?? 0;
       const active = app.searchQ.trim() || app.typeFilter;
-      if (active && filteredCount < totalCount) return `${filteredCount} / ${totalCount}`;
-      return totalCount > 0 ? totalCount.toLocaleString() : '';
+      const countText =
+        active && filteredCount < totalCount
+          ? `${filteredCount} / ${totalCount}`
+          : totalCount > 0
+            ? totalCount.toLocaleString()
+            : '';
+      if (!countText) return '';
+      const ev = getActiveEvent();
+      const evLabel = ev?.suffix || ev?.annotation || ev?.name || '';
+      return evLabel ? `${evLabel}: ${countText}` : countText;
     })()
   );
 
@@ -604,12 +714,21 @@
           <button
             class="mode-btn btn-keycap"
             class:el={elMode}
-            aria-pressed={elMode}
+            class:btn-active={app.prefs.autoSearchLang}
+            aria-pressed={app.prefs.autoSearchLang}
             title={modeTitle}
-            onclick={toggleMode}
+            onpointerdown={onModePointerDown}
+            onpointerup={onModePointerCancel}
+            onpointercancel={onModePointerCancel}
+            onpointerleave={onModePointerCancel}
+            onclick={onModeClick}
           >
-            <span>{modeLabel}</span>
-            {#if app.prefs.autoSearchLang}<span class="mode-auto">A</span>{/if}
+            {#if app.prefs.autoSearchLang}
+              <span>A</span>
+              <span class="mode-auto">{modeLabel}</span>
+            {:else}
+              <span>{modeLabel}</span>
+            {/if}
           </button>
         {/if}
       </div>
@@ -618,8 +737,8 @@
       {#if app.tab === 'words' && elMode}
         <div class="filter-row el-filters">
           <button
-            class="el-filter-btn"
-            class:el-filter-on={!app.prefs.elUseKeywords && !app.prefs.elUseLike}
+            class="el-filter-btn btn-keycap"
+            class:btn-active={!app.prefs.elUseKeywords && !app.prefs.elUseLike}
             onclick={() => {
               setPref('elUseKeywords', false);
               setPref('elUseLike', false);
@@ -630,8 +749,8 @@
             {t('sidebar.fts')}
           </button>
           <button
-            class="el-filter-btn"
-            class:el-filter-on={app.prefs.elUseLike}
+            class="el-filter-btn btn-keycap"
+            class:btn-active={app.prefs.elUseLike}
             onclick={() => {
               setPref('elUseLike', true);
               setPref('elUseKeywords', false);
@@ -642,8 +761,8 @@
             {t('sidebar.like')}
           </button>
           <button
-            class="el-filter-btn"
-            class:el-filter-on={app.prefs.elUseKeywords}
+            class="el-filter-btn btn-keycap"
+            class:btn-active={app.prefs.elUseKeywords}
             onclick={() => {
               setPref('elUseKeywords', true);
               setPref('elUseLike', false);
@@ -660,7 +779,13 @@
       {#if app.tab === 'words'}
         <div class="status-line">
           {#if statusLine}
-            <span class="status-count">{statusLine}</span>
+            {@const activeEvent = getActiveEvent()}
+            <span
+              class="status-count"
+              title={activeEvent ? t('app.filteredTo', { name: activeEvent.name }) : undefined}
+            >
+              {statusLine}
+            </span>
           {/if}
           {#if elMode && !app.elFtsReady && app.dbOpen}
             <span class="fts-warn" title={t('sidebar.ftsNotReadyTitle')}>
@@ -678,16 +803,8 @@
   <!-- List wrapper: hosts non-scrolling absolute reticle aligned to #sb-list clientWidth -->
   <div class="sb-list-wrap">
     {#if showReticle && listClientW > 4}
-      <div
-        class="sb-reticle-bg"
-        style="width:{listClientW - 4}px;height:{rowH}px"
-        aria-hidden="true"
-      ></div>
-      <div
-        class="sb-reticle"
-        style="width:{listClientW - 4}px;height:{rowH}px"
-        aria-hidden="true"
-      ></div>
+      <div class="sb-reticle-bg" style="height:{rowH}px" aria-hidden="true"></div>
+      <div class="sb-reticle" style="height:{rowH}px" aria-hidden="true"></div>
     {/if}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
@@ -705,15 +822,34 @@
       onmousemove={() => {
         if (isScrolling) isScrolling = false;
       }}
+      onpointerdown={() => {
+        isPointerDown = true;
+        clearTimeout(snapTimer);
+        clearTimeout(snapFinishTimer);
+      }}
       ontouchstart={() => {
+        isTouching = true;
+        clearTimeout(snapTimer);
+        clearTimeout(snapFinishTimer);
         clearTimeout(suppressTimer);
         suppressAutoSelect = false;
         isFlyingToReticle = false;
+      }}
+      ontouchend={() => {
+        isTouching = false;
+        scheduleSnapToReticle(40);
+      }}
+      ontouchcancel={() => {
+        isTouching = false;
+        scheduleSnapToReticle(40);
       }}
       ontouchmove={() => {
         if (app.mobileListCollapsed) expandMobileList();
       }}
       onscroll={onListScroll}
+      onscrollend={() => {
+        if (!suppressAutoSelect && !isFlyingToReticle) scheduleSnapToReticle(20);
+      }}
     >
       <!-- inner wrapper restores LTR for content -->
       <div class="sb-list-inner">
@@ -849,10 +985,10 @@
 
   /* ── Filter area ─────────────────────────────────────────────────────────── */
   .sb-filter {
-    padding: 0.28rem 0.32rem 0.2rem;
+    padding: 0.28rem var(--pad-x) 0.2rem;
     display: flex;
     flex-direction: column;
-    gap: 0.22rem;
+    gap: var(--sp-1);
     flex-shrink: 0;
     background: var(--sb-bg); /* always opaque — list can't show through */
     position: relative; /* stacking context above the list */
@@ -862,7 +998,7 @@
   .filter-row {
     display: flex;
     align-items: center;
-    gap: 0.2rem;
+    gap: var(--gap-xs);
   }
   .type-picker {
     position: relative;
@@ -922,7 +1058,7 @@
   .type-opt {
     display: flex;
     align-items: center;
-    gap: 0.35rem;
+    gap: var(--gap-sm);
     width: 100%;
     text-align: left;
     background: transparent;
@@ -1004,7 +1140,7 @@
   .search-row {
     display: flex;
     align-items: center;
-    gap: 0.22rem;
+    gap: var(--sp-1);
   }
   .search-wrap {
     position: relative;
@@ -1015,12 +1151,12 @@
   }
   .sb-fi {
     width: 100%;
-    height: 28px;
+    height: var(--kc-h);
     background: var(--inp-bg);
     border: 1px solid var(--inp-border);
     color: var(--sb-text);
     padding: 0 1.6rem 0 0.42rem;
-    border-radius: var(--r-md);
+    border-radius: var(--r-lg);
     font-family: inherit;
     font-size: var(--fs-xs);
     outline: none;
@@ -1096,32 +1232,18 @@
 
   /* E→L sub-filter row (FTS / Keywords) */
   .el-filters {
-    gap: 0.25rem;
+    gap: var(--gap-xs);
   }
   .el-filter-btn {
     flex: 1;
-    height: 22px;
-    border-radius: var(--r-sm);
-    border: 1px solid var(--inp-border);
-    background: var(--inp-bg);
-    color: var(--sb-text2);
+    height: 24px;
     font-family: inherit;
     font-size: var(--fs-label);
     font-weight: 600;
     letter-spacing: 0.02em;
     cursor: pointer;
-    transition: all 140ms;
     -webkit-tap-highlight-color: transparent;
     padding: 0 0.2rem;
-  }
-  .el-filter-btn:hover {
-    border-color: var(--gold-d);
-    color: var(--sb-text);
-  }
-  .el-filter-btn.el-filter-on {
-    background: var(--gold-g);
-    border-color: var(--gold-d);
-    color: var(--gold);
   }
   @media (max-width: 640px) {
     .el-filter-btn {
@@ -1135,7 +1257,7 @@
   .status-line {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
+    gap: var(--gap-sm);
     height: 16px;
     padding: 0 0.1rem;
     flex-shrink: 0;
@@ -1232,7 +1354,8 @@
   .sb-reticle-bg {
     position: absolute;
     top: 4px;
-    left: 2px;
+    left: var(--pad-x);
+    right: var(--pad-x);
     height: 28px;
     z-index: 0;
     pointer-events: none;
@@ -1242,7 +1365,8 @@
   .sb-reticle {
     position: absolute;
     top: 4px;
-    left: 2px;
+    left: var(--pad-x);
+    right: var(--pad-x);
     height: 28px;
     z-index: 3;
     pointer-events: none;
@@ -1268,9 +1392,9 @@
   .si {
     display: flex;
     align-items: center;
-    gap: 0.22rem;
-    /* right: 6px clears 4px scrollbar + 2px visual gap */
-    padding: 0 6px 0 6px;
+    gap: var(--gap-xs);
+    /* Match unified horizontal edge padding */
+    padding: 0 var(--pad-x);
     cursor: pointer;
     border-left: 2px solid transparent;
     transition:
@@ -1285,8 +1409,8 @@
     scroll-padding: 0;
   }
   .sb-list--reticle .si {
-    margin: 0 2px;
-    padding: 0 6px 0 12px;
+    margin: 0;
+    padding: 0 var(--pad-x) 0 calc(var(--pad-x) + 12px);
     border-left: none;
     border-radius: var(--r-lg);
     scroll-snap-align: start;
@@ -1426,7 +1550,7 @@
       border-radius: var(--r-xl);
     }
     .sb-list--reticle .si {
-      padding: 0 8px 0 14px;
+      padding: 0 var(--pad-x) 0 calc(var(--pad-x) + 12px);
     }
     .sn {
       font-size: var(--fs-lg);

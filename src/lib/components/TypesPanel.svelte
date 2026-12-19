@@ -144,8 +144,8 @@
       </div>
     </div>
     <div class="form-actions">
-      <button class="btn btn-g btn-sm" onclick={submit}>{tr('common.save')}</button>
-      <button class="btn btn-sm" onclick={cancel}>{tr('common.cancel')}</button>
+      <button class="btn btn-g btn-sm btn-keycap" onclick={submit}>{tr('common.save')}</button>
+      <button class="btn btn-sm btn-keycap" onclick={cancel}>{tr('common.cancel')}</button>
     </div>
   </div>
 {/snippet}
@@ -168,6 +168,7 @@
   }
   .col-type-words {
     width: 68px;
+    font-variant-numeric: tabular-nums;
   }
   .col-acts {
     width: 56px;

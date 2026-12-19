@@ -53,10 +53,28 @@
     <line x1="8" y1="2" x2="8" y2="6" />
     <line x1="3" y1="10" x2="21" y2="10" />
     <line x1="8" y1="16" x2="16" y2="16" />
+  {:else if name === 'folder-search'}
+    <path
+      d="M10.7 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v4.1"
+    />
+    <circle cx="17" cy="17" r="3" />
+    <path d="m21 21-1.9-1.9" />
+  {:else if name === 'git-branch'}
+    <line x1="6" y1="3" x2="6" y2="15" />
+    <circle cx="18" cy="6" r="3" />
+    <circle cx="6" cy="18" r="3" />
+    <path d="M18 9a9 9 0 0 1-9 9" />
   {:else if name === 'import'}
     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
     <polyline points="7 10 12 15 17 10" />
     <line x1="12" y1="15" x2="12" y2="3" />
+  {:else if name === 'zap'}
+    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+  {:else if name === 'zap-off'}
+    <polyline points="12.41 6.75 13 2 10.57 4.92" />
+    <polyline points="18.57 12.91 21 10 15.66 10" />
+    <polyline points="8 8 3 14 12 14 11 22 16 16" />
+    <line x1="1" y1="1" x2="23" y2="23" />
   {:else if name === 'logo'}
     <rect x="2" y="2" width="20" height="20" rx="4.5" stroke-width="2" />
     <g stroke-width="1.5">
@@ -84,6 +102,9 @@
   {:else if name === 'types'}
     <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
     <circle cx="7" cy="7" r="1.5" />
+  {:else if name === 'book-open'}
+    <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+    <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
   {:else if name === 'words'}
     <path d="M12 6.5A6.5 6.5 0 0 0 4 8v11a6.5 6.5 0 0 1 8-1.5" />
     <path d="M12 6.5A6.5 6.5 0 0 1 20 8v11a6.5 6.5 0 0 0-8-1.5" />

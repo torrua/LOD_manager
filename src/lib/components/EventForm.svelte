@@ -104,10 +104,10 @@
   </div>
 
   <div class="form-actions">
-    <button class="btn btn-g" onclick={submit} disabled={saving}>
+    <button class="btn btn-g btn-keycap" onclick={submit} disabled={saving}>
       {saving ? t('wordForm.saving') : ev ? t('wordForm.saveChanges') : t('eventForm.createEvent')}
     </button>
-    <button class="btn" onclick={cancel}>{t('common.cancel')}</button>
+    <button class="btn btn-keycap" onclick={cancel}>{t('common.cancel')}</button>
   </div>
 </div>
 

@@ -20,7 +20,6 @@
     initWebMode,
     selectWord,
     selectWordByName,
-    getActiveEvent,
     applyFilter,
     initPlatform,
     pushHistory,
@@ -86,6 +85,54 @@
       goBack();
     }
   }
+
+  let topBarEl = $state<HTMLElement | undefined>(undefined);
+  let tblEl = $state<HTMLElement | undefined>(undefined);
+  let tbrEl = $state<HTMLElement | undefined>(undefined);
+  let tabsEl = $state<HTMLElement | undefined>(undefined);
+  let tabsCompact = $state(false);
+  let fullTabsThreshold = 0;
+
+  $effect(() => {
+    void i18n.locale;
+    fullTabsThreshold = 0;
+    tabsCompact = false;
+  });
+
+  $effect(() => {
+    void i18n.locale;
+    void app.dbOpen;
+    void app.tab;
+    void app.readonly;
+    if (!topBarEl || !tblEl || !tbrEl || !tabsEl) return;
+
+    const update = () => {
+      if (!topBarEl || !tblEl || !tbrEl || !tabsEl) return;
+      const barW = topBarEl.clientWidth;
+      if (!tabsCompact) {
+        let tblContentW = 0;
+        const children = Array.from(tblEl.children) as HTMLElement[];
+        for (let i = 0; i < children.length; i++) {
+          const child = children[i];
+          if (child) tblContentW += child.offsetWidth;
+          if (i > 0) tblContentW += 6;
+        }
+        const needed = tblContentW + tbrEl.offsetWidth + 24;
+        fullTabsThreshold = needed;
+        if (barW < needed) {
+          tabsCompact = true;
+        }
+      } else if (fullTabsThreshold > 0 && barW >= fullTabsThreshold + 12) {
+        tabsCompact = false;
+      }
+    };
+
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(topBarEl);
+    ro.observe(tbrEl);
+    return () => ro.disconnect();
+  });
 
   onMount(() => {
     // Initialize mobile detection
@@ -292,7 +339,7 @@
   }> = [
     {
       tab: 'words' as const,
-      icon: 'words',
+      icon: 'book-open',
       labelKey: 'nav.newWordLabel',
       action: () => {
         app.tab = 'words';
@@ -339,7 +386,7 @@
   ];
   // ── Tab definitions (used in header and mobile bar)
   const TABS: Array<[Tab, string, TranslationKey]> = [
-    ['words', 'words', 'tab.words'],
+    ['words', 'book-open', 'tab.words'],
     ['events', 'events', 'tab.events'],
     ['types', 'types', 'tab.types'],
     ['authors', 'authors', 'tab.authors'],
@@ -493,23 +540,17 @@
   ontouchend={onTouchEnd}
   role="application"
 >
-  <header class="top-bar">
+  <header class="top-bar" bind:this={topBarEl}>
     <!-- Left: logo + back (mobile) -->
-    <div class="tbl">
+    <div class="tbl" bind:this={tblEl}>
       <button class="logo" onclick={handleLogoClick} aria-label={t('app.homeAria')}>
         <Icon name="logo" size={20} />
         <span class="logo-text">LOD</span>
       </button>
-      {#if app.dbOpen && getActiveEvent()}
-        {@const activeEvent = getActiveEvent()}
-        <span class="ev-badge" title={t('app.filteredTo', { name: activeEvent?.name ?? '' })}>
-          {activeEvent?.annotation || activeEvent?.name}
-        </span>
-      {/if}
       <!-- Separator + tabs run directly after logo in tbl -->
       {#if app.dbOpen}
         <div class="hdr-sep"></div>
-        <nav class="header-tabs">
+        <nav class="header-tabs" class:compact={tabsCompact} bind:this={tabsEl}>
           {#each TABS as [tabKey, icon, labelKey]}
             <button
               class="htab btn-keycap"
@@ -527,7 +568,7 @@
     </div>
 
     <!-- Right: actions -->
-    <div class="tbr">
+    <div class="tbr" bind:this={tbrEl}>
       {#if app.dbOpen}
         <button
           class="btn btn-ic btn-keycap"
@@ -610,7 +651,9 @@
         {#if !isTauri}
           <p>{t('app.connecting')}</p>
           <div class="no-db-btns">
-            <button class="btn btn-au btn-lg" onclick={initWebMode}>{t('app.reconnect')}</button>
+            <button class="btn btn-au btn-lg btn-keycap" onclick={initWebMode}>
+              {t('app.reconnect')}
+            </button>
           </div>
         {:else if app.currentPlatform === 'android'}
           <p>{t('app.dbLoading')}</p>
@@ -619,7 +662,7 @@
           </p>
           <div class="no-db-btns">
             <button
-              class="btn btn-au btn-lg"
+              class="btn btn-au btn-lg btn-keycap"
               onclick={() => {
                 // Force-open the canonical lod.db (creates if missing) then show import
                 (async () => {
@@ -639,7 +682,7 @@
           <p>{t('app.noDbPrompt')}</p>
           <div class="no-db-btns">
             <button
-              class="btn btn-au btn-lg"
+              class="btn btn-au btn-lg btn-keycap"
               onclick={async () => {
                 const p = await openFilePicker({
                   title: t('app.openDbTitle'),
@@ -651,7 +694,7 @@
               {t('app.openDb')}
             </button>
             <button
-              class="btn btn-g btn-lg"
+              class="btn btn-g btn-lg btn-keycap"
               onclick={async () => {
                 const p = await saveFileDialog({
                   title: t('app.createDbTitle'),
@@ -668,8 +711,9 @@
         <div class="no-db-langs" role="group" aria-label={t('tools.set.languageLabel')}>
           {#each LOCALES as loc}
             <button
-              class="btn btn-sm"
+              class="btn btn-sm btn-keycap"
               class:btn-au={i18n.locale === loc.code}
+              class:btn-active={i18n.locale === loc.code}
               onclick={() => setLocale(loc.code)}
             >
               {loc.nativeName}
@@ -683,7 +727,10 @@
     <!-- ── MOBILE:  split-pane (list top / detail bottom) ──────────────────── -->
     <div
       class="workspace"
-      class:tab-panel={app.tab === 'types' || app.tab === 'authors' || app.panel === 'help'}
+      class:tab-panel={app.tab === 'types' ||
+        app.tab === 'authors' ||
+        app.panel === 'help' ||
+        (isMobile && app.editing)}
     >
       <!-- Desktop sidebar / Mobile top pane (word list) -->
       {#if app.panel === 'help' || (!isMobile && (app.tab === 'types' || app.tab === 'authors'))}
@@ -1025,12 +1072,22 @@
    * Kept in :root so they don't bloat every [data-theme] block.
    * ───────────────────────────────────────────────────────────────────────── */
   :global(:root) {
+    /* Typography */
+    --font-mono: 'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace;
     /* Spacing scale (4px base) */
     --sp-1: 4px;
     --sp-2: 8px;
     --sp-3: 12px;
     --sp-4: 16px;
     --sp-5: 24px;
+    --sp-6: 32px;
+    /* Semantic spacing aliases */
+    --pad-x: var(--sp-2);
+    --gap-xs: 6px;
+    --gap-sm: var(--sp-2);
+    /* Layout */
+    --mob-bar-h: 56px;
+    --sec-h: 36px;
     /* Border-radius scale */
     --r-sm: 3px;
     --r-md: 4px;
@@ -1048,24 +1105,19 @@
     --tr-fast: 120ms cubic-bezier(0.2, 0, 0, 1);
     --tr-phosphor: 850ms cubic-bezier(0.04, 0.92, 0.12, 1);
     --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--gold);
-    /* Keycap geometry (unified desktop / mobile) */
-    --kc-w: 36px;
-    --kc-h: 28px;
+    /* Keycap geometry (unified desktop / mobile: 38×30 standard) */
+    --kc-w: 38px;
+    --kc-h: 30px;
     --kc-hdr-w: 38px;
     --kc-hdr-h: 30px;
   }
   @media (max-width: 640px) {
     :global(:root) {
-      --kc-w: 40px;
-      --kc-h: 32px;
-      --kc-hdr-w: 40px;
-      --kc-hdr-h: 32px;
-    }
-  }
-  @media (max-width: 420px) {
-    :global(:root) {
-      --kc-hdr-w: 36px;
+      --kc-w: 38px;
+      --kc-h: 30px;
+      --kc-hdr-w: 38px;
       --kc-hdr-h: 30px;
+      --sec-h: 38px;
     }
   }
 
@@ -1078,7 +1130,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.22rem;
+    gap: var(--gap-xs);
     height: 28px;
     padding: 0 0.6rem;
     font-family: inherit;
@@ -1174,6 +1226,15 @@
       transform 360ms cubic-bezier(0.22, 1, 0.36, 1),
       box-shadow var(--tr-phosphor);
   }
+  :global(.btn-keycap.btn-au) {
+    --_kc: var(--gold);
+    --_kd: var(--gold-d);
+    --_kg: var(--gold-g);
+    color: var(--gold);
+    background: var(--gold-g);
+    border-color: var(--gold-d);
+    box-shadow: 0 2px 0 var(--gold-d);
+  }
   :global(.btn-keycap.btn-r) {
     --_kc: var(--red);
     --_kd: var(--red-d);
@@ -1194,6 +1255,13 @@
     border-color: var(--border3);
     box-shadow: 0 2px 0 var(--_kd);
     transition-duration: 90ms;
+  }
+  :global(.btn-keycap.btn-au:hover:not(:disabled)) {
+    color: var(--gold);
+    border-color: var(--gold);
+    box-shadow:
+      0 2px 0 var(--gold),
+      0 0 6px color-mix(in srgb, var(--gold) 16%, transparent);
   }
   :global(.btn-keycap.btn-g:hover:not(:disabled)) {
     color: var(--green);
@@ -1228,12 +1296,32 @@
     opacity: 0.55;
     cursor: not-allowed;
   }
-  :global(.btn-keycap:active:not(:disabled)) {
+  :global(.btn-keycap:active:not(:disabled)),
+  :global(.btn-keycap.btn-active:active:not(:disabled)),
+  :global(.btn-keycap[aria-pressed='true']:active:not(:disabled)),
+  :global(.btn-keycap.btn-au:active:not(:disabled)),
+  :global(.btn-keycap.btn-g:active:not(:disabled)) {
     transform: translateY(1.5px);
     box-shadow:
       0 0.5px 0 var(--_kd),
       0 0 8px color-mix(in srgb, var(--_kc) 20%, transparent);
     transition-duration: 45ms;
+  }
+  @media (hover: none) {
+    :global(
+      .btn-keycap:hover:not(:disabled):not(.btn-active):not([aria-pressed='true']):not(.btn-g)
+    ) {
+      color: var(--text2);
+      background: var(--surf2);
+      border-color: var(--border2);
+      box-shadow: 0 2px 0 var(--border3);
+    }
+    :global(.btn-keycap.btn-active:hover:not(:disabled)),
+    :global(.btn-keycap[aria-pressed='true']:hover:not(:disabled)) {
+      box-shadow:
+        0 2px 0 var(--_kd),
+        0 0 6px color-mix(in srgb, var(--_kc) 12%, transparent);
+    }
   }
   /*
    * ── Button size tokens (design system) ─────────────────────────────────
@@ -1285,10 +1373,10 @@
       height: var(--kc-hdr-h) !important;
     }
     :global(.btn) {
-      height: 36px;
+      height: 30px;
     }
     :global(.btn-sm) {
-      height: 32px;
+      height: 30px;
     }
     :global(.btn-lg) {
       height: 44px;
@@ -1300,8 +1388,8 @@
     background: var(--inp-bg);
     border: 1px solid var(--inp-border);
     color: var(--text);
-    padding: 0.28rem 0.48rem;
-    border-radius: var(--r-md);
+    padding: 0 0.55rem;
+    border-radius: var(--r-lg);
     font-family: inherit;
     font-size: var(--fs-base);
     outline: none;
@@ -1309,10 +1397,11 @@
     appearance: none;
     transition: border-color 140ms;
     width: 100%;
-    height: 28px;
+    height: 2.1rem;
   }
   :global(.fta) {
     height: auto;
+    padding: 0.45rem 0.55rem;
     min-height: 64px;
     resize: vertical;
   }
@@ -1357,14 +1446,14 @@
   }
   :global(.form-row) {
     display: grid;
-    gap: 0.5rem;
+    gap: var(--gap-sm);
     margin-bottom: 0.44rem;
     grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   }
   :global(.form-actions) {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
+    gap: var(--gap-sm);
     margin-top: 0.65rem;
     padding-top: 0.65rem;
     padding-bottom: calc(var(--mob-bar-h, 56px) + 0.5rem);
@@ -1482,14 +1571,15 @@
     font-weight: 600;
     line-height: 1.3;
   }
-  /* ─ Section divider row ─ */
+  /* ─ Section divider row (unified zero-jump height across read-only & edit) ─ */
   :global(.sec-row) {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0.45rem 0; /* symmetric — equal space above and below button */
+    height: var(--sec-h);
+    padding: 0;
     border-bottom: 1px solid var(--border);
-    margin-top: 0;
+    margin-top: var(--sp-2);
   }
   /* ─ Inline form panel ─ */
   :global(.inline-form) {
@@ -1571,7 +1661,7 @@
   }
   :global(.modal-actions) {
     display: flex;
-    gap: 0.4rem;
+    gap: var(--gap-sm);
     justify-content: flex-end;
     flex-wrap: wrap;
   }
@@ -1645,31 +1735,31 @@
   }
 
   .top-bar {
-    background: var(--surf);
-    border-bottom: 1px solid var(--border);
-    padding: env(safe-area-inset-top, 0px) 0.5rem 0;
+    background: var(--bg);
+    border-bottom: none;
+    padding: env(safe-area-inset-top, 0px) var(--pad-x) 0;
     display: flex;
     align-items: center;
     justify-content: space-between;
     height: calc(48px + env(safe-area-inset-top, 0px));
     flex-shrink: 0;
-    gap: 0.3rem;
+    gap: var(--gap-xs);
   }
   .tbl {
     display: flex;
     align-items: center;
-    gap: 0.25rem;
+    gap: var(--gap-xs);
     min-width: 0;
     flex: 1; /* take remaining space so tbr stays right */
     overflow-x: clip;
     overflow-y: visible;
-    padding: 4px;
-    margin: 0 -4px;
+    padding: 6px 4px;
+    margin: -2px 0 -2px -4px;
   }
   .tbr {
     display: flex;
     align-items: center;
-    gap: 0.35rem;
+    gap: var(--sp-1);
     flex-shrink: 0;
   }
   /* Header separator (between logo and tabs) */
@@ -1684,13 +1774,13 @@
   .header-tabs {
     display: flex;
     align-items: center;
-    gap: 0.35rem;
+    gap: var(--gap-sm);
     flex-shrink: 0;
   }
   .htab {
     display: flex;
     align-items: center;
-    gap: 0.3rem;
+    gap: var(--gap-xs);
     height: var(--kc-hdr-h);
     padding: 0 0.65rem;
     cursor: pointer;
@@ -1700,26 +1790,10 @@
     letter-spacing: 0.04em;
     white-space: nowrap;
   }
-  .ev-badge {
-    font-size: var(--fs-label);
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    padding: 2px 5px;
-    border-radius: var(--r-sm);
-    background: rgba(128, 128, 128, 0.1);
-    color: var(--text2);
-    flex-shrink: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    cursor: default;
-    font-family: 'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace;
-  }
   .logo {
     display: flex;
     align-items: center;
-    gap: 0.3rem;
+    gap: var(--gap-xs);
     font-size: var(--fs-md);
     font-weight: 700;
     color: var(--gold);
@@ -1762,12 +1836,11 @@
     bottom: 0;
     /* Height mirrors top bar: fixed content area + safe-area offset */
     height: calc(var(--mob-bar-h, 56px) + env(safe-area-inset-bottom, 0px));
-    background: var(--surf);
-    border-top: 1px solid var(--border);
+    background: var(--bg);
+    border-top: none;
     display: none; /* toggled by .show-compact */
     align-items: flex-start; /* buttons sit at top of bar, safe area below */
     z-index: 50;
-    box-shadow: 0 -1px 12px var(--shd);
   }
   .mb-inner {
     display: flex;
@@ -1775,10 +1848,10 @@
     justify-content: flex-end;
     width: 100%;
     height: var(--mob-bar-h, 56px); /* content zone only, excludes safe area */
-    gap: 0.35rem;
+    gap: var(--gap-sm);
     /* Match top bar horizontal padding exactly */
-    padding: 0 max(0.5rem, env(safe-area-inset-right, 0.5rem)) 0
-      max(0.5rem, env(safe-area-inset-left, 0.5rem));
+    padding: 0 max(var(--pad-x), env(safe-area-inset-right, var(--pad-x))) 0
+      max(var(--pad-x), env(safe-area-inset-left, var(--pad-x)));
   }
   .mb-spacer {
     flex: 1;
@@ -1786,7 +1859,7 @@
   .mb-right {
     display: flex;
     align-items: center;
-    gap: 0.35rem;
+    gap: var(--gap-sm);
   }
   /*
    * .mb-btn — exactly mirrors .btn.btn-ic.btn-ghost from the top bar.
@@ -1835,13 +1908,13 @@
   }
   .no-db-btns {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--gap-sm);
     justify-content: center;
     flex-wrap: wrap;
   }
   .no-db-langs {
     display: flex;
-    gap: 0.4rem;
+    gap: var(--gap-sm);
     justify-content: center;
     margin-top: 1.25rem;
   }
@@ -1865,6 +1938,20 @@
     min-width: 0;
   }
 
+  /* Collapse header tab labels to icons dynamically when space runs out */
+  .header-tabs.compact .htab {
+    width: var(--kc-hdr-w) !important;
+    height: var(--kc-hdr-h) !important;
+    padding: 0 !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+  }
+  .header-tabs.compact .htab span {
+    display: none;
+  }
+
   /* ── Mobile workspace ───────────────────────────────────────────────────── */
   @media (max-width: 640px) {
     /* no-db screen also needs to clear the fixed top-bar */
@@ -1879,7 +1966,6 @@
     }
     /* Header mobile styles */
     .top-bar {
-      padding: env(safe-area-inset-top, 0px) 8px 0;
       gap: 4px;
     }
     .tbl {
@@ -1889,20 +1975,10 @@
       margin: 0 2px;
     }
     .header-tabs,
-    .tbr {
+    .tbr,
+    .mb-inner,
+    .mb-right {
       gap: 4px;
-    }
-    .htab {
-      width: var(--kc-hdr-w) !important;
-      height: var(--kc-hdr-h) !important;
-      padding: 0 !important;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0;
-    }
-    .htab span {
-      display: none; /* Hide text labels on mobile */
     }
     /* Split-pane for words/events tabs */
     .sb-wrap {
@@ -1948,7 +2024,7 @@
     }
     .main-content {
       flex: 1;
-      padding: 0.6rem 0.75rem;
+      padding: var(--sp-2) var(--pad-x);
       overflow-y: auto;
       min-height: 0;
     }
@@ -1959,7 +2035,7 @@
       min-height: 48px;
     }
     .mob-empty-hint {
-      padding: 0.6rem 1rem;
+      padding: var(--sp-2) var(--pad-x);
       text-align: center;
     }
 
@@ -1973,7 +2049,7 @@
     .workspace.tab-panel .main-content {
       display: block;
       flex: 1;
-      padding: 0.6rem 0.75rem;
+      padding: var(--sp-2) var(--pad-x);
       overflow-y: auto;
       overflow-x: hidden;
       min-width: 0;
@@ -1981,9 +2057,6 @@
     }
   }
   @media (max-width: 420px) {
-    .top-bar {
-      padding: env(safe-area-inset-top, 0px) 6px 0;
-    }
     .header-tabs,
     .tbr,
     .mb-inner,
@@ -1992,11 +2065,6 @@
     }
     .hdr-sep {
       margin: 0 1px;
-    }
-  }
-  @media (max-width: 380px) {
-    .ev-badge {
-      display: none;
     }
   }
 
@@ -2068,7 +2136,10 @@
     font-family: inherit;
     font-size: var(--fs-md);
     color: var(--text2);
-    transition: all 140ms;
+    transition:
+      background var(--tr-fast),
+      border-color var(--tr-fast),
+      color var(--tr-fast);
     text-align: left;
     margin-bottom: 0.18rem;
   }
@@ -2104,7 +2175,7 @@
   .debug-header {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--gap-sm);
     padding: 0.35rem 0.75rem;
     border-bottom: 1px solid var(--border);
     background: var(--surf2);

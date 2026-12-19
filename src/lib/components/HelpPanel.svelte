@@ -547,11 +547,12 @@
     color: var(--text);
     padding: 0.24rem 1.4rem 0.24rem 0.5rem;
     font-size: var(--fs-base);
-    width: 210px;
+    width: 248px;
   }
-  .hp-filter-input:focus {
+  .hp-filter-input:focus-visible {
     outline: none;
     border-color: var(--gold-d);
+    box-shadow: var(--focus-ring);
   }
   .hp-filter-clear {
     font-family: inherit;

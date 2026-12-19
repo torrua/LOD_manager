@@ -10,6 +10,7 @@ import type {
 } from '../../types';
 import type { DataAdapter, GetWordsParams } from './types';
 import { getCached, setCached } from './cache';
+import { buildHtmlDictionary, type ExportDefRow, type ExportWordRow } from './htmlExport';
 
 interface ApiPaginated<T> {
   total: number;
@@ -24,6 +25,7 @@ interface ApiType {
   type_: string;
   type_x: string;
   group: string;
+  word_count?: number;
 }
 
 interface ApiAuthor {
@@ -31,6 +33,7 @@ interface ApiAuthor {
   abbreviation: string;
   full_name: string | null;
   notes: string | null;
+  word_count?: number;
 }
 
 interface ApiEvent {
@@ -81,12 +84,20 @@ interface ApiWordDetailed {
   complexes?: ApiWordRef[];
 }
 
-interface ApiSetting {
-  id: number;
-  date: string;
-  db_version: number;
-  last_word_id: number;
-  db_release: string;
+interface ApiStats {
+  word_count: number;
+  definition_count: number;
+  event_count: number;
+  type_count: number;
+  author_count: number;
+  affix_count: number;
+  spelling_count: number;
+  settings: {
+    db_version: number;
+    db_release: string;
+    last_word_id: number;
+    date: string | null;
+  } | null;
 }
 
 function mapWordDetail(w: ApiWordDetailed): WordDetail {
@@ -361,7 +372,7 @@ export class HttpAdapter implements DataAdapter {
         name: t.type_,
         type_x: t.type_x,
         group_: t.group,
-        word_count: 0,
+        word_count: t.word_count ?? 0,
       }));
       await setCached(cacheKey, list);
       return list;
@@ -381,7 +392,7 @@ export class HttpAdapter implements DataAdapter {
         initials: a.abbreviation,
         full_name: a.full_name,
         notes: a.notes,
-        word_count: 0,
+        word_count: a.word_count ?? 0,
       }));
       await setCached(cacheKey, list);
       return list;
@@ -438,33 +449,28 @@ export class HttpAdapter implements DataAdapter {
 
   async getDbStats(): Promise<DbStats> {
     const cacheKey = this.ck('db_stats');
+    const dbPath =
+      this.base || (typeof window !== 'undefined' ? window.location.origin : 'Remote API');
     try {
-      const [words, defs, events, types, authors, settings] = await Promise.all([
-        this.request<ApiPaginated<unknown>>('/api/v2/words?limit=1'),
-        this.request<ApiPaginated<unknown>>('/api/v2/definitions?limit=1'),
-        this.request<ApiPaginated<unknown>>('/api/v2/events?limit=1'),
-        this.request<ApiPaginated<unknown>>('/api/v2/types?limit=1'),
-        this.request<ApiPaginated<unknown>>('/api/v2/authors?limit=1'),
-        this.request<ApiPaginated<ApiSetting>>('/api/v2/settings?limit=10'),
-      ]);
-      const latest = settings.data?.[0];
+      const s = await this.request<ApiStats>('/api/v2/stats');
+      const settings = s.settings
+        ? [
+            { key: 'db_version', value: String(s.settings.db_version) },
+            { key: 'db_release', value: s.settings.db_release },
+            { key: 'last_word_id', value: String(s.settings.last_word_id) },
+            ...(s.settings.date ? [{ key: 'date', value: s.settings.date }] : []),
+          ]
+        : [];
       const stats: DbStats = {
-        db_path:
-          this.base || (typeof window !== 'undefined' ? window.location.origin : 'Remote API'),
-        word_count: words.total ?? 0,
-        definition_count: defs.total ?? 0,
-        event_count: events.total ?? 0,
-        type_count: types.total ?? 0,
-        author_count: authors.total ?? 0,
-        affix_count: 0,
-        spelling_count: 0,
-        settings: latest
-          ? [
-              { key: 'db_version', value: String(latest.db_version) },
-              { key: 'db_release', value: latest.db_release },
-              { key: 'last_word_id', value: String(latest.last_word_id) },
-            ]
-          : [],
+        db_path: dbPath,
+        word_count: s.word_count ?? 0,
+        definition_count: s.definition_count ?? 0,
+        event_count: s.event_count ?? 0,
+        type_count: s.type_count ?? 0,
+        author_count: s.author_count ?? 0,
+        affix_count: s.affix_count ?? 0,
+        spelling_count: s.spelling_count ?? 0,
+        settings,
       };
       await setCached(cacheKey, stats);
       return stats;
@@ -472,8 +478,7 @@ export class HttpAdapter implements DataAdapter {
       const cached = await getCached<DbStats>(cacheKey);
       if (cached) return cached;
       return {
-        db_path:
-          this.base || (typeof window !== 'undefined' ? window.location.origin : 'Remote API'),
+        db_path: dbPath,
         word_count: 0,
         definition_count: 0,
         event_count: 0,
@@ -551,5 +556,240 @@ export class HttpAdapter implements DataAdapter {
 
   async compactDb(): Promise<string> {
     return '0 B (Server Managed)';
+  }
+
+  private async fetchAllPaginated<T>(
+    basePath: string,
+    pageSize = 500,
+    concurrency = 6
+  ): Promise<T[]> {
+    const sep = basePath.includes('?') ? '&' : '?';
+    const first = await this.request<ApiPaginated<T>>(
+      `${basePath}${sep}limit=${pageSize}&offset=0`
+    );
+    const items: T[] = [...(first.data ?? [])];
+    const total = first.total ?? items.length;
+    const offsets: number[] = [];
+    for (let off = items.length; off < total; off += pageSize) {
+      offsets.push(off);
+    }
+    for (let i = 0; i < offsets.length; i += concurrency) {
+      const batch = offsets.slice(i, i + concurrency);
+      const pages = await Promise.all(
+        batch.map((off) =>
+          this.request<ApiPaginated<T>>(`${basePath}${sep}limit=${pageSize}&offset=${off}`)
+        )
+      );
+      for (const p of pages) {
+        if (p.data) items.push(...p.data);
+      }
+    }
+    return items;
+  }
+
+  async exportHtml(eventName: string | null): Promise<string> {
+    const [types, events] = await Promise.all([
+      this.getTypes(),
+      eventName ? this.getEvents() : Promise.resolve([] as EventItem[]),
+    ]);
+
+    let rawWords: ApiWordDetailed[];
+    let rawDefs: Array<ApiDefinition & { word_id: number }> = [];
+    let hasInlineDefs = false;
+
+    try {
+      rawWords = await this.fetchAllPaginated<ApiWordDetailed>(
+        '/api/v2/words?detailed=true',
+        250,
+        4
+      );
+      hasInlineDefs = rawWords.some(
+        (w) => Array.isArray(w.definitions) && w.definitions.length > 0
+      );
+    } catch {
+      rawWords = await this.fetchAllPaginated<ApiWordDetailed>('/api/v2/words');
+    }
+
+    if (!hasInlineDefs) {
+      rawDefs = await this.fetchAllPaginated<ApiDefinition & { word_id: number }>(
+        '/api/v2/definitions'
+      );
+    }
+
+    let allowedIds: Set<number> | null = null;
+    if (eventName) {
+      const ev = events.find((e) => e.name === eventName);
+      if (ev) {
+        const filtered = await this.fetchWordsFromApi({ eventId: ev.id });
+        allowedIds = new Set(filtered.map((w) => w.id));
+      } else {
+        allowedIds = new Set();
+      }
+    }
+
+    const typeMap = new Map<number, TypeItem>();
+    for (const tp of types) typeMap.set(tp.id, tp);
+
+    const affixesMap = new Map<number, string[]>();
+    const usedInMap = new Map<number, string[]>();
+    const addUnique = (map: Map<number, string[]>, id: number, val: string) => {
+      if (!val) return;
+      const arr = map.get(id);
+      if (arr) {
+        if (!arr.includes(val)) arr.push(val);
+      } else {
+        map.set(id, [val]);
+      }
+    };
+
+    const words: ExportWordRow[] = [];
+    const wordIdsByName = new Map<string, number[]>();
+    for (const w of rawWords) {
+      if (allowedIds && !allowedIds.has(w.id)) continue;
+      let source = w.authors?.map((a) => a.abbreviation).join(', ') || '';
+      let year = w.year !== null && w.year !== undefined ? String(w.year) : '';
+      let rank = w.rank ?? '';
+      const extraNotes: string[] = [];
+      if (w.notes && typeof w.notes === 'object') {
+        for (const [k, rawVal] of Object.entries(w.notes)) {
+          if (rawVal === null || rawVal === undefined) continue;
+          const val = String(rawVal).trim();
+          if (!val) continue;
+          if (k === 'author') source = source ? `${source} ${val}` : val;
+          else if (k === 'year') year = year ? `${year} ${val}` : val;
+          else if (k === 'rank') rank = rank ? `${rank} ${val}` : val;
+          else if (k === 'notes') extraNotes.push(val);
+          else extraNotes.push(`${k}: ${val}`);
+        }
+      }
+
+      if (w.djifoa && w.djifoa.length > 0) {
+        for (const d of w.djifoa) {
+          addUnique(affixesMap, w.id, d.name.replace(/-/g, ''));
+        }
+      }
+      if (w.complexes && w.complexes.length > 0) {
+        for (const c of w.complexes) {
+          addUnique(usedInMap, w.id, c.name);
+        }
+      }
+
+      const lname = w.name.toLowerCase();
+      const idArr = wordIdsByName.get(lname);
+      if (idArr) idArr.push(w.id);
+      else wordIdsByName.set(lname, [w.id]);
+
+      words.push({
+        id: w.id,
+        name: w.name,
+        type_name: typeMap.get(w.type_id)?.name ?? null,
+        source: source || null,
+        year: year || null,
+        rank: rank || null,
+        match_: w.match ?? null,
+        origin: w.origin ?? null,
+        origin_x: w.origin_x ?? null,
+        notes: extraNotes.length > 0 ? extraNotes.join('; ') : null,
+      });
+    }
+
+    // Reconstruct affixes & used_in from origin when list endpoint omits djifoa/complexes
+    const hasServerRelations = rawWords.some(
+      (w) => w.djifoa !== undefined || w.complexes !== undefined
+    );
+    if (!hasServerRelations) {
+      for (const w of rawWords) {
+        if (allowedIds && !allowedIds.has(w.id)) continue;
+        if (!w.origin) continue;
+        const tp = typeMap.get(w.type_id);
+        const isAffix =
+          tp?.type_x === 'Affix' ||
+          tp?.name === 'Afx' ||
+          w.name.startsWith('-') ||
+          w.name.endsWith('-');
+        if (isAffix) {
+          const parentName = w.origin.replace(/[()]/g, '').trim().toLowerCase();
+          const parentIds = wordIdsByName.get(parentName);
+          if (parentIds) {
+            const cleanedAfx = w.name.replace(/-/g, '');
+            for (const pid of parentIds) {
+              addUnique(affixesMap, pid, cleanedAfx);
+            }
+          }
+        }
+        const isCpx =
+          tp?.group_ === 'Cpx' ||
+          tp?.name === '2-Cpx' ||
+          tp?.name === '3-Cpx' ||
+          tp?.name === '4-Cpx' ||
+          tp?.name === 'C-Cpx';
+        if (isCpx) {
+          for (const part of w.origin.split('+')) {
+            const parentName = part.replace(/[()]/g, '').trim().toLowerCase();
+            const parentIds = wordIdsByName.get(parentName);
+            if (parentIds) {
+              for (const pid of parentIds) {
+                addUnique(usedInMap, pid, w.name);
+              }
+            }
+          }
+        }
+      }
+    }
+
+    for (const w of words) {
+      const afx = affixesMap.get(w.id);
+      if (afx && afx.length > 0) w.affixes = afx;
+      const used = usedInMap.get(w.id);
+      if (used && used.length > 0) {
+        used.sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
+        w.used_in = used;
+      }
+    }
+
+    words.sort((a, b) => {
+      const la = a.name.toLowerCase();
+      const lb = b.name.toLowerCase();
+      if (la !== lb) return la < lb ? -1 : 1;
+      return a.id - b.id;
+    });
+
+    const defsByWord = new Map<number, ExportDefRow[]>();
+    const pushDef = (wordId: number, d: ApiDefinition) => {
+      const grammar =
+        d.grammar ||
+        (d.slots !== null || d.grammar_code ? `${d.slots ?? ''}${d.grammar_code ?? ''}` : null);
+      const arr = defsByWord.get(wordId);
+      const row: ExportDefRow = {
+        word_id: wordId,
+        position: d.position,
+        grammar,
+        usage: d.usage ?? null,
+        body: d.body,
+        tags: d.case_tags ?? null,
+      };
+      if (arr) arr.push(row);
+      else defsByWord.set(wordId, [row]);
+    };
+
+    if (hasInlineDefs) {
+      for (const w of rawWords) {
+        if (allowedIds && !allowedIds.has(w.id)) continue;
+        if (!w.definitions) continue;
+        for (const d of w.definitions) {
+          pushDef(w.id, d);
+        }
+      }
+    } else {
+      for (const d of rawDefs) {
+        if (allowedIds && !allowedIds.has(d.word_id)) continue;
+        pushDef(d.word_id, d);
+      }
+    }
+    for (const arr of defsByWord.values()) {
+      arr.sort((a, b) => a.position - b.position);
+    }
+
+    return buildHtmlDictionary(words, defsByWord, eventName);
   }
 }

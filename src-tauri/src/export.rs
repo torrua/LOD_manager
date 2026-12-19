@@ -25,33 +25,14 @@ struct WordRow {
 // Moved out of function to appease clippy `items_after_statements`.
 type DefRow = (Option<String>, Option<String>, String, Option<String>);
 
+const TEMPLATE: &str = include_str!("../../src/lib/api/export-template.html");
+
 fn esc(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
         .replace('"', "&quot;")
 }
-
-const SCRIPT_PREFIX: &str = r"<script>
-function doSearch(q){
-  q=q.toLowerCase().trim();
-  var first=null;
-  document.querySelectorAll('.entry').forEach(function(el){
-    var name=el.dataset.name||'';
-    if(!q||name.startsWith(q)){
-      if(!first)first=el;
-    }
-  });
-  if(first){
-    var behavior=q.length<4?'auto':'smooth';
-    first.scrollIntoView({behavior:behavior,block:'start'});
-  }
-}
-";
-
-const SCRIPT_SUFFIX: &str = r"
-document.getElementById('lod-search').addEventListener('input',function(){doSearch(this.value);});
-</script>";
 
 fn fmt_body(s: &str) -> String {
     let s = esc(s).replace("--", "\u{2014}");
@@ -103,48 +84,6 @@ fn render_kw_spans(s: &str) -> String {
     out
 }
 
-const STYLE: &str = r"<style>
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:Georgia,serif;font-size:14px;line-height:1.6;background:#faf8f2;color:#1e1a0e}
-.wrap{display:flex;min-height:100vh}
-.sidebar{width:200px;background:#f0ebe0;border-right:1px solid #d8d0c0;
-  padding:1rem .75rem;flex-shrink:0;position:sticky;top:0;height:100vh;overflow-y:auto}
-.sidebar h2{font-size:.75rem;font-weight:700;color:#7a5418;letter-spacing:.05em;margin-bottom:.6rem}
-.sidebar .event-filter{font-size:.65rem;color:#6a5c48;background:#e8e0d0;padding:.2rem .5rem;border-radius:3px;margin-bottom:.5rem;text-align:center}
-.alpha{display:flex;flex-wrap:wrap;gap:3px;margin-bottom:1rem;justify-content:center}
-.alpha a{display:inline-flex;align-items:center;justify-content:center;width:24px;height:20px;font-size:.72rem;color:#7a5418;
-  border:1px solid #d8d0c0;border-radius:3px;text-decoration:none;background:#faf8f2}
-.alpha a:hover{background:#c8a050;color:#fff;border-color:#c8a050}
-.search-box{width:100%;padding:.3rem .4rem;font-size:.75rem;border:1px solid #d8d0c0;
-  border-radius:4px;background:#fff;margin-bottom:.5rem;font-family:inherit}
-.search-box:focus{outline:none;border-color:#c8a050}
-.content{flex:1;padding:1.5rem 2rem;max-width:860px}
-.letter-section{margin-bottom:2rem}
-.letter-head{font-size:1.4rem;font-weight:700;color:#7a5418;
-  border-bottom:2px solid #d8d0c0;padding-bottom:.2rem;margin-bottom:1rem}
-.entry{margin-bottom:1.1rem;padding-bottom:1rem;border-bottom:1px solid #ece5d8}
-.entry:last-child{border-bottom:none}
-.entry-name{font-size:1rem;font-weight:700;color:#1e1a0e;margin-bottom:.1rem}
-.entry-meta{font-size:.72rem;color:#6a5c48;margin-bottom:.3rem;font-family:monospace}
-.entry-notes{font-size:.7rem;color:#6a5c48;margin-bottom:.3rem;font-style:italic}
-.origin{color:#5a8040;font-style:italic}
-.defs{margin:.2rem 0 .2rem 1rem}
-.def{margin-bottom:.25rem;font-size:.85rem}
-.grammar{color:#1a6860;font-size:.78rem}
-.usage{color:#7a5418;font-weight:600;font-size:.82rem}
-.tags{color:#8a8070;font-size:.75rem}
-em.kw{color:#1a6860;font-style:italic}
-span.br{color:#800000;font-weight:700}
-.used-in{font-size:.72rem;color:#6a5c48;margin-top:.3rem}
-.used-in a{color:#7a5418;text-decoration:none}
-.used-in a:hover{text-decoration:underline}
-@media(max-width:600px){
-  .wrap{flex-direction:column}
-  .sidebar{width:100%;height:auto;position:static}
-  .content{padding:1rem}
-}
-</style>";
-
 fn table_exists(conn: &Connection, table: &str) -> bool {
     conn.query_row(
         "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?1",
@@ -156,8 +95,14 @@ fn table_exists(conn: &Connection, table: &str) -> bool {
 }
 
 pub fn generate_html(conn: &Connection, event_name: Option<&str>) -> rusqlite::Result<String> {
-    let script = [SCRIPT_PREFIX, SCRIPT_SUFFIX].join("");
-    let event_filter_label = event_name.map(|ev| format!("Event: {ev}"));
+    let event_filter_html = event_name
+        .map(|ev| {
+            format!(
+                "<div class=\"event-filter\">{}</div>\n",
+                esc(&format!("Event: {ev}"))
+            )
+        })
+        .unwrap_or_default();
 
     let has_connect_authors = table_exists(conn, "connect_authors");
     let source_expr = if has_connect_authors {
@@ -312,23 +257,10 @@ pub fn generate_html(conn: &Connection, event_name: Option<&str>) -> rusqlite::R
         Some(ev) => format!("LOD — {}", esc(ev)),
         None => "Loglan Online Dictionary".to_string(),
     };
-    html.push_str("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"UTF-8\">\n");
-    html.push_str("<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n");
-    let _ = writeln!(html, "<title>{title}</title>");
-    html.push_str(STYLE);
-    html.push_str("</head>\n<body>\n<div class=\"wrap\">\n<nav class=\"sidebar\">\n");
-    html.push_str("<h2>LOD</h2>\n");
-    if let Some(ref label) = event_filter_label {
-        let _ = writeln!(html, "<div class=\"event-filter\">{}</div>", esc(label));
-    }
-    html.push_str(
-        "<input id=\"lod-search\" class=\"search-box\" type=\"text\" placeholder=\"Search…\">\n",
-    );
-    html.push_str("<div class=\"alpha\">\n");
+    let mut alpha_links = String::with_capacity(letters.len() * 24);
     for c in &letters {
-        let _ = writeln!(html, "<a href=\"#L{c}\">{c}</a>");
+        let _ = writeln!(alpha_links, "<a href=\"#L{c}\">{c}</a>");
     }
-    html.push_str("</div>\n</nav>\n<main class=\"content\">\n");
 
     let empty_strs: Vec<String> = Vec::new();
     let empty_defs: Vec<DefRow> = Vec::new();
@@ -363,12 +295,7 @@ pub fn generate_html(conn: &Connection, event_name: Option<&str>) -> rusqlite::R
         );
         let _ = write!(html, "<div class=\"entry-name\">{}", esc(&w.name));
         for a in affixes {
-            let _ = write!(
-                html,
-                " <span style=\"font-size:.7rem;color:#5a8040;\
-                 border:1px solid #5a8040;border-radius:2px;padding:0 3px\">{}</span>",
-                esc(a)
-            );
+            let _ = write!(html, " <span class=\"affix\">{}</span>", esc(a));
         }
         html.push_str("</div>\n");
 
@@ -458,10 +385,11 @@ pub fn generate_html(conn: &Connection, event_name: Option<&str>) -> rusqlite::R
     if cur_letter != '\0' {
         html.push_str("</div></div>\n");
     }
-    html.push_str("</main>\n</div>\n");
-    html.push_str(&script);
-    html.push_str("\n</body>\n</html>\n");
-    Ok(html)
+    Ok(TEMPLATE
+        .replace("{{TITLE}}", &title)
+        .replace("{{EVENT_FILTER}}", &event_filter_html)
+        .replace("{{ALPHA_LINKS}}", &alpha_links)
+        .replace("{{ENTRIES}}", &html))
 }
 
 #[inline]

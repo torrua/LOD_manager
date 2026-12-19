@@ -61,6 +61,7 @@
       <col class="col-initials" />
       <col class="col-name" />
       <col class="col-notes" />
+      <col class="col-author-words" />
       {#if !app.readonly}<col class="col-acts" />{/if}
     </colgroup>
     <thead>
@@ -68,6 +69,7 @@
         <th class="col-initials">{t('authors.colInitials')}</th>
         <th class="col-name">{t('authors.colFullName')}</th>
         <th class="col-notes">{t('authors.colNotes')}</th>
+        <th class="col-author-words" style="text-align:right">{t('authors.colWords')}</th>
         {#if !app.readonly}<th class="col-acts"></th>{/if}
       </tr>
     </thead>
@@ -75,7 +77,7 @@
       {#each app.authors as a}
         {#if editing === a.id}
           <tr>
-            <td colspan={app.readonly ? 3 : 4}>
+            <td colspan={app.readonly ? 4 : 5}>
               {@render authorForm(t('authors.editTitle', { name: a.initials }))}
             </td>
           </tr>
@@ -84,6 +86,9 @@
             <td class="col-initials"><span class="td-name">{a.initials}</span></td>
             <td class="col-name"><span class="td-sub">{a.full_name || '—'}</span></td>
             <td class="col-notes"><span class="td-sub td-notes">{a.notes || ''}</span></td>
+            <td class="col-author-words" style="text-align:right">
+              <span class="td-sub">{a.word_count}</span>
+            </td>
             {#if !app.readonly}
               <td class="col-acts">
                 <div class="row-acts edit-only">
@@ -139,8 +144,8 @@
         placeholder={t('authors.notesPh')}></textarea>
     </div>
     <div class="form-actions">
-      <button class="btn btn-g btn-sm" onclick={submit}>{t('common.save')}</button>
-      <button class="btn btn-sm" onclick={cancel}>{t('common.cancel')}</button>
+      <button class="btn btn-g btn-sm btn-keycap" onclick={submit}>{t('common.save')}</button>
+      <button class="btn btn-sm btn-keycap" onclick={cancel}>{t('common.cancel')}</button>
     </div>
   </div>
 {/snippet}
@@ -160,6 +165,10 @@
   }
   .col-notes {
     width: auto;
+  }
+  .col-author-words {
+    width: 68px;
+    font-variant-numeric: tabular-nums;
   }
   .col-acts {
     width: 56px;
@@ -184,6 +193,9 @@
     }
     .col-name {
       width: 34%;
+    }
+    .col-author-words {
+      width: 50px;
     }
     .col-acts {
       width: 48px;

@@ -91,9 +91,82 @@
   let defInitial = $state({ grammar: '', usage: '', body: '', tags: '', language: 'en' });
   let defForm = $state({ grammar: '', usage: '', body: '', tags: '', language: 'en' });
   let confirmDel = $state(false);
-  let usedInOpen = $state(true);
+  let defsOpen = $state(true);
+  let usedInOpen = $state(false);
   let parentsOpen = $state(true);
   let childrenOpen = $state(true);
+  let localDefLangs = $state<string[]>([]);
+  let langMenuOpen = $state(false);
+
+  function normLang(l: string | null | undefined): string {
+    return l?.trim().toLowerCase() || 'en';
+  }
+
+  $effect(() => {
+    void word.id;
+    defsOpen = app.prefs.defOpenDefs;
+    usedInOpen = app.prefs.defOpenUsedIn;
+    parentsOpen = app.prefs.defOpenParents;
+    childrenOpen = app.prefs.defOpenChildren;
+    localDefLangs = [...app.prefs.defLangs];
+    langMenuOpen = false;
+  });
+
+  const availableLangs = $derived.by(() => {
+    const set = new Set<string>();
+    for (const d of word.definitions) {
+      set.add(normLang(d.language));
+    }
+    return [...set].sort();
+  });
+
+  const langFilterState = $derived.by(() => {
+    if (availableLangs.length === 0) {
+      return { effective: [] as string[], fallback: false };
+    }
+    if (localDefLangs.length === 0) {
+      return { effective: [] as string[], fallback: false };
+    }
+    const matched = localDefLangs.filter((l) => availableLangs.includes(l));
+    if (matched.length === 0) {
+      return { effective: [] as string[], fallback: true };
+    }
+    return { effective: matched, fallback: false };
+  });
+
+  const visibleDefs = $derived(
+    langFilterState.effective.length === 0
+      ? word.definitions
+      : word.definitions.filter((d) => langFilterState.effective.includes(normLang(d.language)))
+  );
+
+  const groupedDefs = $derived.by(() => {
+    const map = new Map<string, Definition[]>();
+    for (const d of visibleDefs) {
+      const code = normLang(d.language);
+      const arr = map.get(code);
+      if (arr) arr.push(d);
+      else map.set(code, [d]);
+    }
+    return [...map.entries()];
+  });
+
+  const singleExplicitLang = $derived(
+    app.prefs.defLangs.length === 1 &&
+      !langFilterState.fallback &&
+      localDefLangs.length === 1 &&
+      localDefLangs[0] === app.prefs.defLangs[0]
+  );
+
+  const showHeaderLangControls = $derived(availableLangs.length > 0 && !singleExplicitLang);
+
+  function toggleLocalDefLang(code: string) {
+    if (localDefLangs.includes(code)) {
+      localDefLangs = localDefLangs.filter((l) => l !== code);
+    } else {
+      localDefLangs = [...localDefLangs, code];
+    }
+  }
   let activeTooltip = $state<{ content: string; x: number; y: number } | null>(null);
 
   function handleTooltipClick(e: MouseEvent | KeyboardEvent, content: string) {
@@ -141,9 +214,14 @@
   }
   function startNewDef() {
     if (app.readonly) return;
+    defsOpen = true;
     newDef = true;
     editingDef = null;
-    const init = { grammar: '', usage: '', body: '', tags: '', language: 'en' };
+    const defaultLang =
+      langFilterState.effective.length === 1
+        ? (langFilterState.effective[0] ?? 'en')
+        : (app.prefs.defLangs[0] ?? 'en');
+    const init = { grammar: '', usage: '', body: '', tags: '', language: defaultLang };
     defInitial = { ...init };
     defForm = { ...init };
   }
@@ -153,6 +231,7 @@
   }
   async function submitDef() {
     if (!defForm.body.trim()) return;
+    const savedLang = normLang(defForm.language);
     await saveDef(editingDef, word.id, {
       grammar: defForm.grammar || null,
       usage: defForm.usage || null,
@@ -160,6 +239,9 @@
       tags: defForm.tags || null,
       language: defForm.language.trim() || null,
     });
+    if (localDefLangs.length > 0 && !localDefLangs.includes(savedLang)) {
+      localDefLangs = [...localDefLangs, savedLang];
+    }
     editingDef = null;
     newDef = false;
   }
@@ -230,7 +312,7 @@
     {/if}
     <div class="wd-acts edit-fade" aria-hidden={app.readonly}>
       <button
-        class="btn btn-ic btn-au"
+        class="btn btn-ic btn-keycap"
         title={t('word.edit')}
         disabled={app.readonly}
         onclick={() => {
@@ -241,7 +323,7 @@
         <Icon name="edit" size={app.currentPlatform === 'android' ? 18 : 16} />
       </button>
       <button
-        class="btn btn-ic btn-r"
+        class="btn btn-ic btn-keycap btn-r"
         title={t('word.delete')}
         disabled={app.readonly}
         onclick={() => (confirmDel = true)}
@@ -264,106 +346,185 @@
   {/if}
 
   <!-- ── ORIGINS ────────────────────────────────────────────────── -->
-  {#if word.origin || word.origin_x}
+  {#if (word.origin || word.origin_x) && app.prefs.visibleMeta.includes('origin')}
     <div class="origin-box">
-      <div class="sec-title">{t('word.origins')}</div>
+      <div class="mc-lbl">{t('word.origins')}</div>
       <div class="origin-text">{word.origin || ''}{word.origin_x ? ` = ${word.origin_x}` : ''}</div>
     </div>
   {/if}
 
   <!-- ── DEFINITIONS ───────────────────────────────────────────── -->
   <!-- sec-row: symmetric padding so + Add button has equal space top/bottom from divider line -->
-  <div class="sec-row">
-    <span class="sec-title">{t('word.definitions')}</span>
-    <button
-      class="btn btn-g btn-sm edit-fade"
-      aria-hidden={app.readonly}
-      disabled={app.readonly}
-      onclick={startNewDef}
-    >
-      {t('word.addDef')}
+  <div class="sec-row no-rule sec-row-defs">
+    <button class="sec-toggle sec-toggle-defs" onclick={() => (defsOpen = !defsOpen)}>
+      <span class="sec-title">{t('word.definitions')}</span>
     </button>
+    {#if showHeaderLangControls}
+      {#if availableLangs.length <= 3}
+        <div class="def-lang-bar" role="group" aria-label={t('tools.set.defLangs')}>
+          {#each availableLangs as code}
+            {@const isOn = localDefLangs.length === 0 || langFilterState.effective.includes(code)}
+            <button
+              type="button"
+              class="def-lang-btn"
+              class:on={isOn}
+              aria-pressed={isOn}
+              onclick={() => toggleLocalDefLang(code)}
+            >
+              {code.toUpperCase()}
+            </button>
+          {/each}
+        </div>
+      {:else}
+        <div class="def-lang-drop">
+          <button
+            type="button"
+            class="def-lang-btn on"
+            aria-haspopup="true"
+            aria-expanded={langMenuOpen}
+            onclick={() => (langMenuOpen = !langMenuOpen)}
+          >
+            {langFilterState.effective.length === 0
+              ? t('tools.set.defLangsAll')
+              : langFilterState.effective.map((l) => l.toUpperCase()).join(', ')} ▾
+          </button>
+          {#if langMenuOpen}
+            <button
+              type="button"
+              class="def-lang-backdrop"
+              aria-label={t('app.close')}
+              onclick={() => (langMenuOpen = false)}
+            ></button>
+            <div class="def-lang-menu" role="group" aria-label={t('tools.set.defLangs')}>
+              {#each availableLangs as code}
+                {@const isOn =
+                  localDefLangs.length === 0 || langFilterState.effective.includes(code)}
+                <button
+                  type="button"
+                  class="def-lang-opt"
+                  class:on={isOn}
+                  aria-pressed={isOn}
+                  onclick={() => toggleLocalDefLang(code)}
+                >
+                  {code.toUpperCase()}
+                </button>
+              {/each}
+            </div>
+          {/if}
+        </div>
+      {/if}
+    {/if}
+    <button
+      type="button"
+      class="sec-tail-toggle"
+      onclick={() => (defsOpen = !defsOpen)}
+      aria-label={t('word.definitions')}
+      title={visibleDefs.length !== word.definitions.length
+        ? `${visibleDefs.length} / ${word.definitions.length}`
+        : undefined}
+    >
+      <span class="sec-cnt">{visibleDefs.length}</span>
+      <span class="sec-arrow" class:open={defsOpen}>›</span>
+    </button>
+    {#if !app.readonly}
+      <button class="btn btn-g btn-sm btn-keycap def-add-btn" onclick={startNewDef}>
+        {t('word.addDef')}
+      </button>
+    {/if}
   </div>
 
-  <ol class="def-list">
-    {#each word.definitions as d}
-      {#if editingDef === d.id}
-        <li class="def-item def-form">{@render defEditor()}</li>
-      {:else}
-        <li class="def-item">
-          <div class="def-head">
-            {#if d.language}
-              <span class="def-lang" title={t('word.defLangTitle')}>{d.language}</span>
-            {/if}
-            {#if d.usage}
-              {@const tip = app.prefs.showTooltips ? usageTip(d.usage) : null}
-              <span
-                class="def-usage"
-                class:has-tip={!!tip}
-                title={tip ?? undefined}
-                role="button"
-                tabindex="0"
-                onclick={(e) => handleTooltipClick(e, tip || '')}
-                onkeydown={(e) => e.key === 'Enter' && handleTooltipClick(e, tip || '')}
-              >
-                {d.usage.replace('%', word.name)}
-              </span>
-            {/if}
-            {#if d.grammar}
-              {@const tip = app.prefs.showTooltips ? grammarTip(d.grammar) : null}
-              <span
-                class="def-grammar"
-                class:has-tip={!!tip}
-                title={tip ?? undefined}
-                role="button"
-                tabindex="0"
-                onclick={(e) => handleTooltipClick(e, tip || '')}
-                onkeydown={(e) => e.key === 'Enter' && handleTooltipClick(e, tip || '')}
-              >
-                ({d.grammar})
-              </span>
-            {/if}
-            {#if d.tags}
-              {@const tip = app.prefs.showTooltips ? tagsTip(d.tags) : null}
-              <span
-                class="def-tags"
-                class:has-tip={!!tip}
-                title={tip ?? undefined}
-                role="button"
-                tabindex="0"
-                onclick={(e) => handleTooltipClick(e, tip || '')}
-                onkeydown={(e) => e.key === 'Enter' && handleTooltipClick(e, tip || '')}
-              >
-                [{d.tags}]
-              </span>
-            {/if}
-            <div class="def-acts edit-fade" aria-hidden={app.readonly}>
-              <button
-                class="btn btn-ic btn-ghost"
-                disabled={app.readonly}
-                onclick={() => startEditDef(d)}
-              >
-                <Icon name="edit" size={app.currentPlatform === 'android' ? 18 : 16} />
-              </button>
-              <button
-                class="btn btn-ic btn-ghost btn-r"
-                disabled={app.readonly}
-                onclick={() => deleteDef(d.id, word.id)}
-              >
-                <Icon name="delete" size={app.currentPlatform === 'android' ? 18 : 16} />
-              </button>
-            </div>
-          </div>
-          <!-- svelte-ignore a11y_no_static_element_interactions -->
-          <div class="def-body" onclick={handleXref} onkeydown={handleXref}>
-            <!-- eslint-disable-next-line svelte/no-at-html-tags -->
-            {@html renderBody(d.body)}
-          </div>
-        </li>
-      {/if}
-    {/each}
-    {#if newDef}<li class="def-item def-form">{@render defEditor()}</li>{/if}
-  </ol>
+  {#snippet defItemRow(d: Definition)}
+    <li class="def-item">
+      <div class="def-head">
+        {#if d.usage}
+          {@const tip = app.prefs.showTooltips ? usageTip(d.usage) : null}
+          <span
+            class="def-usage"
+            class:has-tip={!!tip}
+            title={tip ?? undefined}
+            role="button"
+            tabindex="0"
+            onclick={(e) => handleTooltipClick(e, tip || '')}
+            onkeydown={(e) => e.key === 'Enter' && handleTooltipClick(e, tip || '')}
+          >
+            {d.usage.replace('%', word.name)}
+          </span>
+        {/if}
+        {#if d.grammar}
+          {@const tip = app.prefs.showTooltips ? grammarTip(d.grammar) : null}
+          <span
+            class="def-grammar"
+            class:has-tip={!!tip}
+            title={tip ?? undefined}
+            role="button"
+            tabindex="0"
+            onclick={(e) => handleTooltipClick(e, tip || '')}
+            onkeydown={(e) => e.key === 'Enter' && handleTooltipClick(e, tip || '')}
+          >
+            ({d.grammar})
+          </span>
+        {/if}
+        {#if d.tags}
+          {@const tip = app.prefs.showTooltips ? tagsTip(d.tags) : null}
+          <span
+            class="def-tags"
+            class:has-tip={!!tip}
+            title={tip ?? undefined}
+            role="button"
+            tabindex="0"
+            onclick={(e) => handleTooltipClick(e, tip || '')}
+            onkeydown={(e) => e.key === 'Enter' && handleTooltipClick(e, tip || '')}
+          >
+            [{d.tags}]
+          </span>
+        {/if}
+        <div class="def-acts edit-fade" aria-hidden={app.readonly}>
+          <button
+            class="btn btn-ic btn-keycap"
+            disabled={app.readonly}
+            onclick={() => startEditDef(d)}
+          >
+            <Icon name="edit" size={app.currentPlatform === 'android' ? 18 : 16} />
+          </button>
+          <button
+            class="btn btn-ic btn-keycap btn-r"
+            disabled={app.readonly}
+            onclick={() => deleteDef(d.id, word.id)}
+          >
+            <Icon name="delete" size={app.currentPlatform === 'android' ? 18 : 16} />
+          </button>
+        </div>
+      </div>
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div class="def-body" onclick={handleXref} onkeydown={handleXref}>
+        <!-- eslint-disable-next-line svelte/no-at-html-tags -->
+        {@html renderBody(d.body)}
+      </div>
+    </li>
+  {/snippet}
+
+  {#if editingDef !== null || newDef}
+    <div class="def-form-wrap">{@render defEditor()}</div>
+  {:else if defsOpen}
+    {#if groupedDefs.length > 1}
+      {#each groupedDefs as [langCode, defs]}
+        <div class="def-lang-group">
+          <div class="def-lang-group-hdr">{langCode.toUpperCase()}</div>
+          <ol class="def-list">
+            {#each defs as d}
+              {@render defItemRow(d)}
+            {/each}
+          </ol>
+        </div>
+      {/each}
+    {:else}
+      <ol class="def-list">
+        {#each visibleDefs as d}
+          {@render defItemRow(d)}
+        {/each}
+      </ol>
+    {/if}
+  {/if}
 
   <!-- ── NOTES ──────────────────────────────────────────────────── -->
   {#if word.notes}
@@ -433,9 +594,7 @@
 
   <!-- Tooltip для Android -->
   {#if activeTooltip && app.currentPlatform === 'android'}
-    <!-- svelte-ignore a11y_click_events_have_key_events -->
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="tooltip-backdrop" onclick={closeTooltip}></div>
+    <div class="tooltip-backdrop" role="presentation" onclick={closeTooltip}></div>
     <div
       class="tooltip-popup"
       role="dialog"
@@ -470,9 +629,11 @@
       <div class="modal-title">{t('word.deleteTitle', { name: word.name })}</div>
       <p class="modal-body">{t('word.deleteBody')}</p>
       <div class="modal-actions">
-        <button class="btn" onclick={() => (confirmDel = false)}>{t('common.cancel')}</button>
+        <button class="btn btn-keycap" onclick={() => (confirmDel = false)}>
+          {t('common.cancel')}
+        </button>
         <button
-          class="btn btn-r"
+          class="btn btn-r btn-keycap"
           onclick={() => {
             confirmDel = false;
             deleteWord(word.id);
@@ -543,8 +704,8 @@
         rows="3"></textarea>
     </div>
     <div style="display:flex;gap:.4rem">
-      <button class="btn btn-g btn-sm" onclick={submitDef}>{t('common.save')}</button>
-      <button class="btn btn-sm" onclick={cancelDef}>{t('common.cancel')}</button>
+      <button class="btn btn-g btn-sm btn-keycap" onclick={submitDef}>{t('common.save')}</button>
+      <button class="btn btn-sm btn-keycap" onclick={cancelDef}>{t('common.cancel')}</button>
     </div>
   </div>
 {/snippet}
@@ -562,7 +723,7 @@
   .wd-head {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--gap-sm);
     flex-wrap: wrap;
     margin-bottom: 0.65rem;
   }
@@ -572,10 +733,11 @@
     color: var(--text);
     font-style: italic;
     line-height: 1.2;
+    padding-left: var(--sp-4);
   }
   .wd-badges {
     display: flex;
-    gap: 0.28rem;
+    gap: var(--gap-xs);
     flex-wrap: wrap;
     align-items: center;
     flex: 1;
@@ -583,7 +745,7 @@
   }
   .wd-acts {
     display: flex;
-    gap: 0.25rem;
+    gap: var(--gap-xs);
     margin-left: auto;
     flex-shrink: 0;
   }
@@ -592,22 +754,32 @@
   .meta-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.28rem;
-    margin-bottom: 0.45rem;
+    gap: var(--sp-2);
+    margin-bottom: var(--sp-2);
   }
   .meta-chip {
     display: inline-flex;
     flex-direction: column;
-    gap: 0.08rem;
+    gap: 0.14rem;
     background: var(--surf2);
     border: 1px solid var(--border);
     border-radius: var(--r-md);
-    padding: 0.25rem 0.52rem;
-    min-width: 0;
+    padding: 0.36rem 0.68rem;
+    min-width: 4.5rem;
     max-width: 100%;
   }
-  /* mc-lbl and mc-val are global classes from App.svelte */
+  @media (max-width: 640px) {
+    .meta-chip {
+      display: flex;
+      flex: 1 1 auto;
+      min-width: 0;
+      padding: 0.34rem 0.55rem;
+    }
+  }
   .meta-chip :global(.mc-val) {
+    display: block;
+    text-align: left;
+    width: 100%;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -615,15 +787,15 @@
 
   /* ── Origins ── */
   .origin-box {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-xs);
     background: var(--surf2);
     border: 1px solid var(--border);
     border-left: 2px solid var(--border3);
     border-radius: var(--r-md);
-    padding: 0.5rem 0.85rem;
-    margin-bottom: 0;
-  }
-  .origin-box .sec-title {
-    margin-bottom: 0.2rem;
+    padding: var(--sp-2) var(--sp-3);
+    margin-bottom: var(--sp-1);
   }
   .origin-text {
     font-size: var(--fs-sm);
@@ -634,13 +806,19 @@
 
   /* ── Definitions ── */
   /* sec-row is global: symmetric padding keeps button away from border line */
+  .def-form-wrap {
+    margin-top: var(--sp-1);
+    margin-bottom: var(--sp-1);
+  }
   .def-list {
-    list-style: decimal;
-    padding-left: 1.75rem;
-    margin-top: 0.15rem;
+    list-style: none;
+    counter-reset: def-idx;
+    padding-left: var(--sp-2);
+    margin: 0 0 var(--sp-1);
   }
   .def-item {
-    padding: 0.3rem 0 0.35rem 0.2rem;
+    counter-increment: def-idx;
+    padding: var(--sp-1) 0 var(--sp-2);
     border-bottom: 1px solid var(--border);
   }
   .def-item:last-child {
@@ -650,20 +828,17 @@
   .def-head {
     display: flex;
     align-items: center;
-    gap: 0.28rem;
+    gap: var(--sp-1);
     flex-wrap: wrap;
-    margin-bottom: 0.12rem;
-    min-height: 26px; /* match btn-ic height */
+    padding-left: 0;
+    margin-bottom: var(--sp-1);
+    min-height: calc(var(--kc-hdr-h) + 2px); /* match btn-ic.btn-keycap height + 2px shadow */
   }
-  .def-lang {
-    font-size: var(--fs-xs);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--text3);
-    border: 1px solid var(--border);
-    border-radius: 3px;
-    padding: 0 0.25rem;
-    line-height: 1.35;
+  .def-head::before {
+    content: counter(def-idx) '.';
+    color: var(--text2);
+    font-variant-numeric: tabular-nums;
+    margin-right: 2px;
   }
   .def-usage {
     font-size: var(--fs-sm);
@@ -687,9 +862,9 @@
   .def-acts {
     margin-left: auto;
     display: flex;
-    gap: 0.25rem;
+    gap: var(--sp-1);
     opacity: 0;
-    transition: opacity 140ms;
+    transition: opacity var(--tr-fast);
     flex-shrink: 0;
   }
   .def-item:hover .def-acts {
@@ -705,11 +880,8 @@
     font-size: var(--fs-base);
     color: var(--text);
     line-height: 1.65;
-  }
-  .def-form {
-    list-style: none;
-    margin-left: -1.75rem;
-    padding: 0.4rem 0.2rem;
+    padding-left: 0;
+    margin-left: 0;
   }
   .def-editor {
     background: var(--surf2);
@@ -722,28 +894,32 @@
   .notes-text {
     font-size: var(--fs-base);
     color: var(--text2);
-    padding: 0.4rem 0.52rem;
+    padding: var(--sp-2) var(--sp-3);
     background: var(--surf2);
     border-radius: var(--r-md);
-    margin-top: 0.35rem;
+    margin: var(--sp-1) 0;
     line-height: 1.65;
   }
   .used-in {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.25rem;
-    margin-top: 0.35rem;
+    gap: var(--gap-xs);
+    margin: var(--sp-1) 0;
+    padding-left: var(--sp-2);
   }
   .ui-word {
     padding: 3px 8px;
     border-radius: var(--r-sm);
     font-size: var(--fs-xs);
-    font-family: 'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace;
+    font-family: var(--font-mono);
     cursor: pointer;
     background: var(--surf2);
     border: 1px solid var(--border);
     color: var(--text2);
-    transition: all 140ms;
+    transition:
+      background var(--tr-fast),
+      border-color var(--tr-fast),
+      color var(--tr-fast);
     -webkit-tap-highlight-color: transparent;
   }
   .ui-word:hover {
@@ -763,13 +939,134 @@
     filter: brightness(1.15);
   }
 
-  /* ── Used In collapsible header ── */
-  /* sec-row is global; toggle button fills it */
+  /* ── Section accordion headers (unified 4px rhythm) ── */
+  .sec-row-defs {
+    gap: var(--sp-2);
+  }
+  .def-add-btn {
+    flex-shrink: 0;
+    white-space: nowrap;
+    height: var(--kc-hdr-h);
+    margin: 0;
+  }
+  .sec-toggle-defs {
+    flex: 1;
+  }
+  .sec-tail-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--gap-sm);
+    flex-shrink: 0;
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+    font: inherit;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .def-lang-bar {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-1);
+    flex-shrink: 0;
+  }
+  .def-lang-drop {
+    position: relative;
+    flex-shrink: 0;
+  }
+  .def-lang-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 20px;
+    font-family: inherit;
+    font-size: var(--fs-label);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    padding: 0 6px;
+    border-radius: var(--r-sm);
+    background: var(--surf2);
+    color: var(--text3);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    line-height: 1;
+    transition:
+      background var(--tr-fast),
+      border-color var(--tr-fast),
+      color var(--tr-fast);
+  }
+  .def-lang-btn:hover {
+    color: var(--text);
+    border-color: var(--border2);
+  }
+  .def-lang-btn.on {
+    color: var(--gold);
+    background: var(--gold-g);
+    border-color: var(--gold-d);
+  }
+  .def-lang-btn:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+  .def-lang-backdrop {
+    position: fixed;
+    inset: 0;
+    background: transparent;
+    border: none;
+    padding: 0;
+    z-index: 40;
+    cursor: default;
+  }
+  .def-lang-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 4px);
+    min-width: 72px;
+    background: var(--surf);
+    border: 1px solid var(--border2);
+    border-radius: var(--r-md);
+    box-shadow: 0 6px 18px var(--shd-lg);
+    padding: 0.2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    z-index: 41;
+  }
+  .def-lang-opt {
+    font-family: inherit;
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    text-align: left;
+    padding: 0.28rem 0.5rem;
+    border: none;
+    border-radius: var(--r-sm);
+    background: transparent;
+    color: var(--text2);
+    cursor: pointer;
+  }
+  .def-lang-opt:hover {
+    background: var(--sb-hover);
+  }
+  .def-lang-opt.on {
+    color: var(--gold);
+    background: var(--gold-g);
+  }
+  .def-lang-group + .def-lang-group {
+    margin-top: 0.5rem;
+  }
+  .def-lang-group-hdr {
+    font-size: var(--fs-label);
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    color: var(--text3);
+    margin: 0.2rem 0 0.1rem;
+  }
   .sec-toggle {
     display: flex;
     align-items: center;
-    gap: 0.35rem;
-    width: 100%;
+    gap: var(--gap-sm);
+    flex: 1;
+    min-width: 0;
     background: none;
     border: none;
     padding: 0;
@@ -781,17 +1078,25 @@
   .sec-toggle:hover .sec-title {
     opacity: 0.75;
   }
-  /* extend the divider line after the arrow */
+  /* divider line between title and right-aligned count + arrow */
   .sec-toggle::after {
     content: '';
     flex: 1;
     height: 1px;
     background: var(--border);
+    order: 1;
   }
   .sec-cnt {
+    order: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 20px;
+    min-width: 20px;
     font-size: var(--fs-label);
     font-weight: 700;
-    padding: 2px 6px;
+    line-height: 1;
+    padding: 0 6px;
     border-radius: var(--r-sm);
     background: var(--surf2);
     color: var(--text2);
@@ -799,6 +1104,7 @@
     flex-shrink: 0;
   }
   .sec-arrow {
+    order: 3;
     font-size: var(--fs-md);
     color: var(--text3);
     flex-shrink: 0;

@@ -1,7 +1,17 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
+  import CustomSelect from './CustomSelect.svelte';
   import { app, saveWord } from '../store.svelte';
   import { t as tr } from '../i18n/index.svelte';
+
+  const typeOptions = $derived([
+    { value: '', label: tr('wordForm.none') },
+    ...app.types.map((tp) => ({ value: tp.name, label: tp.name })),
+  ]);
+  const eventOptions = $derived([
+    { value: '', label: tr('wordForm.none') },
+    ...app.events.map((e) => ({ value: e.name, label: e.name })),
+  ]);
 
   const w = app.curWord;
   const initial = {
@@ -124,17 +134,14 @@
     </div>
     <div class="fg">
       <label for="wf-type">{tr('wordForm.type')}</label>
-      <select
+      <CustomSelect
         id="wf-type"
-        class="fsel"
-        class:dirty={form.type_name !== initial.type_name}
-        bind:value={form.type_name}
-      >
-        <option value="">{tr('wordForm.none')}</option>
-        {#each app.types as tp}
-          <option value={tp.name}>{tp.name}</option>
-        {/each}
-      </select>
+        value={form.type_name}
+        options={typeOptions}
+        dirty={form.type_name !== initial.type_name}
+        ariaLabel={tr('wordForm.type')}
+        onChange={(v) => (form.type_name = v)}
+      />
     </div>
   </div>
 
@@ -190,27 +197,25 @@
   <div class="form-row fr-2">
     <div class="fg">
       <label for="wf-evstart">{tr('wordForm.eventStart')}</label>
-      <select
+      <CustomSelect
         id="wf-evstart"
-        class="fsel"
-        class:dirty={form.event_start !== initial.event_start}
-        bind:value={form.event_start}
-      >
-        <option value="">{tr('wordForm.none')}</option>
-        {#each app.events as e}<option value={e.name}>{e.name}</option>{/each}
-      </select>
+        value={form.event_start}
+        options={eventOptions}
+        dirty={form.event_start !== initial.event_start}
+        ariaLabel={tr('wordForm.eventStart')}
+        onChange={(v) => (form.event_start = v)}
+      />
     </div>
     <div class="fg">
       <label for="wf-evend">{tr('wordForm.eventEnd')}</label>
-      <select
+      <CustomSelect
         id="wf-evend"
-        class="fsel"
-        class:dirty={form.event_end !== initial.event_end}
-        bind:value={form.event_end}
-      >
-        <option value="">{tr('wordForm.none')}</option>
-        {#each app.events as e}<option value={e.name}>{e.name}</option>{/each}
-      </select>
+        value={form.event_end}
+        options={eventOptions}
+        dirty={form.event_end !== initial.event_end}
+        ariaLabel={tr('wordForm.eventEnd')}
+        onChange={(v) => (form.event_end = v)}
+      />
     </div>
   </div>
 
@@ -305,10 +310,10 @@
   </div>
 
   <div class="form-actions">
-    <button class="btn btn-g" onclick={submit} disabled={saving}>
+    <button class="btn btn-g btn-keycap" onclick={submit} disabled={saving}>
       {saving ? tr('wordForm.saving') : w ? tr('wordForm.saveChanges') : tr('wordForm.createWord')}
     </button>
-    <button class="btn" onclick={cancel}>{tr('common.cancel')}</button>
+    <button class="btn btn-keycap" onclick={cancel}>{tr('common.cancel')}</button>
   </div>
 </div>
 
@@ -354,11 +359,11 @@
     flex-wrap: wrap;
     gap: 0.22rem;
     align-items: center;
-    min-height: 28px; /* same height as .fi */
-    padding: 0.2rem 0.3rem;
+    min-height: 2.1rem; /* same height as .fi / CustomSelect */
+    padding: 0.25rem 0.35rem 0.25rem 0.55rem;
     background: var(--inp-bg);
     border: 1px solid var(--inp-border);
-    border-radius: 4px;
+    border-radius: var(--r-lg);
     transition: border-color 140ms;
   }
   .tag-field.dirty {
@@ -401,7 +406,10 @@
     color: var(--text3);
     cursor: pointer;
     font-family: inherit;
-    transition: all 120ms;
+    transition:
+      background var(--tr-fast),
+      border-color var(--tr-fast),
+      color var(--tr-fast);
     flex-shrink: 0;
   }
   .btn-add:hover {

@@ -141,3 +141,21 @@
 ## Архитектура и интеграция с API
 
 - [ ] **Гибридный режим работы с удалённым API (`Local DB` / `Remote API` + синхронизация)**: добавить в [tauriBridge.ts](file:///c:/Users/User/OneDrive/JS/LOD%20Manager/src/lib/tauriBridge.ts) опциональный HTTP-адаптер к `loglan_api` / `loglan_bot` API для совместного редактирования серверной БД и обновления локального `export.db` с сервера без отказа от офлайн-поиска SQLite/FTS5.
+
+---
+
+## Идеи / Бэклог (из ревизии LOGLA)
+
+- [x] **Анализ покрытия словаря и частотная надстройка для учебных карточек (`loglan_anki/metrics/`, идея `loglan_lexer`)**:
+  - Реализована **независимая от `loglan_core` БД `data/metrics.db`** (`metric_sources`, `key_metrics`, `word_metrics`) на естественных ключах `(key_word, key_language)` и `(word_name, word_type)` — устойчива к переиндексации `word.id` / `key.id`.
+  - Коллекторы (`wordfreq_en`, `lod_graph` по `connect_words`, `lod_eaton_rank`, `lod_match`) хранят только `raw_value` без нулевых штрафов за отсутствующие данные; агрегатор (`profiles/anki_core_v1.json`) взвешивает определения по `position` и `usage` (отсеивая вторичные конверсии вроде `fu prano` от основного понятия `satci`), демпфирует английские служебные ключи и поддерживает `--sort metric --limit N` в `loglan_anki`.
+  - Дальнейшее развитие (опционально): добавить коллектор по корпусу `www.loglan.org` (`DataForNotebook`), русскую частотность (`wordfreq_ru`) и POS-снятие омонимии (`nltk.corpus.wordnet`).
+- [ ] **Синтез речи для логлана / TTS (идея `loglan_voice`)**:
+  - Детерминированный G2P-конвертер `Loglan → IPA` (на базе правил слогоделения из `loglan_core`, с расстановкой ударений `ˈ`).
+  - Озвучка по чистому IPA через локальные движки (`Kokoro-82M`, `Piper`, `eSpeak NG` для фонетической проверки) или облачный SSML `<phoneme alphabet="ipa">` (`Azure AI Speech` / `Amazon Polly`), с постобработкой в `ffmpeg` (`.opus` для `loglan_bot`, `.mp3` для веба/Anki).
+- [ ] **Полуавтоматический подбор и лемматизация русских ключей (идея `translator`)**:
+  - Для русских определений/ключей (`language="ru"`) использовать лемматизацию (`pymorphy3`) и внешние источники/LLM по [TRANSLATION_RU_SPEC.md](file:///c:/Users/User/OneDrive/JS/LOD%20Manager/TRANSLATION_RU_SPEC.md) для нормализации форм слов перед записью в таблицу `keys`.
+- [ ] **Расширение HTML-экспорта в `LOD Manager` (идея `loglan_generator`)**:
+  - Добавить в [export.rs](file:///c:/Users/User/OneDrive/JS/LOD%20Manager/src-tauri/src/export.rs) генерацию обратного раздела **English → Loglan** (по таблице `keys`), алфавитный индекс (`A, B, C…`), компактный режим (`ultra`) и шапку с метаданными релиза (`Database`, `LexEvent`, дата генерации).
+- [ ] **Карточки метаданных с векторным вырезом под заголовок ([NotchedCard.svelte](file:///c:/Users/User/OneDrive/JS/LOD%20Manager/src/lib/components/NotchedCard.svelte))**:
+  - Готовый компонент с SVG-контуром (`<path>` с плавными дугами и смещением на `0.5px`), где заголовок `.mc-lbl` перекрывает левый верхний угол блока, а обводка плавно огибает его снизу (по аналогии с ярлыками архивных папок). Оставлен в бэклоге для возможного использования в альтернативной теме или при доработке типографики карточек.

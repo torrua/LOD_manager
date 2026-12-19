@@ -47,7 +47,7 @@
     <h1 class="ed-name">{event.name}</h1>
     <div class="ed-acts edit-fade" aria-hidden={app.readonly}>
       <button
-        class="btn btn-ic btn-au"
+        class="btn btn-ic btn-keycap btn-au"
         title={t('event.edit')}
         disabled={app.readonly}
         onclick={() => {
@@ -58,7 +58,7 @@
         <Icon name="edit" size={16} />
       </button>
       <button
-        class="btn btn-ic btn-r"
+        class="btn btn-ic btn-keycap btn-r"
         title={t('event.delete')}
         disabled={app.readonly}
         onclick={() => (confirmDel = true)}
@@ -154,15 +154,15 @@
     aria-modal="true"
     tabindex="-1"
   >
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <!-- svelte-ignore a11y_click_events_have_key_events -->
-    <div class="modal" onclick={(e) => e.stopPropagation()}>
+    <div class="modal" role="presentation" onclick={(e) => e.stopPropagation()}>
       <div class="modal-title">{t('event.deleteTitle', { name: event.name })}</div>
       <p class="modal-body">{t('event.deleteBody')}</p>
       <div class="modal-actions">
-        <button class="btn" onclick={() => (confirmDel = false)}>{t('common.cancel')}</button>
+        <button class="btn btn-keycap" onclick={() => (confirmDel = false)}>
+          {t('common.cancel')}
+        </button>
         <button
-          class="btn btn-r"
+          class="btn btn-r btn-keycap"
           onclick={() => {
             confirmDel = false;
             deleteEvent(event.id);
@@ -199,18 +199,23 @@
   .ed-meta {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.3rem;
+    gap: 0.4rem;
     margin-bottom: 0.75rem;
   }
   .mc {
     display: flex;
     flex-direction: column;
-    gap: 0.1rem;
-    padding: 0.28rem 0.56rem;
+    gap: 0.14rem;
+    padding: 0.36rem 0.65rem;
     background: var(--surf2);
     border: 1px solid var(--border);
     border-radius: var(--r-md);
-    min-width: 60px;
+    min-width: 64px;
+  }
+  .mc :global(.mc-val) {
+    display: block;
+    text-align: left;
+    width: 100%;
   }
   /* mc-lbl, mc-val are global tokens from App.svelte */
   .mc-val.mono {
@@ -257,15 +262,17 @@
     color: var(--red);
   }
 
-  /* line after title */
+  /* divider line between title and right-aligned count + arrow */
   .sec-hd::after {
     content: '';
     flex: 1;
     height: 1px;
     background: var(--border);
+    order: 1;
   }
 
   .sec-cnt {
+    order: 2;
     font-size: var(--fs-label);
     font-weight: 700;
     padding: 2px 6px;
@@ -276,6 +283,7 @@
     flex-shrink: 0;
   }
   .sec-arrow {
+    order: 3;
     font-size: var(--fs-md);
     color: var(--text3);
     flex-shrink: 0;
@@ -308,7 +316,7 @@
   }
   .wchip {
     padding: 0.22rem 0.52rem;
-    font-family: var(--mono, 'ui-monospace', monospace);
+    font-family: var(--font-mono);
     font-size: var(--fs-xs);
     font-weight: 500;
     color: var(--teal);
@@ -316,7 +324,10 @@
     border: 1px solid var(--teal-d);
     border-radius: var(--r-md);
     cursor: pointer;
-    transition: all 120ms;
+    transition:
+      background var(--tr-fast),
+      border-color var(--tr-fast),
+      color var(--tr-fast);
     -webkit-tap-highlight-color: transparent;
   }
   .wchip:hover {

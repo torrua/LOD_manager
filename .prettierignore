@@ -9,3 +9,4 @@ tables/*.db
 tables/*.txt
 .claude/
 .planning/
+.mypy_cache/

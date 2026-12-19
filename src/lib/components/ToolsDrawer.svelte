@@ -1,8 +1,9 @@
 <script lang="ts">
   import { openFilePicker, saveFileDialog, getAppVersion } from '../tauriBridge';
-  import { isRemoteApiMode, isTauri, setRemoteApiMode } from '../api';
+  import { isTauri } from '../api';
   import { getApiBase, getApiToken, setApiToken, setCustomApiBase } from '../api/httpAdapter';
   import Icon from './Icon.svelte';
+  import CustomSelect from './CustomSelect.svelte';
   import {
     app,
     openDb,
@@ -10,16 +11,20 @@
     closeDb,
     importFiles,
     convertTextFiles,
+    exportHtmlContent,
     exportHtmlToFile,
     toast,
     loadDbStats,
     setPref,
     toggleMetaField,
+    toggleDefLang,
+    clearDefLangs,
     rebuildFts,
     compactDb,
     loadWords,
     checkForUpdate,
     installUpdate,
+    setRemoteApi,
   } from '../store.svelte';
   import { i18n, LOCALES, setLocale, t, tUnit } from '../i18n/index.svelte';
   import type { TranslationKey } from '../i18n/index.svelte';
@@ -52,14 +57,10 @@
     setCustomApiBase(customApiInput);
     setApiToken(apiTokenInput);
     if (isTauri) {
-      setRemoteApiMode(Boolean(customApiInput.trim()));
+      setRemoteApi(Boolean(customApiInput.trim()));
     }
     toast(t('toast.apiUpdated'), 'ok');
     await openDb('');
-  }
-  function switchToLocalDb() {
-    setRemoteApiMode(false);
-    closeDb();
   }
 
   async function pickImport() {
@@ -72,6 +73,7 @@
       impPaths = Array.isArray(sel) ? sel : [sel];
       impNames = impPaths.map((p) => bn(p).replace(/\.txt$/, ''));
       impResult = null;
+      convDir = '';
     }
   }
   function rmImp(p: string) {
@@ -166,6 +168,7 @@
     if (!impPaths.length || impRunning) return;
     impRunning = true;
     impResult = null;
+    convResult = null;
     try {
       const finalNames =
         impNames.length === impPaths.length
@@ -189,6 +192,20 @@
               }
               return p.split(/[/\\]/).pop() || `file_${impPaths.indexOf(p)}.txt`;
             });
+      const isAtFormat = finalNames.some((n) => {
+        const base = n.replace(/\.txt$/i, '').toLowerCase();
+        return base === 'words' || base === 'worddefinition';
+      });
+      if (isAtFormat && isTauri && app.currentPlatform !== 'android') {
+        const localFile = impPaths.find(
+          (p) => !p.startsWith('github://') && !p.startsWith('content://')
+        );
+        if (localFile) {
+          convDir = localFile.replace(/[/\\][^/\\]+$/, '');
+          await runConverter();
+          return;
+        }
+      }
       const result = (await importFiles(impPaths, finalNames)) as ImportResult;
       impResult = result;
       app.impResult = result;
@@ -200,19 +217,6 @@
       toast(String(e), 'err');
     } finally {
       impRunning = false;
-    }
-  }
-
-  // ── Text Converter Functions ────────────────────────────────────────────
-  async function pickConverterDir() {
-    const sel = await openFilePicker({
-      title: t('tools.imp.convPickTitle'),
-      multiple: false,
-      directory: true,
-    });
-    if (sel) {
-      convDir = (Array.isArray(sel) ? sel[0] : sel) ?? '';
-      convResult = null;
     }
   }
 
@@ -254,6 +258,29 @@
 
   async function runExport() {
     if (expRunning || !app.dbOpen) return;
+    if (!isTauri) {
+      expRunning = true;
+      try {
+        const html = await exportHtmlContent(expEvent || null);
+        const filename = buildExportName();
+        const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        toast(t('tools.exp.exportedToast', { file: filename }), 'ok');
+        app.toolsOpen = false;
+      } catch (e) {
+        toast(String(e), 'err');
+      } finally {
+        expRunning = false;
+      }
+      return;
+    }
     const dest = await saveFileDialog({
       title: t('tools.exp.saveTitle'),
       defaultPath: buildExportName(),
@@ -333,6 +360,7 @@
     { key: 'match', labelKey: 'tools.set.meta.match' },
     { key: 'event', labelKey: 'tools.set.meta.event' },
     { key: 'until', labelKey: 'tools.set.meta.until' },
+    { key: 'origin', labelKey: 'tools.set.meta.origin' },
   ];
   // ── Settings event filter dropdown ────────────────────────────────────────
   let evMenuOpen = $state(false);
@@ -386,7 +414,7 @@
   }
   const toolsTabs = isTauri
     ? (['settings', 'database', 'import', 'export'] as const)
-    : (['settings', 'database'] as const);
+    : (['settings', 'database', 'export'] as const);
 </script>
 
 <button
@@ -423,109 +451,48 @@
     <div class="td-body">
       {#key app.toolsTab}
         <div class="td-pane">
-          <!-- ── DATABASE ── -->
+          <!-- ── DATABASE / SOURCE ── -->
           {#if app.toolsTab === 'database'}
-            {#if app.dbOpen}
-              <div class="db-stat-grid">
-                <div class="ds-row">
-                  <span class="dsl">{t('tools.db.file')}</span>
-                  <span class="dsv dsv-file" title={app.dbPath}>
-                    <span class="db-led" aria-hidden="true"></span>
-                    {app.dbPath.split(/[/\\]/).pop()}
-                  </span>
-                </div>
-                {#if dbInfo()}
-                  <div class="ds-row">
-                    <span class="dsl">{t('tools.db.created')}</span>
-                    <span class="dsv">{dbInfo()?.created}</span>
-                  </div>
-                  <div class="ds-row">
-                    <span class="dsl">{t('tools.db.version')}</span>
-                    <span class="dsv">{dbInfo()?.version}</span>
-                  </div>
+            {@const usingApi = !isTauri || app.remoteApi}
+            {#if isTauri}
+              <div class="sg-title src-head" style="font-size:var(--fs-sm);margin-bottom:.45rem">
+                {#if app.dbOpen && !usingApi}
+                  <span class="db-led" aria-hidden="true"></span>
                 {/if}
-                {#if app.dbStats}
-                  <div class="ds-row">
-                    <span class="dsl">{t('tools.db.words')}</span>
-                    <span class="dsv">{app.dbStats.word_count.toLocaleString()}</span>
-                  </div>
-                  <div class="ds-row">
-                    <span class="dsl">{t('tools.db.definitions')}</span>
-                    <span class="dsv">{app.dbStats.definition_count.toLocaleString()}</span>
-                  </div>
-                  <div class="ds-row">
-                    <span class="dsl">{t('tools.db.events')}</span>
-                    <span class="dsv">{app.dbStats.event_count}</span>
-                  </div>
-                  <div class="ds-row">
-                    <span class="dsl">{t('tools.db.types')}</span>
-                    <span class="dsv">{app.dbStats.type_count}</span>
-                  </div>
-                  <div class="ds-row">
-                    <span class="dsl">{t('tools.db.authors')}</span>
-                    <span class="dsv">{app.dbStats.author_count}</span>
-                  </div>
-                  <div class="ds-row">
-                    <span class="dsl">{t('tools.db.affixes')}</span>
-                    <span class="dsv">{app.dbStats.affix_count}</span>
-                  </div>
-                  <div class="ds-row">
-                    <span class="dsl">{t('tools.db.spellings')}</span>
-                    <span class="dsv">{app.dbStats.spelling_count}</span>
-                  </div>
-                  {#if app.dbStats.settings.length > 0}
-                    <div class="ds-row">
-                      <span class="dsl">{t('tools.db.settings')}</span>
-                      <span class="dsv">
-                        {t('tools.db.keysCount', {
-                          count: app.dbStats.settings.length,
-                          unit: tUnit('tools.db.key', app.dbStats.settings.length),
-                        })}
-                      </span>
-                    </div>
-                    {#each app.dbStats.settings.slice(0, 8) as s}
-                      {#if s.key !== 'database_info'}
-                        <div class="ds-row">
-                          <span class="dsl dsl-sub">{s.key}</span>
-                          <span class="dsv dsv-sub">{s.value}</span>
-                        </div>
-                      {/if}
-                    {/each}
-                  {/if}
-                {:else}
-                  <div class="ds-row">
-                    <span class="dsl">{t('tools.db.words')}</span>
-                    <span class="dsv">{app.wordCount.toLocaleString()}</span>
-                  </div>
-                {/if}
+                {t('tools.db.localDb')}
               </div>
-              {#if isTauri}
-                <!-- issue #1: no ellipsis on buttons -->
-                {#if app.currentPlatform !== 'android'}
-                  <div class="td-acts">
-                    <button class="btn btn-au btn-sm" onclick={handleSwitch}>
-                      <Icon name="database" size={16} />
-                      {t('tools.db.switchDb')}
-                    </button>
-                    <button class="btn btn-g btn-sm" onclick={handleNew}>
-                      <Icon name="plus" size={16} />
-                      {t('tools.db.newDb')}
-                    </button>
-                    <button class="btn btn-r btn-sm" onclick={closeDb}>
-                      <Icon name="close" size={16} />
+              {#if app.currentPlatform === 'android'}
+                {#if !app.dbOpen}
+                  <p class="td-hint">{t('app.dbLoading')}</p>
+                {/if}
+              {:else}
+                <div class="td-acts">
+                  <button class="btn btn-au btn-sm btn-keycap" onclick={handleSwitch}>
+                    <Icon name="database" size={15} />
+                    {app.dbOpen && !usingApi ? t('tools.db.switchDb') : t('tools.db.openDb')}
+                  </button>
+                  <button class="btn btn-g btn-sm btn-keycap" onclick={handleNew}>
+                    <Icon name="plus" size={15} />
+                    {t('tools.db.newDb')}
+                  </button>
+                  {#if app.dbOpen && !usingApi}
+                    <button class="btn btn-r btn-sm btn-keycap" onclick={closeDb}>
+                      <Icon name="close" size={15} />
                       {t('tools.db.close')}
                     </button>
-                  </div>
-                {/if}
-                <div class="db-maintenance" style="margin-top:1rem">
-                  <div class="sg-title" style="font-size:var(--fs-sm);margin-bottom:.4rem">
+                  {/if}
+                </div>
+              {/if}
+              {#if app.dbOpen && !usingApi}
+                <div class="db-sub">
+                  <div class="sg-sub-title">
                     {t('tools.db.maintenance')}
                   </div>
-                  <div style="display:flex;flex-wrap:wrap;gap:.5rem">
-                    <button class="btn btn-sm" onclick={() => rebuildFts()}>
+                  <div style="display:flex;flex-wrap:wrap;gap:.35rem">
+                    <button class="btn btn-sm btn-keycap" onclick={() => rebuildFts()}>
                       {t('tools.db.rebuildFts')}
                     </button>
-                    <button class="btn btn-sm" onclick={() => compactDb()}>
+                    <button class="btn btn-sm btn-keycap" onclick={() => compactDb()}>
                       {t('tools.db.compactDb')}
                     </button>
                   </div>
@@ -534,83 +501,134 @@
                   </p>
                 </div>
               {/if}
-              <div class="db-maintenance" style="margin-top:1rem">
-                <div class="sg-title" style="font-size:var(--fs-sm);margin-bottom:.4rem">
-                  {t('tools.db.apiServer')}
-                </div>
-                <p class="td-hint" style="margin-bottom:.4rem">
-                  {t('tools.db.apiHint')}
-                </p>
-                <div style="display:flex;flex-direction:column;gap:.35rem">
-                  <div style="display:flex;gap:.35rem">
-                    <input
-                      type="text"
-                      class="conv-dir-input"
-                      style="flex:1"
-                      placeholder="https://api-domain.com"
-                      bind:value={customApiInput}
-                    />
-                    <button class="btn btn-au btn-sm" onclick={saveCustomApi}>
-                      {t('common.save')}
-                    </button>
-                  </div>
+            {/if}
+
+            <div class:src-sec={isTauri}>
+              <div class="sg-title src-head" style="font-size:var(--fs-sm);margin-bottom:.4rem">
+                {#if app.dbOpen && usingApi}
+                  <span class="db-led is-api" aria-hidden="true"></span>
+                {/if}
+                {t('tools.db.apiServer')}
+              </div>
+              <p class="td-hint" style="margin-bottom:.4rem">
+                {t('tools.db.apiHint')}
+              </p>
+              <div style="display:flex;flex-direction:column;gap:.35rem">
+                <div style="display:flex;gap:.35rem">
                   <input
-                    type="password"
+                    type="text"
                     class="conv-dir-input"
-                    placeholder="API Token (Bearer, optional for read-only)"
-                    bind:value={apiTokenInput}
+                    style="flex:1"
+                    placeholder="https://api.logli.rutma.top"
+                    bind:value={customApiInput}
                   />
-                  {#if isTauri && isRemoteApiMode()}
-                    <button class="btn btn-g btn-sm" onclick={switchToLocalDb}>
-                      {t('tools.db.openDb')}
-                    </button>
+                  <button
+                    class="btn btn-sm btn-keycap"
+                    class:btn-g={app.dbOpen && usingApi}
+                    class:btn-au={!app.dbOpen || !usingApi}
+                    onclick={saveCustomApi}
+                  >
+                    <Icon name={app.dbOpen && usingApi ? 'zap' : 'zap-off'} size={15} />
+                    {app.dbOpen && usingApi ? t('tools.db.connectedApi') : t('tools.db.connectApi')}
+                  </button>
+                </div>
+                <input
+                  type="password"
+                  class="conv-dir-input"
+                  placeholder="API Token (Bearer, optional for read-only)"
+                  bind:value={apiTokenInput}
+                />
+              </div>
+            </div>
+
+            {#if app.dbOpen}
+              <div class="src-sec">
+                <div class="sg-title" style="font-size:var(--fs-sm);margin-bottom:.5rem">
+                  {t('tools.db.summary')}
+                </div>
+                <div class="db-stat-grid">
+                  <div class="ds-row">
+                    <span class="dsl">{usingApi ? t('tools.db.server') : t('tools.db.file')}</span>
+                    <span class="dsv dsv-file" title={app.dbPath}>
+                      {usingApi ? app.dbPath : app.dbPath.split(/[/\\]/).pop()}
+                    </span>
+                  </div>
+                  {#if dbInfo()}
+                    <div class="ds-row">
+                      <span class="dsl">{t('tools.db.created')}</span>
+                      <span class="dsv">{dbInfo()?.created}</span>
+                    </div>
+                    <div class="ds-row">
+                      <span class="dsl">{t('tools.db.version')}</span>
+                      <span class="dsv">{dbInfo()?.version}</span>
+                    </div>
+                  {/if}
+                  {#if app.dbStats}
+                    <div class="ds-row">
+                      <span class="dsl">{t('tools.db.words')}</span>
+                      <span class="dsv">{app.dbStats.word_count.toLocaleString()}</span>
+                    </div>
+                    <div class="ds-row">
+                      <span class="dsl">{t('tools.db.definitions')}</span>
+                      <span class="dsv">{app.dbStats.definition_count.toLocaleString()}</span>
+                    </div>
+                    <div class="ds-row">
+                      <span class="dsl">{t('tools.db.events')}</span>
+                      <span class="dsv">{app.dbStats.event_count}</span>
+                    </div>
+                    <div class="ds-row">
+                      <span class="dsl">{t('tools.db.types')}</span>
+                      <span class="dsv">{app.dbStats.type_count}</span>
+                    </div>
+                    <div class="ds-row">
+                      <span class="dsl">{t('tools.db.authors')}</span>
+                      <span class="dsv">{app.dbStats.author_count}</span>
+                    </div>
+                    <div class="ds-row">
+                      <span class="dsl">{t('tools.db.affixes')}</span>
+                      <span class="dsv">{app.dbStats.affix_count}</span>
+                    </div>
+                    <div class="ds-row">
+                      <span class="dsl">{t('tools.db.spellings')}</span>
+                      <span class="dsv">{app.dbStats.spelling_count}</span>
+                    </div>
+                    {#if app.dbStats.settings.length > 0}
+                      <div class="ds-row">
+                        <span class="dsl">{t('tools.db.settings')}</span>
+                        <span class="dsv">
+                          {t('tools.db.keysCount', {
+                            count: app.dbStats.settings.length,
+                            unit: tUnit('tools.db.key', app.dbStats.settings.length),
+                          })}
+                        </span>
+                      </div>
+                      {#each app.dbStats.settings.slice(0, 8) as s}
+                        {#if s.key !== 'database_info'}
+                          <div class="ds-row">
+                            <span class="dsl dsl-sub">{s.key}</span>
+                            <span class="dsv dsv-sub">{s.value}</span>
+                          </div>
+                        {/if}
+                      {/each}
+                    {/if}
+                  {:else}
+                    <div class="ds-row">
+                      <span class="dsl">{t('tools.db.words')}</span>
+                      <span class="dsv">{app.wordCount.toLocaleString()}</span>
+                    </div>
                   {/if}
                 </div>
               </div>
-            {:else}
-              {#if app.currentPlatform === 'android'}
-                <p class="td-hint">{t('app.dbLoading')}</p>
-              {:else}
-                <p class="td-hint">{t('tools.db.noDb')}</p>
-                <div class="td-acts">
-                  <button class="btn btn-au btn-lg" onclick={handleSwitch}>
-                    {t('tools.db.openDb')}
-                  </button>
-                  <button class="btn btn-g btn-lg" onclick={handleNew}>
-                    {t('tools.db.newDb')}
-                  </button>
-                </div>
-                <div class="db-maintenance" style="margin-top:1rem">
-                  <div class="sg-title" style="font-size:var(--fs-sm);margin-bottom:.4rem">
-                    {t('tools.db.apiServer')}
-                  </div>
-                  <div style="display:flex;flex-direction:column;gap:.35rem">
-                    <div style="display:flex;gap:.35rem">
-                      <input
-                        type="text"
-                        class="conv-dir-input"
-                        style="flex:1"
-                        placeholder="https://api-domain.com"
-                        bind:value={customApiInput}
-                      />
-                      <button class="btn btn-au btn-sm" onclick={saveCustomApi}>
-                        {t('common.save')}
-                      </button>
-                    </div>
-                    <input
-                      type="password"
-                      class="conv-dir-input"
-                      placeholder="API Token (Bearer, optional for read-only)"
-                      bind:value={apiTokenInput}
-                    />
-                  </div>
-                </div>
-              {/if}
             {/if}
 
             <!-- ── IMPORT ── -->
           {:else if app.toolsTab === 'import'}
-            <!-- GitHub Download Section -->
+            {#if !app.dbOpen}
+              <p class="td-hint td-warn" style="margin-bottom:.6rem">
+                {t('tools.imp.openDbFirst')}
+              </p>
+            {/if}
+
             <div class="github-section">
               <div class="github-input-group">
                 <input
@@ -624,31 +642,46 @@
                   }}
                   disabled={impDownloading}
                 />
-                <button class="btn btn-g" onclick={downloadFromGitHub} disabled={impDownloading}>
+                <button
+                  class="btn btn-g btn-sm btn-keycap"
+                  onclick={downloadFromGitHub}
+                  disabled={impDownloading}
+                >
+                  <Icon name="git-branch" size={15} />
                   {impDownloading ? t('tools.imp.downloading') : t('tools.imp.fromGitHub')}
                 </button>
               </div>
               <p class="github-help">{t('tools.imp.githubHelp')}</p>
             </div>
 
-            <p class="td-hint">
-              {t('tools.imp.hint', { files: '' }).replace(/\.\s*$/, '')}
-              <code>Word.txt</code>, <code>WordDef.txt</code>,
-              <code>WordSpell.txt</code>, <code>LexEvent.txt</code>, <code>type.txt</code>,
-              <code>author.txt</code>, <code>settings.txt</code>.
-            </p>
-            <div class="file-zone" class:has={impPaths.length > 0}>
+            {#if app.currentPlatform === 'android'}
               {#if impPaths.length === 0}
-                {#if app.currentPlatform === 'android'}
-                  <p class="td-hint">
-                    {t('tools.imp.androidHint')}
-                  </p>
-                {:else}
-                  <button class="btn btn-au btn-sm" onclick={pickImport}>
+                <p class="td-hint">{t('tools.imp.androidHint')}</p>
+              {/if}
+            {:else}
+              <div class="github-section">
+                <div class="github-input-group">
+                  <input
+                    type="text"
+                    class="github-url-input"
+                    placeholder={t('tools.imp.filesPlaceholder')}
+                    value={impPaths.some((p) => !p.startsWith('github://'))
+                      ? impNames.map((n) => (n.endsWith('.txt') ? n : `${n}.txt`)).join(', ')
+                      : ''}
+                    readonly
+                    onclick={pickImport}
+                  />
+                  <button class="btn btn-au btn-sm btn-keycap" onclick={pickImport}>
+                    <Icon name="folder-search" size={15} />
                     {t('tools.imp.browseFiles')}
                   </button>
-                {/if}
-              {:else}
+                </div>
+                <p class="github-help">{t('tools.imp.filesHelp')}</p>
+              </div>
+            {/if}
+
+            {#if impPaths.length > 0}
+              <div class="file-zone has">
                 {#each impPaths as p, idx}
                   <div class="file-row">
                     <span class="f-name">{bn(p)}</span>
@@ -681,31 +714,19 @@
                     </button>
                   </div>
                 {/each}
-                {#if app.currentPlatform !== 'android'}
-                  <button class="btn btn-sm" style="margin-top:.3rem" onclick={pickImport}>
-                    {t('tools.imp.addMore')}
-                  </button>
-                {/if}
-              {/if}
-            </div>
-            {#if impPaths.length > 0}
+              </div>
               <button
-                class="btn btn-g"
+                class="btn btn-g btn-keycap"
                 style="margin-top:.5rem;width:100%"
                 onclick={runImport}
-                disabled={impRunning || !app.dbOpen}
+                disabled={impRunning || convRunning || !app.dbOpen}
               >
-                {impRunning
+                {impRunning || convRunning
                   ? t('tools.imp.importing')
-                  : t('tools.imp.importBtn', {
-                      count: impPaths.length,
-                      unit: tUnit('tools.imp.file', impPaths.length),
-                    })}
+                  : `${t('tools.imp.addToDb')} (${impPaths.length})`}
               </button>
             {/if}
-            {#if !app.dbOpen}
-              <p class="td-hint td-warn">{t('tools.imp.openDbFirst')}</p>
-            {/if}
+
             {#if impResult}
               <div class="imp-res" class:err={impResult.errors > 0}>
                 <b>{impResult.errors ? '⚠' : '✓'}</b>
@@ -718,65 +739,18 @@
                 })}
               </div>
             {/if}
-
-            <!-- Text Converter Section — hidden on Android (requires directory picker) -->
-            {#if app.currentPlatform !== 'android'}
-              <div
-                style="border-top: 1px solid var(--border); margin-top: 1rem; padding-top: 1rem;"
-              >
-                <div class="sg-title" style="font-size:var(--fs-sm);margin-bottom:.4rem">
-                  {t('tools.imp.convTitle')}
-                </div>
-                <p class="td-hint">
-                  {t('tools.imp.convHint')} <code>Types.txt</code>, <code>Author.txt</code>,
-                  <code>LexEvent.txt</code>, <code>Words.txt</code>, <code>WordSpell.txt</code>,
-                  <code>WordDefinition.txt</code>, <code>Settings.txt</code>.
-                </p>
-                <div class="conv-dir-section">
-                  <div class="conv-input-group">
-                    <input
-                      type="text"
-                      class="conv-dir-input"
-                      placeholder={t('tools.imp.convPlaceholder')}
-                      value={convDir}
-                      readonly
-                    />
-                    <button
-                      class="btn btn-au btn-sm"
-                      onclick={pickConverterDir}
-                      disabled={convRunning}
-                    >
-                      {t('tools.imp.browse')}
-                    </button>
-                  </div>
-                </div>
-                {#if convDir}
-                  <button
-                    class="btn btn-g btn-sm"
-                    style="margin-top:.5rem"
-                    onclick={runConverter}
-                    disabled={convRunning || !app.dbOpen}
-                  >
-                    {convRunning ? t('tools.imp.converting') : t('tools.imp.convertBtn')}
-                  </button>
-                {/if}
-                {#if !app.dbOpen}
-                  <p class="td-hint td-warn">{t('tools.imp.openDbFirst')}</p>
-                {/if}
-                {#if convResult}
-                  <div class="imp-res" class:err={convResult.errors > 0}>
-                    <b>{convResult.errors ? '⚠' : '✓'}</b>
-                    {t('tools.imp.convResultSummary', {
-                      words: convResult.words,
-                      defs: convResult.definitions,
-                      events: convResult.events,
-                      types: convResult.types,
-                      authors: convResult.authors,
-                      settings: convResult.settings,
-                      errors: convResult.errors,
-                    })}
-                  </div>
-                {/if}
+            {#if convResult}
+              <div class="imp-res" class:err={convResult.errors > 0}>
+                <b>{convResult.errors ? '⚠' : '✓'}</b>
+                {t('tools.imp.convResultSummary', {
+                  words: convResult.words,
+                  defs: convResult.definitions,
+                  events: convResult.events,
+                  types: convResult.types,
+                  authors: convResult.authors,
+                  settings: convResult.settings,
+                  errors: convResult.errors,
+                })}
               </div>
             {/if}
 
@@ -787,10 +761,18 @@
             <div class="fg" style="margin-bottom:.55rem">
               <p class="td-field-label" id="dir-label">{t('tools.exp.direction')}</p>
               <div class="dir-row" role="group" aria-labelledby="dir-label">
-                <button class="dir-btn" class:on={expDir === 'le'} onclick={() => (expDir = 'le')}>
+                <button
+                  class="dir-btn btn-keycap"
+                  class:btn-active={expDir === 'le'}
+                  onclick={() => (expDir = 'le')}
+                >
                   {t('tools.exp.dirLE')}
                 </button>
-                <button class="dir-btn" class:on={expDir === 'el'} onclick={() => (expDir = 'el')}>
+                <button
+                  class="dir-btn btn-keycap"
+                  class:btn-active={expDir === 'el'}
+                  onclick={() => (expDir = 'el')}
+                >
                   {t('tools.exp.dirEL')}
                 </button>
               </div>
@@ -800,14 +782,22 @@
                 {t('tools.exp.filterByEvent')}
                 <span style="opacity:.5">{t('tools.exp.optional')}</span>
               </label>
-              <select id="td-exp-event" class="fsel" bind:value={expEvent}>
-                <option value="">{t('tools.exp.allWords')}</option>
-                {#each app.events as ev}
-                  <option value={ev.name}>{ev.name}</option>
-                {/each}
-              </select>
+              <CustomSelect
+                id="td-exp-event"
+                value={expEvent}
+                options={[
+                  { value: '', label: t('tools.exp.allWords') },
+                  ...app.events.map((ev) => ({ value: ev.name, label: ev.name })),
+                ]}
+                ariaLabel={t('tools.exp.filterByEvent')}
+                onChange={(v) => (expEvent = v)}
+              />
             </div>
-            <button class="btn btn-au" onclick={runExport} disabled={expRunning || !app.dbOpen}>
+            <button
+              class="btn btn-au btn-keycap"
+              onclick={runExport}
+              disabled={expRunning || !app.dbOpen}
+            >
               {expRunning ? t('tools.exp.generating') : t('tools.exp.exportBtn')}
             </button>
             {#if !app.dbOpen}
@@ -822,8 +812,8 @@
               <div class="dir-row" role="group" aria-label={t('tools.set.languageLabel')}>
                 {#each LOCALES as loc}
                   <button
-                    class="dir-btn"
-                    class:on={i18n.locale === loc.code}
+                    class="dir-btn btn-keycap"
+                    class:btn-active={i18n.locale === loc.code}
                     onclick={() => setLocale(loc.code)}
                   >
                     {loc.nativeName}
@@ -911,6 +901,32 @@
                   {t('tools.set.tooltipHintHover', { examples: '(2v), [G-J], lo —' })}
                 {/if}
               </p>
+              <div class="def-langs-setting">
+                <div class="sg-sub">{t('tools.set.defLangs')}</div>
+                <div class="def-lang-chips">
+                  <button
+                    type="button"
+                    class="def-lang-chip"
+                    class:on={app.prefs.defLangs.length === 0}
+                    aria-pressed={app.prefs.defLangs.length === 0}
+                    onclick={clearDefLangs}
+                  >
+                    {t('tools.set.defLangsAll')}
+                  </button>
+                  {#each ['en', 'ru'] as code}
+                    <button
+                      type="button"
+                      class="def-lang-chip"
+                      class:on={app.prefs.defLangs.includes(code)}
+                      aria-pressed={app.prefs.defLangs.includes(code)}
+                      onclick={() => toggleDefLang(code)}
+                    >
+                      {code.toUpperCase()}
+                    </button>
+                  {/each}
+                </div>
+                <p class="td-hint" style="margin:.25rem 0 0">{t('tools.set.defLangsHint')}</p>
+              </div>
             </div>
 
             <div class="settings-group">
@@ -954,6 +970,49 @@
                   {t('tools.set.noMetaSelected')}
                 </p>
               {/if}
+            </div>
+
+            <!-- Default expanded sections in word detail -->
+            <div class="settings-group">
+              <div class="sg-title">{t('tools.set.expandedSections')}</div>
+              <label class="ck-row">
+                <input
+                  type="checkbox"
+                  class="ck"
+                  checked={app.prefs.defOpenDefs}
+                  onchange={(e) => setPref('defOpenDefs', (e.target as HTMLInputElement).checked)}
+                />
+                {t('word.definitions')}
+              </label>
+              <label class="ck-row">
+                <input
+                  type="checkbox"
+                  class="ck"
+                  checked={app.prefs.defOpenUsedIn}
+                  onchange={(e) => setPref('defOpenUsedIn', (e.target as HTMLInputElement).checked)}
+                />
+                {t('word.usedIn')}
+              </label>
+              <label class="ck-row">
+                <input
+                  type="checkbox"
+                  class="ck"
+                  checked={app.prefs.defOpenParents}
+                  onchange={(e) =>
+                    setPref('defOpenParents', (e.target as HTMLInputElement).checked)}
+                />
+                {t('word.parents')}
+              </label>
+              <label class="ck-row">
+                <input
+                  type="checkbox"
+                  class="ck"
+                  checked={app.prefs.defOpenChildren}
+                  onchange={(e) =>
+                    setPref('defOpenChildren', (e.target as HTMLInputElement).checked)}
+                />
+                {t('word.children')}
+              </label>
             </div>
 
             <!-- Behavior -->
@@ -1052,34 +1111,35 @@
             <!-- App version -->
             <div class="settings-group version-group">
               <span class="version-label">LOD Manager v{appVersion}</span>
-              {#if isTauri && app.currentPlatform !== 'android' && app.currentPlatform !== 'ios'}
-                {#if app.updateAvailable}
+              <div class="version-acts">
+                {#if isTauri && app.currentPlatform !== 'android' && app.currentPlatform !== 'ios'}
+                  {#if app.updateAvailable}
+                    <button
+                      class="btn btn-g btn-sm btn-keycap"
+                      onclick={() => installUpdate()}
+                      title={t('tools.set.installUpdateTitle')}
+                    >
+                      {t('tools.set.installUpdate', { version: app.updateVersion })}
+                    </button>
+                  {/if}
                   <button
-                    class="btn btn-sm"
-                    style="background: var(--green-g); border-color: var(--green-d); color: var(--green)"
-                    onclick={() => installUpdate()}
-                    title={t('tools.set.installUpdateTitle')}
+                    class="btn btn-ic btn-keycap"
+                    onclick={() => checkForUpdate()}
+                    title={t('tools.set.checkUpdatesTitle')}
                   >
-                    {t('tools.set.installUpdate', { version: app.updateVersion })}
+                    <Icon name="update" size={18} />
                   </button>
                 {/if}
                 <button
-                  class="btn btn-ic btn-ghost btn-sm"
-                  onclick={() => checkForUpdate()}
-                  title={t('tools.set.checkUpdatesTitle')}
+                  class="btn btn-ic btn-keycap"
+                  class:btn-active={app.debugVisible}
+                  aria-pressed={app.debugVisible}
+                  onclick={() => (app.debugVisible = !app.debugVisible)}
+                  title={app.debugVisible ? t('tools.set.hideDebug') : t('tools.set.showDebug')}
                 >
-                  <Icon name="update" size={14} />
+                  <Icon name="bug" size={18} />
                 </button>
-              {/if}
-              <button
-                class="btn btn-ic btn-ghost btn-sm"
-                class:debug-on={app.debugVisible}
-                aria-pressed={app.debugVisible}
-                onclick={() => (app.debugVisible = !app.debugVisible)}
-                title={app.debugVisible ? t('tools.set.hideDebug') : t('tools.set.showDebug')}
-              >
-                <Icon name="bug" size={14} />
-              </button>
+              </div>
             </div>
           {/if}
         </div>
@@ -1089,18 +1149,13 @@
 </div>
 
 <style>
-  .debug-on {
-    background: var(--gold-g) !important;
-    border-color: var(--gold-d) !important;
-    color: var(--gold) !important;
-  }
   .td-select {
     width: 100%;
     padding: 0.35rem 1.5rem 0.35rem 0.5rem;
     font-size: var(--fs-sm);
     background: var(--surf2);
     border: 1px solid var(--border);
-    border-radius: var(--r-md);
+    border-radius: var(--r-lg);
     color: var(--text);
     cursor: pointer;
     margin-top: 0.25rem;
@@ -1184,10 +1239,59 @@
     color: var(--text2);
     display: block;
   }
+  .def-langs-setting {
+    margin-top: 0.6rem;
+    padding-top: 0.55rem;
+    border-top: 1px solid var(--border);
+  }
+  .sg-sub {
+    font-size: var(--fs-xs);
+    color: var(--text2);
+    margin-bottom: 0.35rem;
+  }
+  .def-lang-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+  }
+  .def-lang-chip {
+    padding: 0.2rem 0.55rem;
+    border-radius: var(--r-sm);
+    font-family: inherit;
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--text2);
+    background: var(--surf2);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition:
+      background var(--tr-fast),
+      border-color var(--tr-fast),
+      color var(--tr-fast);
+  }
+  .def-lang-chip:hover {
+    color: var(--text);
+    border-color: var(--border2);
+  }
+  .def-lang-chip.on {
+    color: var(--gold);
+    background: var(--gold-g);
+    border-color: var(--gold-d);
+  }
+  .def-lang-chip:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+
   .td-backdrop {
     position: fixed;
     inset: 0;
     background: var(--overlay);
+    border: none;
+    padding: 0;
+    outline: none;
+    cursor: default;
     z-index: 200;
   }
   .td {
@@ -1434,17 +1538,6 @@
     color: var(--text2);
     line-height: 1.6;
   }
-  .td-hint > code {
-    color: var(--gold) !important;
-    background: var(--gold-g) !important;
-    padding: 1px 5px !important;
-    border-radius: var(--r-sm) !important;
-    border: 1px solid color-mix(in srgb, var(--gold-d) 50%, transparent) !important;
-    font-size: var(--fs-xs) !important;
-    font-weight: 400 !important;
-    letter-spacing: 0.02em !important;
-    white-space: nowrap !important;
-  }
   .td-warn {
     color: var(--red);
     margin-top: 0.3rem;
@@ -1452,9 +1545,35 @@
   .td-acts {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
+    gap: 0.35rem;
   }
 
+  .src-head {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+  .src-sec {
+    border-top: 1px solid var(--border);
+    padding-top: 0.9rem;
+    margin-top: 1rem;
+  }
+  .db-sub {
+    margin-top: 0.75rem;
+    margin-left: 0.25rem;
+    padding-left: 0.7rem;
+    border-left: 2px solid var(--border);
+  }
+  .sg-sub-title {
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    color: var(--text2);
+    margin-bottom: 0.4rem;
+  }
+  .db-led.is-api {
+    background: var(--teal);
+    box-shadow: 0 0 6px var(--teal);
+  }
   /* issue #2: stats grid */
   .db-stat-grid {
     position: relative;
@@ -1553,7 +1672,7 @@
   /* export direction */
   .dir-row {
     display: flex;
-    gap: 0.28rem;
+    gap: 0.35rem;
     margin-top: 0.2rem;
   }
   .dir-btn {
@@ -1561,21 +1680,7 @@
     height: 28px;
     font-size: var(--fs-xs);
     font-family: inherit;
-    border-radius: var(--r-md);
-    background: var(--surf2);
-    border: 1px solid var(--border);
-    color: var(--text2);
     cursor: pointer;
-    transition: all 140ms;
-  }
-  .dir-btn.on {
-    background: var(--gold-g);
-    border-color: var(--gold-d);
-    color: var(--gold);
-  }
-  .dir-btn:hover:not(.on) {
-    background: var(--surf3);
-    border-color: var(--border3);
   }
 
   /* import */
@@ -1585,10 +1690,8 @@
     padding: 0.4rem 0.5rem;
     display: flex;
     flex-direction: column;
-    gap: 0.15rem;
+    gap: 0.25rem;
     min-height: 40px;
-    max-height: 240px;
-    overflow-y: auto;
     justify-content: center;
     align-items: flex-start;
   }
@@ -1632,21 +1735,13 @@
   }
 
   /* text converter */
-  .conv-dir-section {
-    margin: 0.5rem 0;
-  }
-  .conv-input-group {
-    display: flex;
-    gap: 0.3rem;
-    align-items: stretch;
-  }
   .conv-dir-input {
     flex: 1;
     padding: 0.3rem 0.5rem;
     font-size: var(--fs-sm);
     background: var(--surf2);
     border: 1px solid var(--border);
-    border-radius: var(--r-md);
+    border-radius: var(--r-lg);
     color: var(--text);
     font-family: inherit;
   }
@@ -1732,7 +1827,7 @@
     padding: 0.28rem 0.5rem;
     background: var(--surf);
     border: 1px solid var(--border2);
-    border-radius: 4px;
+    border-radius: var(--r-lg);
     color: var(--text);
     font-size: var(--fs-sm);
     font-family: inherit;
@@ -1741,12 +1836,14 @@
   .github-input-group .btn {
     flex-shrink: 0;
     white-space: nowrap;
+    min-width: 6.2rem;
+    justify-content: center;
   }
 
   .github-url-input:focus {
     outline: none;
     border-color: var(--gold);
-    box-shadow: 0 0 0 2px var(--gold-t);
+    box-shadow: 0 0 0 2px var(--gold-g);
   }
 
   .github-url-input:disabled {
@@ -1779,7 +1876,7 @@
 
   .fi-input:focus {
     outline: none;
-    box-shadow: 0 0 0 2px var(--gold-t);
+    box-shadow: 0 0 0 2px var(--gold-g);
   }
 
   .fi-name-btn {
@@ -1802,6 +1899,13 @@
     border-top: 1px solid var(--border);
     padding-top: 0.6rem;
     margin-top: 0.4rem;
+  }
+  .version-acts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    margin-top: 0.45rem;
   }
   .version-label {
     font-size: var(--fs-label);
