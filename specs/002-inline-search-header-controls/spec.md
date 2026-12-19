@@ -8,7 +8,7 @@
 
 **Input**: User description: "Integrate the search bar directly into the word list (hybrid B+A: borderless integrated first-row search line + desktop type-to-search), move the type-filter and search-mode toggle buttons up to the header behind a vertical divider (visible on Words tab), and relocate Back/Forward history controls to the left side of the mobile bottom bar so mobile remains spacious."
 
-## User Scenarios & Testing *(mandatory)*
+## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Header Search Controls Behind Divider (Priority: P1)
 
@@ -65,7 +65,7 @@ As a desktop user browsing the dictionary, I want to start typing letters while 
 - **Zero header overflow at `390px`**: Moving Back/Forward to the left side of the mobile bottom bar guarantees plenty of room in the `390px` header.
 - **Design system parity**: Respects `constitution.md` Principle VI (`--pad-x`, `--gap-xs`, `--bg` borderless header/footer, `38×30` keycaps, dual `dark`/`light` themes, `--focus-ring`, `--tr-fast`).
 
-## Requirements *(mandatory)*
+## Requirements _(mandatory)_
 
 ### Functional Requirements
 
@@ -77,7 +77,7 @@ As a desktop user browsing the dictionary, I want to start typing letters while 
 - **FR-006**: System MUST support desktop type-to-search on the Words tab when focus is outside editable controls (`input`, `textarea`, `select`, `contenteditable`).
 - **FR-007**: System MUST preserve `Escape` to clear the active search query and `Ctrl+F` to focus the search input.
 
-### Success Criteria *(mandatory)*
+### Success Criteria _(mandatory)_
 
 ### Measurable Outcomes
 

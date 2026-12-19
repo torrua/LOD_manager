@@ -8,7 +8,7 @@
 
 **Input**: User description: "Ensure complete data parity between web mode and local database mode, starting with accurate word counts in Types and Authors, complete dictionary statistics, word spelling variants, faithful word relationships in HTML exports, and honest representation of unavailable metrics during transition."
 
-## User Scenarios & Testing *(mandatory)*
+## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Accurate Word Counts for Types and Authors (Priority: P1)
 
@@ -94,7 +94,7 @@ As a web-mode user or editor, I want maintenance actions that only apply to loca
 - **Large dictionaries**: Fetching statistics or exporting HTML for thousands of words must remain responsive and avoid unnecessary repeated round-trips.
 - **Dual-theme & pixel-perfect presentation**: All `—` placeholders, counts, and server-managed labels must use semantic design tokens, `tabular-nums` alignment for numeric columns, and remain legible in both dark and light themes on desktop and mobile widths.
 
-## Requirements *(mandatory)*
+## Requirements _(mandatory)_
 
 ### Functional Requirements
 
@@ -118,7 +118,7 @@ As a web-mode user or editor, I want maintenance actions that only apply to loca
 - **Word Detail**: Full dictionary entry including definitions, metadata, authoritative relationships (`affixes`, `used_in`, `parents`, `children`), and alternate `spellings`.
 - **HTML Export Package**: Complete word list (optionally filtered to a single event) paired with ordered definitions and authoritative affix/complex-word links.
 
-## Success Criteria *(mandatory)*
+## Success Criteria _(mandatory)_
 
 ### Measurable Outcomes
 

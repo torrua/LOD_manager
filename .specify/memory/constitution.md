@@ -3,22 +3,29 @@
 ## Core Principles
 
 ### I. Frontend ↔ Backend Model Parity (NON-NEGOTIABLE)
+
 Every data struct in `src-tauri/src/models.rs` MUST stay strictly synchronized with its corresponding TypeScript interface in `src/types.ts` (field names and nullability). Changes to SQLite `json_object(...)` projections in `db::get_word` (`src-tauri/src/db.rs`) MUST match `models::Definition`, `models::SaveDefinition`, `src/types.ts::Definition`, and `WordDetail.svelte`.
 
 ### II. `loglan_core` Schema Compatibility (NON-NEGOTIABLE)
+
 All SQL queries across `db.rs`, `export.rs`, `import.rs`, `converter/converter.rs`, and `lib.rs` tests MUST remain compatible with the canonical `torrua/loglan_core` / `export.db` schema. Do NOT enforce `UNIQUE(name, type)` on `words`, keep backward compatibility for legacy `'YYYY-01-01'` `year` values and `'null'` JSON `notes`, and explicitly delete child rows from referencing tables before parent rows for pre-0.6.0 databases even with `PRAGMA foreign_keys=ON`. Multi-statement migrations MUST safely handle both fresh and legacy databases.
 
 ### III. Modern Idiomatic Stack (Svelte 5 + Strict TS + Rust 2024)
+
 Frontend code MUST use Svelte 5 Runes (`$state`, `$derived`, `$effect`, `$props()`) exclusively — never legacy `export let` or `writable` stores — and MUST NOT mutate `$state` arrays in-place inside derived computations. TypeScript MUST satisfy `strict`, `verbatimModuleSyntax`, `noUncheckedIndexedAccess`, and `exactOptionalPropertyTypes`. Backend Rust code MUST follow Cargo edition `2024`, Unix `LF` line endings (enforced by `rustfmt.toml`), Clippy pedantic rules with `-D warnings`, and never use `.unwrap()` or `block_on()` inside Tauri command handlers.
 
 ### IV. Structured Tauri IPC Boundaries
+
 Every new Tauri command MUST follow the 6-step contract: (1) update `src-tauri/src/models.rs` and `src/types.ts`, (2) implement the query in `src-tauri/src/db.rs`, (3) add the `#[tauri::command]` handler in `src-tauri/src/commands/*.rs` returning `Res<T>` via `with_db` / `with_db_mut`, (4) register it in `tauri::generate_handler![...]` in `src-tauri/src/lib.rs`, (5) add the `invoke(...)` wrapper in `src/lib/store.svelte.ts`, and (6) add a unit test in `src-tauri/src/lib.rs`.
 
 ### V. Full Verification Before Completion
+
 All changes MUST pass the full CI verification pipeline before merging or marking work complete: frontend formatting/lint/typecheck (`npm run ci:check`), Rust formatting (`npm run rust:fmt:check`), Clippy (`npm run rust:lint`), and Rust tests (`cargo test --manifest-path src-tauri/Cargo.toml`).
 
 ### VI. Pixel-Perfect Design System & Smooth UX (NON-NEGOTIABLE)
+
 All UI work MUST treat [`lod-design-guide.html`](../../lod-design-guide.html) and the `:global(:root)` / `[data-theme]` tokens in `src/App.svelte` as the single source of truth.
+
 - **Tokens over magic values**: Use semantic tokens for colors (`--bg`, `--surf*`, `--border*`, `--text*`, `--gold`, `--green`, `--red`, `--blue`, `--teal` + `-d`/`-g` variants), spacing (4px grid: `--sp-1..6`), radii (`--r-sm..xl`), typography (`--fs-label..xl` in `JetBrains Mono`), and keycap geometry (`--kc-*`).
 - **Uniform vertical rhythm**: Section/accordion headers (`.sec-row`) share a single zero-jump height token (`--sec-h`: `36px` desktop / `38px` mobile, accommodating `.btn-sm` and keycaps so edit/read-only toggles never shift layout), padding (`0`), and top gap (`var(--sp-2)` = `8px`); block content sits at `var(--sp-1)` top/bottom margin without ad-hoc pixel offsets.
 - **Dual-theme parity**: Every component and interactive state (default, hover, focus-visible, active, disabled, empty, loading, error) MUST look balanced and legible in both `dark` and `light` themes.
