@@ -2,38 +2,33 @@
 
 ## Supported Versions
 
+We actively maintain the latest release of LOD Manager:
+
 | Version | Supported          |
 | ------- | ------------------ |
-| 1.6.x   | :white_check_mark: |
-| < 1.6   | :x:                |
+| 1.11.x  | :white_check_mark: |
+| < 1.11  | :x:                |
 
 ## Reporting a Vulnerability
 
-We take the security of LOD Manager seriously. If you believe you have found a security vulnerability, please report it to us as described below.
+LOD Manager is an open-source project maintained in our free time. We appreciate any help keeping it safe and welcome security reports from the community.
 
-**Please do NOT report security vulnerabilities through public GitHub issues.**
-
-Instead, please report them via [GitHub Security Advisories](https://github.com/torrua/LOD_manager/security/advisories/new).
-
-You should receive a response within 48 hours. If for some reason you do not, please follow up via the same channel.
+If you discover a potential security issue, **please avoid opening a public GitHub issue** so users aren't exposed before a fix is available. Instead, submit a private report via [GitHub Security Advisories](https://github.com/torrua/LOD_manager/security/advisories/new).
 
 ### What to Include
 
-- A description of the vulnerability
-- Steps to reproduce the issue
-- The potential impact
-- Any suggested fixes (optional)
+If you can, please share:
+
+- A short description of the issue
+- Steps to reproduce it
+- What could be affected (and any suggested fix, if you have one)
 
 ### What to Expect
 
-- **Within 48 hours**: Acknowledgment of your report
-- **Within 7 days**: Initial assessment and severity determination
-- **Within 30 days**: Fix release or mitigation plan
-- **After fix**: Public disclosure and credit (if desired)
+We will review your report as soon as we can, work on a fix or mitigation, and keep you updated through the advisory thread. If you'd like to be credited once the fix is released, just let us know.
 
-## Security Best Practices for Users
+## Tips for Users
 
-- Always download LOD Manager from the [official GitHub releases page](https://github.com/torrua/LOD_manager/releases)
-- Verify file checksums when available
+- Download LOD Manager from the [official GitHub releases page](https://github.com/torrua/LOD_manager/releases)
 - Keep the application updated to the latest version
-- Do not open dictionary files from untrusted sources
+- Avoid opening dictionary files from untrusted sources
