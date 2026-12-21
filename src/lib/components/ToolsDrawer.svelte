@@ -1,6 +1,6 @@
 <script lang="ts">
   import { openFilePicker, saveFileDialog, getAppVersion } from '../tauriBridge';
-  import { isTauri } from '../api';
+  import { adapter, isTauri } from '../api';
   import { getApiBase, getApiToken, setApiToken, setCustomApiBase } from '../api/httpAdapter';
   import Icon from './Icon.svelte';
   import CustomSelect from './CustomSelect.svelte';
@@ -13,6 +13,7 @@
     convertTextFiles,
     exportHtmlContent,
     exportHtmlToFile,
+    getLatestEvent,
     toast,
     loadDbStats,
     setPref,
@@ -25,10 +26,12 @@
     checkForUpdate,
     installUpdate,
     setRemoteApi,
+    restoreChange,
   } from '../store.svelte';
   import { i18n, LOCALES, setLocale, t, tUnit } from '../i18n/index.svelte';
+  import { syncState, checkSyncStatus, runTwoWaySync } from '../sync.svelte';
   import type { TranslationKey } from '../i18n/index.svelte';
-  import type { ImportResult } from '../../types';
+  import type { ChangeLogItem, ImportResult } from '../../types';
 
   // ── Summary flash on data change (design guide: flashSaved) ──────────────
   let summaryFlash = $state(false);
@@ -284,28 +287,81 @@
   }
 
   // ── Export — issue #4 ─────────────────────────────────────────────────────
-  // Direction: 'le' = Loglan→English (standard), 'el' = English→Loglan (reversed)
-  // For now both use same HTML structure; direction saved for future use
+  // One side of the language pair is always Loglan; the other is the definition language.
+  type ExportPairLang = 'loglan' | 'en' | 'ru' | 'all';
   let expEvent = $state('');
-  let expDir = $state<'le' | 'el'>('le');
+  let expEventInit = false;
+  let expFrom = $state<ExportPairLang>('loglan');
+
+  $effect(() => {
+    if (!expEventInit && app.events.length > 0) {
+      const latest = getLatestEvent();
+      if (latest) expEvent = latest.name;
+      expEventInit = true;
+    }
+  });
+  let expTo = $state<ExportPairLang>('en');
+  let lastTargetLang = 'en';
   let expRunning = $state(false);
+
+  const expPairOptions = $derived([
+    { value: 'loglan', label: t('tools.exp.loglanName') },
+    { value: 'en', label: t('tools.exp.langEn') },
+    { value: 'ru', label: t('tools.exp.langRu') },
+    { value: 'all', label: t('tools.exp.langAll') },
+  ]);
+
+  const expLang = $derived(expFrom === 'loglan' ? expTo : expFrom);
+  const expDir = $derived<'le' | 'el'>(expFrom === 'loglan' ? 'le' : 'el');
+
+  function setExpFrom(val: string) {
+    const next = val as ExportPairLang;
+    if (next === 'loglan') {
+      expFrom = 'loglan';
+      if (expTo === 'loglan') expTo = lastTargetLang as ExportPairLang;
+    } else {
+      lastTargetLang = next;
+      expFrom = next;
+      expTo = 'loglan';
+    }
+  }
+
+  function setExpTo(val: string) {
+    const next = val as ExportPairLang;
+    if (next === 'loglan') {
+      expTo = 'loglan';
+      if (expFrom === 'loglan') expFrom = lastTargetLang as ExportPairLang;
+    } else {
+      lastTargetLang = next;
+      expTo = next;
+      expFrom = 'loglan';
+    }
+  }
+
+  function swapExpPair() {
+    const prevFrom = expFrom;
+    expFrom = expTo;
+    expTo = prevFrom;
+  }
 
   function buildExportName(): string {
     const now = new Date();
     const pad = (n: number) => String(n).padStart(2, '0');
     const date = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
     const time = `${pad(now.getHours())}${pad(now.getMinutes())}`;
-    const dir = expDir === 'el' ? 'E_to_L' : 'L_to_E';
+    const langTag = expLang.toUpperCase();
+    const dir = expDir === 'el' ? `${langTag}_to_L` : `L_to_${langTag}`;
     const ev = expEvent ? `_${expEvent.replace(/\s+/g, '_')}` : '';
     return `LOD_${dir}${ev}_${date}_${time}.html`;
   }
 
   async function runExport() {
     if (expRunning || !app.dbOpen) return;
+    const langArg = expLang === 'all' ? null : expLang;
     if (!isTauri) {
       expRunning = true;
       try {
-        const html = await exportHtmlContent(expEvent || null);
+        const html = await exportHtmlContent(expEvent || null, langArg);
         const filename = buildExportName();
         const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
         const url = URL.createObjectURL(blob);
@@ -333,7 +389,7 @@
     if (!dest) return;
     expRunning = true;
     try {
-      await exportHtmlToFile(dest, expEvent || null);
+      await exportHtmlToFile(dest, expEvent || null, langArg);
       toast(t('tools.exp.exportedToast', { file: bn(dest) }), 'ok');
       app.toolsOpen = false;
     } catch (e) {
@@ -458,9 +514,108 @@
   }
   const { embedded = false }: { embedded?: boolean } = $props();
 
+  // ── Change history & trash ──────────────────────────────────────────────
+  let histItems = $state<ChangeLogItem[]>([]);
+  let histLoading = $state(false);
+  let histFilter = $state<'all' | 'trash' | 'update' | 'create'>('all');
+
+  async function loadHistory() {
+    if (!app.dbOpen || !adapter.listChanges) {
+      histItems = [];
+      return;
+    }
+    if ((!isTauri || app.remoteApi) && !app.isAdmin) {
+      histItems = [];
+      return;
+    }
+    histLoading = true;
+    try {
+      histItems = await adapter.listChanges(100, null);
+    } catch (e) {
+      toast(String(e), 'err');
+      histItems = [];
+    } finally {
+      histLoading = false;
+    }
+  }
+
+  $effect(() => {
+    if (app.toolsOpen && app.toolsTab === 'history' && app.dbOpen) {
+      void loadHistory();
+    }
+  });
+
+  const filteredHistory = $derived(
+    histItems.filter((item) => {
+      if (histFilter === 'trash') return item.action === 'delete' && item.reverted_by === null;
+      if (histFilter === 'update') return item.action === 'update';
+      if (histFilter === 'create') return item.action === 'create';
+      return true;
+    })
+  );
+
+  function historyLabel(item: ChangeLogItem): string {
+    const raw = item.before_json ?? item.after_json;
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw) as Record<string, Record<string, unknown> | undefined>;
+        if (item.entity_type === 'word' && parsed.word?.name) return String(parsed.word.name);
+        if (item.entity_type === 'definition' && parsed.definition?.body) {
+          const b = String(parsed.definition.body);
+          return b.length > 56 ? `${b.slice(0, 56)}…` : b;
+        }
+        if (item.entity_type === 'event' && parsed.event?.name) return String(parsed.event.name);
+        if (item.entity_type === 'type' && parsed.type?.type) return String(parsed.type.type);
+        if (item.entity_type === 'author' && parsed.author?.abbreviation) {
+          return String(parsed.author.abbreviation);
+        }
+      } catch {
+        // fallback below
+      }
+    }
+    return `#${item.entity_id}`;
+  }
+
+  function historyEntityName(entityType: ChangeLogItem['entity_type']): string {
+    const keyMap: Record<ChangeLogItem['entity_type'], TranslationKey> = {
+      word: 'tools.hist.entityWord',
+      definition: 'tools.hist.entityDefinition',
+      event: 'tools.hist.entityEvent',
+      type: 'tools.hist.entityType',
+      author: 'tools.hist.entityAuthor',
+    };
+    return t(keyMap[entityType]);
+  }
+
+  function historyActionName(action: ChangeLogItem['action']): string {
+    const keyMap: Record<ChangeLogItem['action'], TranslationKey> = {
+      create: 'tools.hist.actionCreate',
+      update: 'tools.hist.actionUpdate',
+      delete: 'tools.hist.actionDelete',
+      restore: 'tools.hist.actionRestore',
+    };
+    return t(keyMap[action]);
+  }
+
+  function formatHistDate(iso: string): string {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    return d.toLocaleString(i18n.locale, {
+      month: 'short',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  }
+
+  async function handleRestore(item: ChangeLogItem) {
+    await restoreChange(item.id);
+    await loadHistory();
+  }
+
   const toolsTabs = isTauri
-    ? (['settings', 'database', 'import', 'export'] as const)
-    : (['settings', 'database', 'export'] as const);
+    ? (['settings', 'database', 'history', 'import', 'export'] as const)
+    : (['settings', 'database', 'history', 'export'] as const);
 </script>
 
 {#if !embedded}
@@ -604,6 +759,40 @@
                   bind:value={apiTokenInput}
                 />
               </div>
+              {#if isTauri && app.dbOpen && !usingApi}
+                <div class="db-sub">
+                  <div class="sg-title">{t('sync.title')}</div>
+                  <div style="display:flex;flex-wrap:wrap;gap:.35rem">
+                    <button
+                      type="button"
+                      class="btn btn-au btn-sm btn-keycap"
+                      disabled={syncState.syncing}
+                      onclick={() => void runTwoWaySync()}
+                    >
+                      {syncState.syncing ? t('sync.syncing') : t('sync.btn')}
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-keycap"
+                      disabled={syncState.checking}
+                      onclick={() => void checkSyncStatus()}
+                    >
+                      {t('sync.checkBtn')}
+                    </button>
+                  </div>
+                  {#if syncState.serverLatestId !== null}
+                    <p class="td-hint" style="margin:.35rem 0 0">
+                      {t('sync.statusCursor', {
+                        local: syncState.lastSyncId,
+                        remote: syncState.serverLatestId,
+                      })}
+                    </p>
+                  {/if}
+                  {#if syncState.lastError}
+                    <p class="td-hint td-warn" style="margin:.25rem 0 0">{syncState.lastError}</p>
+                  {/if}
+                </div>
+              {/if}
             </div>
 
             {#if app.dbOpen}
@@ -829,24 +1018,33 @@
           {:else if app.toolsTab === 'export'}
             <div class="settings-group">
               <p class="td-hint" style="margin-bottom:.6rem">{t('tools.exp.hint')}</p>
-              <!-- issue #4: direction selector -->
+              <!-- language pair selector -->
               <div class="fg" style="margin-bottom:.55rem">
                 <p class="td-field-label" id="dir-label">{t('tools.exp.direction')}</p>
-                <div class="dir-row" role="group" aria-labelledby="dir-label">
+                <div class="pair-row" role="group" aria-labelledby="dir-label">
+                  <CustomSelect
+                    id="td-exp-from"
+                    value={expFrom}
+                    options={expPairOptions}
+                    ariaLabel={t('tools.exp.fromLang')}
+                    onChange={setExpFrom}
+                  />
                   <button
-                    class="dir-btn btn-keycap"
-                    class:btn-active={expDir === 'le'}
-                    onclick={() => (expDir = 'le')}
+                    type="button"
+                    class="pair-swap btn-keycap"
+                    title={t('tools.exp.swapPair')}
+                    aria-label={t('tools.exp.swapPair')}
+                    onclick={swapExpPair}
                   >
-                    {t('tools.exp.dirLE')}
+                    <Icon name="swap" size={16} />
                   </button>
-                  <button
-                    class="dir-btn btn-keycap"
-                    class:btn-active={expDir === 'el'}
-                    onclick={() => (expDir = 'el')}
-                  >
-                    {t('tools.exp.dirEL')}
-                  </button>
+                  <CustomSelect
+                    id="td-exp-to"
+                    value={expTo}
+                    options={expPairOptions}
+                    ariaLabel={t('tools.exp.toLang')}
+                    onChange={setExpTo}
+                  />
                 </div>
               </div>
               <div class="fg" style="margin-bottom:.65rem">
@@ -1217,6 +1415,132 @@
                 </button>
               </div>
             </div>
+
+            <!-- ── HISTORY / TRASH ── -->
+          {:else if app.toolsTab === 'history'}
+            <div class="settings-group">
+              <div class="sg-title">{t('tools.set.editorTitle')}</div>
+              <label class="sg-label" for="td-editor-name">{t('tools.set.editorLabel')}</label>
+              <input
+                id="td-editor-name"
+                type="text"
+                class="conv-dir-input"
+                style="width:100%;margin-top:.25rem"
+                placeholder={t('tools.set.editorPh')}
+                value={app.prefs.editorName}
+                oninput={(e) => setPref('editorName', (e.target as HTMLInputElement).value)}
+              />
+              <p class="td-hint" style="margin:.3rem 0 0">{t('tools.set.editorHint')}</p>
+            </div>
+
+            <div class="settings-group hist-card">
+              <div class="hist-head">
+                <div class="sg-title" style="margin:0">{t('tools.hist.title')}</div>
+                {#if app.dbOpen && (!app.remoteApi || app.isAdmin)}
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-keycap"
+                    disabled={histLoading}
+                    onclick={() => void loadHistory()}
+                  >
+                    {t('tools.hist.refresh')}
+                  </button>
+                {/if}
+              </div>
+
+              {#if (!isTauri || app.remoteApi) && !app.isAdmin}
+                <p class="td-hint" style="margin:.4rem 0 0">{t('tools.hist.localOnly')}</p>
+              {:else if !app.dbOpen}
+                <p class="td-hint td-warn" style="margin:.4rem 0 0">{t('tools.imp.openDbFirst')}</p>
+              {:else}
+                <div class="hist-filters">
+                  <button
+                    type="button"
+                    class="def-lang-chip"
+                    class:on={histFilter === 'all'}
+                    onclick={() => (histFilter = 'all')}
+                  >
+                    {t('tools.hist.filterAll')} ({histItems.length})
+                  </button>
+                  <button
+                    type="button"
+                    class="def-lang-chip"
+                    class:on={histFilter === 'trash'}
+                    onclick={() => (histFilter = 'trash')}
+                  >
+                    {t('tools.hist.filterTrash')} ({histItems.filter(
+                      (i) => i.action === 'delete' && i.reverted_by === null
+                    ).length})
+                  </button>
+                  <button
+                    type="button"
+                    class="def-lang-chip"
+                    class:on={histFilter === 'update'}
+                    onclick={() => (histFilter = 'update')}
+                  >
+                    {t('tools.hist.filterUpdates')}
+                  </button>
+                  <button
+                    type="button"
+                    class="def-lang-chip"
+                    class:on={histFilter === 'create'}
+                    onclick={() => (histFilter = 'create')}
+                  >
+                    {t('tools.hist.filterCreates')}
+                  </button>
+                </div>
+
+                {#if histLoading && histItems.length === 0}
+                  <p class="td-hint" style="margin:.5rem 0 0">{t('tools.hist.loading')}</p>
+                {:else if filteredHistory.length === 0}
+                  <p class="td-hint" style="margin:.5rem 0 0">
+                    {histFilter === 'trash' ? t('tools.hist.emptyTrash') : t('tools.hist.empty')}
+                  </p>
+                {:else}
+                  <div class="hist-list">
+                    {#each filteredHistory as item (item.id)}
+                      <div class="hist-row" class:is-reverted={item.reverted_by !== null}>
+                        <div class="hist-main">
+                          <div class="hist-top">
+                            <span
+                              class="hist-badge"
+                              class:is-del={item.action === 'delete'}
+                              class:is-upd={item.action === 'update'}
+                              class:is-add={item.action === 'create'}
+                              class:is-res={item.action === 'restore'}
+                            >
+                              {historyActionName(item.action)}
+                            </span>
+                            <span class="hist-entity">{historyEntityName(item.entity_type)}</span>
+                            <span class="hist-label" title={historyLabel(item)}>
+                              {historyLabel(item)}
+                            </span>
+                          </div>
+                          <div class="hist-meta">
+                            <span>{item.actor}</span>
+                            <span>·</span>
+                            <span>{formatHistDate(item.created_at)}</span>
+                          </div>
+                        </div>
+                        <div class="hist-act">
+                          {#if item.reverted_by !== null}
+                            <span class="hist-reverted">{t('tools.hist.reverted')}</span>
+                          {:else if (item.action === 'delete' || item.action === 'update') && !app.readonly && app.isAdmin}
+                            <button
+                              type="button"
+                              class="btn btn-sm btn-au btn-keycap"
+                              onclick={() => void handleRestore(item)}
+                            >
+                              {t('tools.hist.restore')}
+                            </button>
+                          {/if}
+                        </div>
+                      </div>
+                    {/each}
+                  </div>
+                {/if}
+              {/if}
+            </div>
           {/if}
         </div>
       {/key}
@@ -1264,7 +1588,7 @@
     inset: 0;
     background: transparent;
     border: none;
-    z-index: 215;
+    z-index: calc(var(--z-modal) + 5);
     cursor: default;
   }
   .ev-menu {
@@ -1275,7 +1599,7 @@
     border-radius: var(--r-md);
     box-shadow: 0 8px 24px var(--shd-lg);
     padding: 0.25rem;
-    z-index: 220;
+    z-index: calc(var(--z-modal) + 6);
     display: flex;
     flex-direction: column;
     gap: 1px;
@@ -1370,7 +1694,7 @@
     padding: 0;
     outline: none;
     cursor: default;
-    z-index: 200;
+    z-index: var(--z-modal);
   }
   .td {
     position: fixed;
@@ -1381,7 +1705,7 @@
     max-width: 94vw;
     background: transparent;
     border: none;
-    z-index: 201;
+    z-index: calc(var(--z-modal) + 1);
     display: flex;
     flex-direction: column;
     animation: td-in 180ms cubic-bezier(0.2, 0, 0, 1);
@@ -1401,13 +1725,15 @@
     border-radius: 0;
     box-shadow: none;
     background: transparent;
+    overflow: visible;
   }
   .td.td-embedded .td-body-wrap::before {
     display: none;
   }
   .td.td-embedded .td-body {
     max-width: none;
-    padding: 0;
+    padding: 0 0.75rem 0 0;
+    margin-right: -0.75rem;
     background: transparent;
     container-type: inline-size;
   }
@@ -1485,8 +1811,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    height: 28px;
-    padding: 4px 15px 0;
+    height: var(--tab-h);
+    padding: 6px var(--tab-pad-x) 0;
     margin-bottom: 0;
     font-family: inherit;
     font-size: var(--fs-xs);
@@ -1498,7 +1824,7 @@
     background: transparent;
     border: none;
     cursor: pointer;
-    transform: translateY(0);
+    transform: translateY(2px);
     transition:
       color 260ms ease,
       transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -1512,8 +1838,8 @@
     inset: 0;
     z-index: -1;
     background: var(--surf2);
-    border: 1px solid var(--border2);
-    border-radius: 6px 6px 0 0;
+    border: 1.5px solid var(--border2);
+    border-radius: var(--r-lg) var(--r-lg) 0 0;
     transform: perspective(36px) rotateX(14deg);
     transform-origin: bottom;
     transition:
@@ -1536,12 +1862,12 @@
   }
   .td-tab:hover:not(.on)::before {
     background: var(--surf3);
-    border-color: var(--border2);
+    border-color: var(--border3);
   }
   .td-tab.on {
-    z-index: 4;
-    height: 30px;
-    padding-top: 8px;
+    z-index: calc(var(--z-base) + 4);
+    height: var(--tab-h-active);
+    padding-top: 9px;
     margin-bottom: 0;
     transform: translateY(0);
     color: var(--gold);
@@ -1549,7 +1875,7 @@
   .td-tab.on::before {
     background: var(--surf);
     background-clip: padding-box;
-    border-color: var(--border2);
+    border-color: var(--border3);
     border-top-color: transparent;
     border-bottom: none;
   }
@@ -1560,12 +1886,12 @@
     z-index: -1;
     pointer-events: none;
     border: 1px solid var(--gold);
-    border-top-width: 2px;
+    border-top-width: 3px;
     border-bottom: none;
-    border-radius: 6px 6px 0 0;
+    border-radius: var(--r-lg) var(--r-lg) 0 0;
     transform: perspective(36px) rotateX(14deg);
     transform-origin: bottom;
-    clip-path: inset(0 0 calc(100% - 4.5px) 0 round 0 0 1.5px 1.5px);
+    clip-path: inset(0 0 calc(100% - 5.5px) 0 round 0 0 1.5px 1.5px);
   }
   .td-tab.td-tab-close {
     flex: 0 0 82px;
@@ -1597,29 +1923,20 @@
     z-index: -1;
     pointer-events: none;
     border: 1px solid var(--red);
-    border-top-width: 2px;
+    border-top-width: 3px;
     border-bottom: none;
-    border-radius: 6px 6px 0 0;
+    border-radius: var(--r-lg) var(--r-lg) 0 0;
     transform: perspective(36px) rotateX(14deg);
     transform-origin: bottom;
-    clip-path: inset(0 0 calc(100% - 4.5px) 0 round 0 0 1.5px 1.5px);
+    clip-path: inset(0 0 calc(100% - 5.5px) 0 round 0 0 1.5px 1.5px);
   }
   @media (max-width: 640px) {
     .td-tabs {
       background: transparent;
       padding: 6px 0 0 14px;
     }
-    .td-tab {
-      height: 32px;
-      padding: 4px 14px 0;
-      font-size: var(--fs-xs);
-    }
     .td-tab.td-tab-close {
       padding: 4px 46px 0 4px;
-    }
-    .td-tab.on {
-      height: 34px;
-      padding-top: 8px;
     }
   }
   .td-body-wrap {
@@ -1683,9 +2000,9 @@
     display: block;
   }
   .td-hint {
-    font-size: var(--fs-sm);
-    color: var(--text2);
-    line-height: 1.6;
+    font-size: var(--fs-xs);
+    color: var(--text3);
+    line-height: 1.5;
   }
   .td-warn {
     color: var(--red);
@@ -1817,6 +2134,24 @@
     color: var(--text2);
   }
 
+  /* export language pair */
+  .pair-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--gap-sm);
+  }
+  .pair-swap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    font-size: var(--fs-sm);
+    color: var(--text2);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
   /* export direction */
   .dir-row {
     display: flex;
@@ -1887,11 +2222,19 @@
     flex: 1;
     padding: 0.3rem 0.5rem;
     font-size: var(--fs-sm);
-    background: var(--surf2);
-    border: 1px solid var(--border);
-    border-radius: var(--r-lg);
+    background: var(--inp-bg);
+    border: 1px solid var(--inp-border);
+    border-radius: var(--r-md);
     color: var(--text);
     font-family: inherit;
+    transition:
+      border-color var(--tr-fast),
+      box-shadow var(--tr-fast);
+  }
+  .conv-dir-input:focus {
+    outline: none;
+    border-color: var(--gold);
+    box-shadow: 0 0 0 2px var(--gold-g);
   }
   .conv-dir-input:read-only {
     cursor: default;
@@ -2024,7 +2367,7 @@
     border: 1px solid var(--gold);
     background: var(--surf);
     color: var(--text);
-    border-radius: 3px;
+    border-radius: var(--r-sm);
     font-size: var(--fs-xs);
     font-family: inherit;
   }
@@ -2067,5 +2410,108 @@
     text-align: center;
     display: block;
     width: 100%;
+  }
+
+  /* ── History & Trash ── */
+  .hist-card {
+    column-span: all;
+  }
+  .hist-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.55rem;
+  }
+  .hist-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    margin-bottom: 0.65rem;
+  }
+  .hist-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+  .hist-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    padding: 0.45rem 0.6rem;
+    background: var(--surf);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+  }
+  .hist-row.is-reverted {
+    opacity: 0.6;
+  }
+  .hist-main {
+    min-width: 0;
+    flex: 1;
+  }
+  .hist-top {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    min-width: 0;
+  }
+  .hist-badge {
+    font-size: var(--fs-label);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 0.1rem 0.38rem;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--border2);
+    color: var(--text2);
+    background: var(--surf2);
+  }
+  .hist-badge.is-del {
+    color: var(--red);
+    border-color: var(--red-d);
+    background: var(--red-g);
+  }
+  .hist-badge.is-add,
+  .hist-badge.is-res {
+    color: var(--green);
+    border-color: var(--green-d);
+    background: var(--green-g);
+  }
+  .hist-badge.is-upd {
+    color: var(--gold);
+    border-color: var(--gold-d);
+    background: var(--gold-g);
+  }
+  .hist-entity {
+    font-size: var(--fs-xs);
+    color: var(--text3);
+  }
+  .hist-label {
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+  }
+  .hist-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: var(--fs-xs);
+    color: var(--text3);
+    margin-top: 0.18rem;
+  }
+  .hist-act {
+    flex-shrink: 0;
+  }
+  .hist-reverted {
+    font-size: var(--fs-xs);
+    color: var(--text3);
+    font-style: italic;
   }
 </style>

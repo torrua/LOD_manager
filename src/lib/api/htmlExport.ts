@@ -22,6 +22,7 @@ export interface ExportDefRow {
   usage: string | null;
   body: string;
   tags: string | null;
+  language?: string | null | undefined;
 }
 
 function esc(s: string): string {
@@ -48,16 +49,27 @@ function fmtBody(s: string): string {
 export function buildHtmlDictionary(
   words: ExportWordRow[],
   defsByWord: Map<number, ExportDefRow[]>,
-  eventName: string | null
+  eventName: string | null,
+  language: string | null = null
 ): string {
   const letters = Array.from(
     new Set(words.map((w) => w.name.charAt(0).toUpperCase()).filter((c) => c.length > 0))
   ).sort();
 
+  const langNorm =
+    language && language.trim() && language.trim().toLowerCase() !== 'all'
+      ? language.trim().toLowerCase()
+      : null;
+
   const title = eventName ? `LOD — ${esc(eventName)}` : 'Loglan Online Dictionary';
-  const eventFilter = eventName
-    ? `<div class="event-filter">${esc(`Event: ${eventName}`)}</div>\n`
-    : '';
+  let eventFilter = '';
+  if (eventName && langNorm) {
+    eventFilter = `<div class="event-filter">${esc(`Event: ${eventName} · ${langNorm.toUpperCase()}`)}</div>\n`;
+  } else if (eventName) {
+    eventFilter = `<div class="event-filter">${esc(`Event: ${eventName}`)}</div>\n`;
+  } else if (langNorm) {
+    eventFilter = `<div class="event-filter">${esc(`Language: ${langNorm.toUpperCase()}`)}</div>\n`;
+  }
   const alphaLinks = letters.map((c) => `<a href="#L${c}">${c}</a>\n`).join('');
 
   const entries: string[] = [];

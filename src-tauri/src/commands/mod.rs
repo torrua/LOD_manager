@@ -2,6 +2,7 @@
 //!
 //! Each submodule groups related commands by domain.
 
+pub mod audit;
 pub mod authors;
 pub mod database;
 pub mod events;

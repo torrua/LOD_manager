@@ -1,6 +1,6 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
-  import { app, saveAuthor, deleteAuthor } from '../store.svelte';
+  import { app, saveAuthor, deleteAuthor, requestDelete } from '../store.svelte';
   import { t } from '../i18n/index.svelte';
   let editing = $state<number | null>(null);
   let creating = $state(false);
@@ -101,7 +101,16 @@
                 <button
                   class="btn btn-ic btn-keycap btn-r"
                   tabindex={app.readonly ? -1 : undefined}
-                  onclick={() => deleteAuthor(a.id)}
+                  onclick={() =>
+                    requestDelete({
+                      title: t('confirm.deleteTitle'),
+                      message: t('confirm.deleteAuthorMsg', { name: a.initials }),
+                      warning:
+                        a.word_count > 0
+                          ? t('confirm.deleteAuthorWarn', { count: a.word_count })
+                          : '',
+                      onConfirm: () => deleteAuthor(a.id),
+                    })}
                 >
                   <Icon name="delete" size={16} />
                 </button>

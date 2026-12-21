@@ -5,6 +5,7 @@
     deleteWord,
     saveDef,
     deleteDef,
+    requestDelete,
     selectWordByName,
     selectAffixByName,
   } from '../store.svelte';
@@ -90,7 +91,6 @@
   let newDef = $state(false);
   let defInitial = $state({ grammar: '', usage: '', body: '', tags: '', language: 'en' });
   let defForm = $state({ grammar: '', usage: '', body: '', tags: '', language: 'en' });
-  let confirmDel = $state(false);
   let defsOpen = $state(true);
   let usedInOpen = $state(false);
   let parentsOpen = $state(true);
@@ -326,7 +326,16 @@
         class="btn btn-ic btn-keycap btn-r"
         title={t('word.delete')}
         disabled={app.readonly}
-        onclick={() => (confirmDel = true)}
+        onclick={() =>
+          requestDelete({
+            title: t('confirm.deleteTitle'),
+            message: t('confirm.deleteWordMsg', { name: word.name }),
+            warning:
+              word.definitions.length > 0
+                ? t('confirm.deleteWordWarn', { count: word.definitions.length })
+                : '',
+            onConfirm: () => deleteWord(word.id),
+          })}
       >
         <Icon name="delete" size={app.currentPlatform === 'android' ? 18 : 16} />
       </button>
@@ -494,7 +503,14 @@
           <button
             class="btn btn-ic btn-keycap btn-r"
             disabled={app.readonly}
-            onclick={() => deleteDef(d.id, word.id)}
+            onclick={() =>
+              requestDelete({
+                title: t('confirm.deleteTitle'),
+                message: t('confirm.deleteDefMsg', {
+                  name: d.body.length > 48 ? `${d.body.slice(0, 48)}…` : d.body,
+                }),
+                onConfirm: () => deleteDef(d.id, word.id),
+              })}
           >
             <Icon name="delete" size={app.currentPlatform === 'android' ? 18 : 16} />
           </button>
@@ -620,36 +636,6 @@
     </div>
   {/if}
 </article>
-
-{#if confirmDel}
-  <div
-    class="modal-overlay"
-    onclick={() => (confirmDel = false)}
-    onkeydown={(e) => e.key === 'Escape' && (confirmDel = false)}
-    role="dialog"
-    aria-modal="true"
-    tabindex="-1"
-  >
-    <div class="modal" role="presentation" onclick={(e) => e.stopPropagation()}>
-      <div class="modal-title">{t('word.deleteTitle', { name: word.name })}</div>
-      <p class="modal-body">{t('word.deleteBody')}</p>
-      <div class="modal-actions">
-        <button class="btn btn-keycap" onclick={() => (confirmDel = false)}>
-          {t('common.cancel')}
-        </button>
-        <button
-          class="btn btn-r btn-keycap"
-          onclick={() => {
-            confirmDel = false;
-            deleteWord(word.id);
-          }}
-        >
-          {t('common.delete')}
-        </button>
-      </div>
-    </div>
-  </div>
-{/if}
 
 {#snippet defEditor()}
   <div class="def-editor">
@@ -1029,7 +1015,7 @@
     background: transparent;
     border: none;
     padding: 0;
-    z-index: 40;
+    z-index: var(--z-dropdown);
     cursor: default;
   }
   .def-lang-menu {
@@ -1045,7 +1031,7 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
-    z-index: 41;
+    z-index: calc(var(--z-dropdown) + 1);
   }
   .def-lang-opt {
     font-family: inherit;
@@ -1140,7 +1126,7 @@
   .tooltip-backdrop {
     position: fixed;
     inset: 0;
-    z-index: 999;
+    z-index: calc(var(--z-toast) + 1);
     background: transparent;
   }
 
@@ -1151,7 +1137,7 @@
     box-shadow: 0 4px 12px var(--shd);
     padding: 0.5rem;
     max-width: 200px;
-    z-index: 1000;
+    z-index: calc(var(--z-toast) + 2);
     font-size: var(--fs-sm);
     line-height: 1.4;
     color: var(--text);

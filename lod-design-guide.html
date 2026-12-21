@@ -4,119 +4,21 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>LOD Manager — UI & Brand Design Guide</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;1,400&display=swap"
-      rel="stylesheet"
-    />
+    <link rel="stylesheet" href="./node_modules/@fontsource/jetbrains-mono/400.css" />
+    <link rel="stylesheet" href="./node_modules/@fontsource/jetbrains-mono/400-italic.css" />
+    <link rel="stylesheet" href="./node_modules/@fontsource/jetbrains-mono/500.css" />
+    <link rel="stylesheet" href="./node_modules/@fontsource/jetbrains-mono/600.css" />
+    <link rel="stylesheet" href="./node_modules/@fontsource/jetbrains-mono/700.css" />
+    <link rel="stylesheet" href="./src/styles/generated/tokens-base.css" />
+    <link rel="stylesheet" href="./src/styles/generated/tokens-dark.css" />
+    <link rel="stylesheet" href="./src/styles/generated/tokens-light.css" />
     <style>
       /* ==========================================================================
-       1. TOKENS (Core + Themes)
+       1. TOKENS — loaded from ./src/styles/generated/tokens-*.css (SSOT)
+       Generated via `npm run tokens:build` from tokens/*.json
        ========================================================================== */
-      :root {
-        color-scheme: dark;
-        --font-mono: 'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace;
-
-        /* Spacing (4px base) */
-        --sp-1: 4px;
-        --sp-2: 8px;
-        --sp-3: 12px;
-        --sp-4: 16px;
-        --sp-5: 24px;
-        --sp-6: 32px;
-
-        /* Semantic spacing aliases */
-        --pad-x: var(--sp-2);
-        --gap-xs: 6px;
-        --gap-sm: var(--sp-2);
-
-        /* Border Radius */
-        --r-sm: 3px;
-        --r-md: 4px;
-        --r-lg: 6px;
-        --r-xl: 8px;
-
-        /* Type Scale */
-        --fs-label: 0.52rem;
-        --fs-xs: 0.65rem;
-        --fs-sm: 0.72rem;
-        --fs-base: 0.78rem;
-        --fs-md: 0.82rem;
-        --fs-lg: 1rem;
-        --fs-xl: 1.4rem;
-
-        /* Motion & Focus */
-        --tr-fast: 120ms cubic-bezier(0.2, 0, 0, 1);
-        --tr-phosphor: 850ms cubic-bezier(0.04, 0.92, 0.12, 1);
-        --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--gold);
-
-        /* Layout & Keycap geometry (synced with src/App.svelte) */
-        --bb-h: 48px;
-        --mob-bar-h: 56px;
-        --sec-h: 36px;
-        --kc-w: 38px;
-        --kc-h: 30px;
-        --kc-hdr-w: 38px;
-        --kc-hdr-h: 30px;
-
-        /* Semantic Palette: light-dark(light, dark) */
-        --bg: light-dark(#f0ebe0, #0d0c09);
-        --surf: light-dark(#faf6ee, #141210);
-        --surf2: light-dark(#f3ede2, #1a1815);
-        --surf3: light-dark(#ece5d8, #201e1a);
-        --border: light-dark(#d8d0c0, #2a2620);
-        --border2: light-dark(#c8bfad, #38342c);
-        --border3: light-dark(#b8ae9a, #4a4438);
-        --text: light-dark(#1e1608, #ddd0b8);
-        --text2: light-dark(#6a5c48, #8a7e6c);
-        --text3: light-dark(#80725e, #756a58);
-
-        --gold: light-dark(#7a5418, #c8a454);
-        --gold-d: light-dark(#c8a050, #7a6030);
-        --gold-g: light-dark(rgba(122, 84, 24, 0.08), rgba(200, 164, 84, 0.1));
-
-        --green: light-dark(#246028, #6aaa70);
-        --green-d: light-dark(#7ab87a, #2a5a30);
-        --green-g: light-dark(rgba(36, 96, 40, 0.08), rgba(106, 170, 112, 0.1));
-
-        --red: light-dark(#8a2418, #c07060);
-        --red-d: light-dark(#d07060, #6a2818);
-        --red-g: light-dark(rgba(138, 36, 24, 0.08), rgba(192, 112, 96, 0.1));
-
-        --blue: light-dark(#1e4a7a, #6a9ac8);
-        --blue-d: light-dark(#7aa6d2, #284c6e);
-        --blue-g: light-dark(rgba(30, 74, 122, 0.08), rgba(106, 154, 200, 0.1));
-
-        --teal: light-dark(#1a6860, #5ab8b0);
-        --teal-d: light-dark(#5ab8b0, #1a5850);
-        --teal-g: light-dark(rgba(26, 104, 96, 0.1), rgba(90, 184, 176, 0.12));
-
-        --sb-bg: light-dark(#e8e0d0, #090806);
-        --sb-text: light-dark(#2a2018, #c8bfa8);
-        --sb-text2: light-dark(#7a6c58, #605848);
-        --sb-border: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.05));
-        --sb-hover: light-dark(rgba(0, 0, 0, 0.04), rgba(255, 255, 255, 0.04));
-
-        --inp-bg: light-dark(#f3ede2, #1a1815);
-        --inp-border: light-dark(#c8bfad, #38342c);
-        --shd: light-dark(rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0.45));
-        --shd-lg: light-dark(rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0.72));
-        --overlay: light-dark(rgba(0, 0, 0, 0.52), rgba(0, 0, 0, 0.65));
-      }
-
-      [data-theme='light'] {
-        color-scheme: light;
-      }
-      [data-theme='dark'] {
-        color-scheme: dark;
-      }
       @media (max-width: 640px) {
         :root {
-          --kc-w: 38px;
-          --kc-h: 30px;
-          --kc-hdr-w: 38px;
-          --kc-hdr-h: 30px;
           --sec-h: 38px;
         }
       }
@@ -168,7 +70,7 @@
         position: fixed;
         inset: 0;
         pointer-events: none;
-        z-index: 9998;
+        z-index: var(--z-overlay-fx);
         opacity: 0.009;
         background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 128 128' xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
       }
@@ -550,7 +452,7 @@
         --_kd: var(--gold-d);
         --_kg: var(--gold-g);
 
-        width: 36px;
+        width: var(--kc-w);
         margin: 0 0 2px 0;
         border-radius: var(--r-lg);
         background: var(--surf2);
@@ -618,7 +520,7 @@
         transition-duration: 45ms;
       }
       .lod-btn--keycap:disabled {
-        color: var(--text3);
+        color: var(--text-disabled);
         background: color-mix(in srgb, var(--surf2) 55%, transparent);
         border-color: var(--border);
         box-shadow: none;
@@ -695,7 +597,7 @@
       .lod-input:disabled {
         background: var(--surf);
         border-color: var(--border);
-        color: var(--text3);
+        color: var(--text-disabled);
         cursor: not-allowed;
       }
 
@@ -871,13 +773,51 @@
         transform: translateY(0);
       }
 
+      /* Prevent iOS Safari auto-zoom on focused inputs */
+      @media (pointer: coarse) {
+        .lod-input {
+          font-size: 1rem;
+        }
+      }
+
+      /* Windows High Contrast / Forced Colors focus visibility */
+      @media (forced-colors: active) {
+        :focus-visible,
+        .lod-input:focus {
+          outline: 2px solid Highlight;
+          outline-offset: 2px;
+        }
+      }
+
       /* Print / PDF Rules */
       @media print {
+        :root,
+        [data-theme='dark'],
+        [data-theme='light'] {
+          color-scheme: light;
+          --bg: #ffffff;
+          --surf: #ffffff;
+          --surf2: #f7f4ee;
+          --surf3: #efeae0;
+          --border: #d8d0c0;
+          --border2: #c8bfad;
+          --border3: #b8ae9a;
+          --text: #1e1608;
+          --text2: #574b3a;
+          --text3: #665a49;
+          --text-disabled: #8f8474;
+          --sb-bg: #f5f1e8;
+          --sb-text: #1e1608;
+          --sb-text2: #574b3a;
+          --inp-bg: #ffffff;
+          --inp-border: #8e877b;
+        }
         body {
           display: block;
           background: #ffffff !important;
           color: #1e1608 !important;
         }
+        body::before,
         body.crt-scanlines::after {
           display: none !important;
         }
@@ -993,7 +933,7 @@
         position: fixed;
         inset: 0;
         pointer-events: none;
-        z-index: 9999;
+        z-index: var(--z-overlay-fx);
         background: repeating-linear-gradient(
           to bottom,
           transparent 0px,
@@ -1219,7 +1159,7 @@
         text-transform: uppercase;
         color: var(--text2);
         background: var(--surf2);
-        border: 1px solid var(--border);
+        border: 1.5px solid var(--border2);
         border-bottom: none;
         border-radius: 6px 6px 0 0;
         cursor: pointer;
@@ -1259,8 +1199,8 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        height: 28px;
-        padding: 4px 18px 0;
+        height: 30px;
+        padding: 6px 18px 0;
         font-family: inherit;
         font-size: var(--fs-xs);
         font-weight: 600;
@@ -1284,9 +1224,9 @@
         inset: 0;
         z-index: -1;
         background: var(--surf2);
-        border: 1px solid var(--border);
+        border: 1.5px solid var(--border2);
         border-bottom: none;
-        border-radius: 6px 6px 0 0;
+        border-radius: var(--r-lg) var(--r-lg) 0 0;
         transform: perspective(36px) rotateX(14deg);
         transform-origin: bottom;
         transition:
@@ -1309,19 +1249,19 @@
       }
       .ftab-b:hover:not(.is-on)::before {
         background: var(--surf3);
-        border-color: var(--border2);
+        border-color: var(--border3);
       }
       .ftab-b.is-on {
-        z-index: 4;
-        height: 30px;
-        padding-top: 8px;
+        z-index: calc(var(--z-base) + 4);
+        height: 33px;
+        padding-top: 9px;
         transform: translateY(0);
         color: var(--gold);
       }
       .ftab-b.is-on::before {
         background: var(--surf);
         background-clip: padding-box;
-        border-color: var(--border2);
+        border-color: var(--border3);
         border-top-color: transparent;
         border-bottom: none;
       }
@@ -1332,13 +1272,14 @@
         z-index: -1;
         pointer-events: none;
         border: 1px solid var(--gold);
-        border-top-width: 2px;
+        border-top-width: 3px;
         border-bottom: none;
-        border-radius: 6px 6px 0 0;
+        border-radius: var(--r-lg) var(--r-lg) 0 0;
         transform: perspective(36px) rotateX(14deg);
         transform-origin: bottom;
-        clip-path: inset(0 0 calc(100% - 4.5px) 0 round 0 0 1.5px 1.5px);
+        clip-path: inset(0 0 calc(100% - 5.5px) 0 round 0 0 1.5px 1.5px);
       }
+
       .lod-drawer-tab {
         padding: 4px 10px;
         font-family: inherit;
@@ -1730,6 +1671,187 @@
         color: var(--text2);
         line-height: 1.45;
       }
+
+      /* Spacing, Radius, Dimensions & Z-index Reference */
+      .spec-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+        gap: var(--sp-4);
+      }
+      .spec-card {
+        background: var(--surf);
+        border: 1px solid var(--border);
+        border-radius: var(--r-lg);
+        padding: var(--sp-4);
+        display: flex;
+        flex-direction: column;
+        gap: var(--sp-3);
+      }
+      .spec-card__title {
+        font-size: var(--fs-xs);
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--gold);
+        border-bottom: 1px solid var(--border);
+        padding-bottom: var(--sp-2);
+      }
+      .spec-row {
+        display: grid;
+        grid-template-columns: 112px 58px 1fr;
+        align-items: center;
+        gap: var(--sp-2);
+        font-size: var(--fs-xs);
+        font-variant-numeric: tabular-nums;
+      }
+      .spec-row--wide {
+        grid-template-columns: 120px 56px 1fr;
+      }
+      .spec-name {
+        color: var(--text);
+        font-weight: 500;
+      }
+      .spec-val {
+        color: var(--text2);
+      }
+      .spec-note {
+        color: var(--text2);
+        font-size: var(--fs-xs);
+      }
+      .spec-bar {
+        height: 10px;
+        background: var(--gold);
+        border-radius: 2px;
+        opacity: 0.85;
+      }
+      .spec-radii-row {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: var(--sp-2);
+      }
+      .spec-radius-item {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        font-size: var(--fs-xs);
+        color: var(--text2);
+      }
+      .spec-radius-box {
+        width: 44px;
+        height: 44px;
+        background: var(--surf2);
+        border: 1.5px solid var(--gold);
+      }
+      .spec-dim-box {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--surf2);
+        border: 1px solid var(--gold-d);
+        border-radius: var(--r-md);
+        color: var(--gold);
+        font-size: var(--fs-xs);
+        font-variant-numeric: tabular-nums;
+      }
+      .spec-focus-demo {
+        display: inline-flex;
+        align-items: center;
+        padding: var(--sp-1) var(--sp-3);
+        border-radius: var(--r-md);
+        background: var(--surf2);
+        border: 1px solid var(--border2);
+        box-shadow: var(--focus-ring);
+        font-size: var(--fs-xs);
+        color: var(--text);
+      }
+
+      /* CustomSelect demo matching src/lib/components/CustomSelect.svelte */
+      .cs-demo {
+        position: relative;
+      }
+      .cs-demo__trigger {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        list-style: none;
+        cursor: pointer;
+        user-select: none;
+      }
+      .cs-demo__trigger::-webkit-details-marker {
+        display: none;
+      }
+      .cs-demo__chev {
+        color: var(--text2);
+        font-size: var(--fs-xs);
+      }
+      .cs-demo__menu {
+        margin-top: var(--sp-1);
+        background: var(--surf);
+        border: 1px solid var(--border2);
+        border-radius: var(--r-md);
+        box-shadow: 0 4px 16px var(--shd);
+        overflow: hidden;
+      }
+      .cs-demo__opt {
+        padding: 6px var(--sp-2);
+        font-size: var(--fs-base);
+        color: var(--text);
+        cursor: pointer;
+      }
+      .cs-demo__opt:hover {
+        background: var(--surf2);
+      }
+      .cs-demo__opt.is-selected {
+        background: var(--gold-g);
+        color: var(--gold);
+        font-weight: 500;
+      }
+
+      /* Resize handle demo (synced with src/lib/components/Sidebar.svelte .sb-resize) */
+      .resize-demo-wrap {
+        display: flex;
+        align-items: stretch;
+        height: 96px;
+        background: var(--surf2);
+        border: 1px solid var(--border);
+        border-radius: var(--r-md);
+        overflow: hidden;
+      }
+      .resize-demo-pane {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: var(--fs-xs);
+        color: var(--text2);
+      }
+      .resize-demo-handle {
+        position: relative;
+        width: 12px;
+        flex-shrink: 0;
+        cursor: col-resize;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: var(--z-drawer);
+      }
+      .resize-demo-handle::after {
+        content: '';
+        width: 4px;
+        height: 64px;
+        border-radius: 999px;
+        background: var(--border3);
+        transition:
+          background 160ms ease,
+          height 160ms ease;
+      }
+      .resize-demo-handle:hover::after {
+        background: var(--gold-d);
+      }
+      .resize-demo-handle.is-drag::after {
+        background: var(--gold);
+        height: 84px;
+      }
     </style>
   </head>
   <body>
@@ -1742,18 +1864,19 @@
       <nav class="nav">
         <a href="#colors">01. Палитра и токены</a>
         <a href="#typography">02. Типографика</a>
-        <a href="#buttons">03. Кнопки</a>
-        <a href="#icon-buttons">04. Иконочные кнопки</a>
-        <a href="#inputs">05. Поля ввода</a>
-        <a href="#badges">06. Бейджи и теги</a>
-        <a href="#table">07. Таблица словаря</a>
-        <a href="#card">08. Карточка статьи</a>
-        <a href="#retro-terminal">09. Ретро-терминал</a>
-        <a href="#v2-patterns">10. Паттерны v2.1</a>
-        <a href="#app-patterns">11. Паттерны приложения</a>
-        <a href="#manila-folder">12. Манильская папка</a>
-        <a href="#calendar-reticle">13. Бегунок списка</a>
-        <a href="#live-components">14. Живые компоненты</a>
+        <a href="#spacing-dimensions">03. Отступы и размеры</a>
+        <a href="#buttons">04. Кнопки</a>
+        <a href="#icon-buttons">05. Иконочные кнопки</a>
+        <a href="#inputs">06. Поля ввода</a>
+        <a href="#badges">07. Бейджи и теги</a>
+        <a href="#table">08. Таблица словаря</a>
+        <a href="#card">09. Карточка статьи</a>
+        <a href="#retro-terminal">10. Ретро-терминал</a>
+        <a href="#v2-patterns">11. Паттерны v2.1</a>
+        <a href="#app-patterns">12. Паттерны приложения</a>
+        <a href="#manila-folder">13. Манильская папка</a>
+        <a href="#calendar-reticle">14. Бегунок списка</a>
+        <a href="#live-components">15. Живые компоненты</a>
       </nav>
 
       <div style="display: flex; flex-direction: column; gap: 8px">
@@ -1846,9 +1969,189 @@
         </div>
       </section>
 
+      <!-- 3. SPACING, RADII, DIMENSIONS & LAYERS -->
+      <section id="spacing-dimensions">
+        <h2 class="section-title">Отступы, радиусы, размеры и слои</h2>
+        <div class="spec-grid">
+          <!-- Spacing -->
+          <div class="spec-card">
+            <div class="spec-card__title">Сетка отступов (база 4px)</div>
+            <div class="spec-row">
+              <span class="spec-name">--sp-1</span>
+              <span class="spec-val">4px</span>
+              <div class="spec-bar" style="width: var(--sp-1)"></div>
+            </div>
+            <div class="spec-row">
+              <span class="spec-name">--gap-xs</span>
+              <span class="spec-val">6px</span>
+              <div class="spec-bar" style="width: var(--gap-xs)"></div>
+            </div>
+            <div class="spec-row">
+              <span class="spec-name">--sp-2</span>
+              <span class="spec-val">8px</span>
+              <div class="spec-bar" style="width: var(--sp-2)"></div>
+            </div>
+            <div class="spec-row">
+              <span class="spec-name">--sp-3</span>
+              <span class="spec-val">12px</span>
+              <div class="spec-bar" style="width: var(--sp-3)"></div>
+            </div>
+            <div class="spec-row">
+              <span class="spec-name">--sp-4</span>
+              <span class="spec-val">16px</span>
+              <div class="spec-bar" style="width: var(--sp-4)"></div>
+            </div>
+            <div class="spec-row">
+              <span class="spec-name">--sp-5</span>
+              <span class="spec-val">24px</span>
+              <div class="spec-bar" style="width: var(--sp-5)"></div>
+            </div>
+            <div class="spec-row">
+              <span class="spec-name">--sp-6</span>
+              <span class="spec-val">32px</span>
+              <div class="spec-bar" style="width: var(--sp-6)"></div>
+            </div>
+            <div class="spec-note">
+              Семантические алиасы: <code>--pad-x: var(--sp-2)</code>,
+              <code>--gap-sm: var(--sp-2)</code>.
+            </div>
+          </div>
+
+          <!-- Radii -->
+          <div class="spec-card">
+            <div class="spec-card__title">Радиусы скругления</div>
+            <div class="spec-radii-row">
+              <div class="spec-radius-item">
+                <div class="spec-radius-box" style="border-radius: var(--r-sm)"></div>
+                <strong style="color: var(--text)">--r-sm</strong>
+                <span>3px</span>
+              </div>
+              <div class="spec-radius-item">
+                <div class="spec-radius-box" style="border-radius: var(--r-md)"></div>
+                <strong style="color: var(--text)">--r-md</strong>
+                <span>4px</span>
+              </div>
+              <div class="spec-radius-item">
+                <div class="spec-radius-box" style="border-radius: var(--r-lg)"></div>
+                <strong style="color: var(--text)">--r-lg</strong>
+                <span>6px</span>
+              </div>
+              <div class="spec-radius-item">
+                <div class="spec-radius-box" style="border-radius: var(--r-xl)"></div>
+                <strong style="color: var(--text)">--r-xl</strong>
+                <span>8px</span>
+              </div>
+            </div>
+            <div class="spec-note">
+              <code>--r-sm</code> — бейджи/теги, <code>--r-md</code> — поля ввода и кнопки,
+              <code>--r-lg</code> — клавиши (keycap) и карточки, <code>--r-xl</code> — модальные
+              окна.
+            </div>
+          </div>
+
+          <!-- Layout & Keycap Geometry -->
+          <div class="spec-card">
+            <div class="spec-card__title">Размеры лейаута и клавиш</div>
+            <div class="spec-row spec-row--wide">
+              <span class="spec-name">--kc-w × --kc-h</span>
+              <span class="spec-val">38×30</span>
+              <div class="spec-dim-box" style="width: var(--kc-w); height: var(--kc-h)">kc</div>
+            </div>
+            <div class="spec-row spec-row--wide">
+              <span class="spec-name">--kc-hdr-w/h</span>
+              <span class="spec-val">38×30</span>
+              <div class="spec-dim-box" style="width: var(--kc-hdr-w); height: var(--kc-hdr-h)">
+                hdr
+              </div>
+            </div>
+            <div class="spec-row spec-row--wide">
+              <span class="spec-name">--sec-h</span>
+              <span class="spec-val">36px</span>
+              <span class="spec-note">высота заголовка секции (38px ≤640px)</span>
+            </div>
+            <div class="spec-row spec-row--wide">
+              <span class="spec-name">--bb-h</span>
+              <span class="spec-val">48px</span>
+              <span class="spec-note">нижняя панель на десктопе</span>
+            </div>
+            <div class="spec-row spec-row--wide">
+              <span class="spec-name">--mob-bar-h</span>
+              <span class="spec-val">56px</span>
+              <span class="spec-note">нижняя панель на мобильном</span>
+            </div>
+          </div>
+
+          <!-- Z-index -->
+          <div class="spec-card">
+            <div class="spec-card__title">Шкала слоёв (z-index)</div>
+            <div class="spec-row">
+              <span class="spec-name">--z-base</span>
+              <span class="spec-val">0</span>
+              <span class="spec-note">основной контент</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-name">--z-sticky</span>
+              <span class="spec-val">10</span>
+              <span class="spec-note">верхняя панель (.desk-top)</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-name">--z-dropdown</span>
+              <span class="spec-val">20</span>
+              <span class="spec-note">выпадающие списки и поповеры</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-name">--z-drawer</span>
+              <span class="spec-val">30</span>
+              <span class="spec-note">мобильная нижняя панель / дроуэр</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-name">--z-modal</span>
+              <span class="spec-val">40</span>
+              <span class="spec-note">модальные окна и bottom sheet</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-name">--z-toast</span>
+              <span class="spec-val">50</span>
+              <span class="spec-note">тосты и debug-панель</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-name">--z-overlay-fx</span>
+              <span class="spec-val">60</span>
+              <span class="spec-note">шум и CRT-сканлайны (pointer-events: none)</span>
+            </div>
+          </div>
+
+          <!-- Motion & Focus -->
+          <div class="spec-card" style="grid-column: 1 / -1">
+            <div class="spec-card__title">Анимации и кольцо фокуса</div>
+            <div class="spec-row spec-row--wide">
+              <span class="spec-name">--tr-fast</span>
+              <span class="spec-val">120ms</span>
+              <span class="spec-note"
+                ><code>cubic-bezier(0.2, 0, 0, 1)</code> — hover, focus, смена фона</span
+              >
+            </div>
+            <div class="spec-row spec-row--wide">
+              <span class="spec-name">--tr-phosphor</span>
+              <span class="spec-val">1400ms</span>
+              <span class="spec-note"
+                ><code>cubic-bezier(0.32, 0.08, 0.24, 1)</code> — послесвечение клавиш</span
+              >
+            </div>
+            <div class="spec-row spec-row--wide">
+              <span class="spec-name">--focus-ring</span>
+              <span class="spec-val">2+2px</span>
+              <div><span class="spec-focus-demo">Пример :focus-visible</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- 3. BUTTONS -->
       <section id="buttons">
-        <h2 class="section-title">Кнопки (.lod-btn — формула --_c / --_g / --_d)</h2>
+        <h2 class="section-title">
+          Кнопки (в приложении: .btn / .btn-au / .btn-g / .btn-r / .btn-ghost)
+        </h2>
         <div
           class="demo-box"
           style="flex-direction: column; align-items: flex-start; gap: var(--sp-3)"
@@ -1887,7 +2190,9 @@
 
       <!-- 4. ICON BUTTONS -->
       <section id="icon-buttons">
-        <h2 class="section-title">Иконочные кнопки и тулбар (.lod-btn--icon)</h2>
+        <h2 class="section-title">
+          Иконочные кнопки и тулбар (в приложении: .btn-icon / .btn-icon-sm)
+        </h2>
         <div
           class="demo-box"
           style="flex-direction: column; align-items: flex-start; gap: var(--sp-3)"
@@ -2106,7 +2411,7 @@
               width: 100%;
             "
           >
-            <span class="field__label" style="min-width: 130px">Клавиши (.lod-btn--keycap):</span>
+            <span class="field__label" style="min-width: 130px">Клавиши (.btn-keycap):</span>
             <div class="lod-icon-group">
               <button
                 class="lod-btn lod-btn--icon lod-btn--keycap"
@@ -2567,7 +2872,7 @@
       <!-- 11. V2.1 PATTERNS -->
       <section id="v2-patterns">
         <h2 class="section-title">
-          Паттерны v2.1 (light-dark, &lt;dialog&gt;, &lt;del&gt;/&lt;ins&gt;, flashSaved)
+          Паттерны v2.1 ([data-theme], &lt;dialog&gt;, &lt;del&gt;/&lt;ins&gt;, flashSaved)
         </h2>
         <div
           class="demo-box"
@@ -2613,7 +2918,7 @@
 
       <!-- 11. APP PATTERNS (7 UNCOVERED PATTERNS) -->
       <section id="app-patterns">
-        <h2 class="section-title">Паттерны приложения (7 системных блоков)</h2>
+        <h2 class="section-title">Паттерны приложения (9 системных блоков)</h2>
         <div class="app-grid">
           <!-- 1. Drawer Tabs -->
           <div class="app-card">
@@ -2693,40 +2998,60 @@
             </div>
           </div>
 
-          <!-- 5. Sidebar List -->
+          <!-- 5. Resize Handle (Sidebar.svelte) -->
           <div class="app-card">
-            <div class="app-card__title">5. Список в сайдбаре</div>
-            <div class="lod-sb-list">
-              <div class="lod-sb-count">10 105</div>
-              <div class="lod-sb-row is-active">
-                <span>a</span>
-                <span style="display: flex; gap: 4px"
-                  ><span class="lod-badge">LW</span
-                  ><span class="lod-badge lod-badge--blue">2</span></span
-                >
+            <div class="app-card__title">5. Ресайз-пикер (.sb-resize)</div>
+            <div class="resize-demo-wrap">
+              <div class="resize-demo-pane" style="width: 42%; background: var(--sb-bg)">
+                сайдбар
               </div>
-              <div class="lod-sb-row">
-                <span>aa</span>
-                <span style="display: flex; gap: 4px"
-                  ><span class="lod-badge">LW</span
-                  ><span class="lod-badge lod-badge--blue">1</span></span
-                >
-              </div>
+              <div
+                class="resize-demo-handle"
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="Изменить ширину панели (hover)"
+                title="Hover: --gold-d / 64px"
+              ></div>
+              <div
+                class="resize-demo-handle is-drag"
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="Изменить ширину панели (drag)"
+                title="Active drag: --gold / 84px"
+              ></div>
+              <div class="resize-demo-pane" style="flex: 1">контент</div>
             </div>
+            <span style="font-size: var(--fs-xs); color: var(--text2)"
+              >Хитбокс <code>6px</code>, ползунок <code>4×64px</code> (<code>84px</code> при drag),
+              <code>cursor: col-resize</code>, <code>--gold-d</code> → <code>--gold</code>,
+              <code>z-index: var(--z-drawer)</code>.</span
+            >
           </div>
 
           <!-- 6. Forms & Dirty State -->
           <div class="app-card">
-            <div class="app-card__title">6. Формы (select / textarea / .dirty)</div>
-            <select class="lod-input is-dirty" aria-label="Тип слова">
-              <option>LW — Little Word (.is-dirty)</option>
-              <option>Prim — Primitive</option>
-            </select>
+            <div class="app-card__title">6. Формы (CustomSelect / textarea / .dirty)</div>
+            <details class="cs-demo">
+              <summary class="lod-input is-dirty cs-demo__trigger">
+                <span>LW — Little Word (.dirty)</span>
+                <span class="cs-demo__chev" aria-hidden="true">▾</span>
+              </summary>
+              <div class="cs-demo__menu" role="listbox" aria-label="Тип слова">
+                <div class="cs-demo__opt is-selected" role="option" aria-selected="true">
+                  ✓ LW — Little Word (.dirty)
+                </div>
+                <div class="cs-demo__opt" role="option" aria-selected="false">Prim — Primitive</div>
+              </div>
+            </details>
             <textarea
               class="lod-input is-dirty"
               style="height: auto; min-height: 46px; padding: var(--sp-2)"
             >
 Несохранённая правка толкования...</textarea>
+            <span style="font-size: var(--fs-xs); color: var(--text2)"
+              >Нативный &lt;select&gt; рисует системный белый попап — в приложении используется
+              <code>CustomSelect.svelte</code>.</span
+            >
           </div>
 
           <!-- 7. Mobile Bottom Sheet -->
@@ -2750,7 +3075,8 @@
               </button>
             </div>
             <span style="font-size: var(--fs-xs); color: var(--text2)"
-              >Touch-цели на мобильном: 40×32px (единый токен --kc-hdr-w / --kc-hdr-h).</span
+              >Размер клавиш: 38×30px (единый токен --kc-w / --kc-h / --kc-hdr-w /
+              --kc-hdr-h).</span
             >
           </div>
 
@@ -2833,30 +3159,13 @@
 
       <!-- 12. MANILA FOLDER TABS -->
       <section id="manila-folder">
-        <h2 class="section-title">Манильская папка: сравнение ярлычков (Вариант A vs B)</h2>
+        <h2 class="section-title">
+          Манильская папка: трапециевидный ярлычок (.mtab / .td-tab, 30→33px)
+        </h2>
         <div
           class="demo-box"
           style="flex-direction: column; align-items: stretch; gap: var(--sp-5)"
         >
-          <!-- Variant A -->
-          <div class="folder-shell">
-            <div style="font-size: var(--fs-xs); color: var(--text2); margin-bottom: var(--sp-2)">
-              <strong style="color: var(--gold)">Вариант A:</strong> классический скруглённый
-              ярлычок (<code style="color: var(--gold)">border-radius: 6px 6px 0 0</code>)
-            </div>
-            <div class="folder-rail" data-folder-group="a">
-              <button class="ftab-a" type="button">Настройки</button>
-              <button class="ftab-a is-on" type="button">База данных</button>
-              <button class="ftab-a" type="button">Импорт</button>
-              <button class="ftab-a" type="button">Экспорт</button>
-            </div>
-            <div class="folder-sheet">
-              Лист папки бесшовно соединяется с активным ярлычком (<code style="color: var(--gold)"
-                >--surf</code
-              >). Неактивные ярлычки сидят на 2px ниже и приподнимаются при наведении.
-            </div>
-          </div>
-
           <!-- Variant B -->
           <div class="folder-shell">
             <div style="font-size: var(--fs-xs); color: var(--text2); margin-bottom: var(--sp-2)">
@@ -2882,9 +3191,7 @@
 
       <!-- 13. CALENDAR RETICLE WORD LIST PROTOTYPES -->
       <section id="calendar-reticle">
-        <h2 class="section-title">
-          13. Бегунок списка слов (Календарная рамка + тактильные щелчки)
-        </h2>
+        <h2 class="section-title">Бегунок списка слов (Календарная рамка + тактильные щелчки)</h2>
         <div class="demo-box">
           <div class="cal-demo-grid">
             <!-- Prototype A: Sliding cursor frame -->
@@ -3017,9 +3324,8 @@
           >
             <strong style="color: var(--text)">Синхронизированные токены геометрии:</strong>
             <code>--font-mono</code>, <code>--sp-6: 32px</code>, <code>--bb-h: 48px</code>,
-            <code>--mob-bar-h: 56px</code>, <code>--kc-w: 36px</code> (<code>40px</code> ≤640px),
-            <code>--kc-h: 28px</code> (<code>32px</code> ≤640px), <code>--kc-hdr-w: 38px</code>,
-            <code>--kc-hdr-h: 30px</code>.
+            <code>--mob-bar-h: 56px</code>, <code>--kc-w: 38px</code>, <code>--kc-h: 30px</code>,
+            <code>--kc-hdr-w: 38px</code>, <code>--kc-hdr-h: 30px</code>.
           </div>
         </div>
       </section>

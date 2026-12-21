@@ -4,6 +4,37 @@ All notable changes to LOD Manager are documented here. See [conventional commit
 
 ---
 
+## [1.12.0](https://github.com/torrua/LOD_manager/releases/tag/v1.12.0) — 2026-12-21
+
+### Features
+
+- **Audit Log (`change_log`), Undo & Trash**:
+  - Append-only `change_log` table with lossless JSON snapshots, `op_id`, `actor`, `source`, and `reverted_by` (preserving full `torrua/loglan_core` schema parity on all operational tables)
+  - New **History / Trash** tab in `ToolsDrawer` supporting both local SQLite and remote API modes, plus moved **Editor** name field into History (placeholder `Loglis`)
+  - Confirmation modal (`ConfirmDeleteModal`) before destructive deletes and **Undo** action button in `Toast`
+- **Two-Way Sync with `loglan_api` v2**:
+  - Incremental push/pull workflow (`src/lib/sync.svelte.ts`) with `id_map` local-to-server ID remapping, `create → delete` collapsing, unlimited `list_pending_changes(after_id)` queue, and contiguous cursor advancement that never skips blocked conflicts
+  - Interactive conflict resolution modal (`SyncConflictModal`) with `conflict_fields`, `unique_constraint` ID remapping, `delete` remote resolution, and `force: true` local override
+  - Unified **RFC 9457 Problem Details** error parser (`src/lib/api/problem.ts`) handling localized error `type` codes, `X-Request-ID` tracing for `>= 500` errors, `Retry-After` on `429`, and `X-Sync-Reset-Required` on `410 Gone`
+- **Multilingual HTML Export**:
+  - Replaced hardcoded direction buttons with two paired `CustomSelect` dropdowns (`Loglan ↔ English / Russian / All`) and an SVG `swap` button
+  - Added real `language` filtering on both Rust (`export.rs`) and Web/HTTP (`htmlExport.ts`, `httpAdapter.ts`) exporters, treating legacy `NULL`/empty rows as `'en'`
+  - Export event filter now defaults to the latest event via shared `getLatestEvent()` helper
+- **UI & Design System Polish**:
+  - Dynamic `ResizeObserver`-based compact collapsing for desktop Manila-folder tabs (`.main-tabs.compact`) with pixel-aligned folder borders
+  - Unified `.settings-group` cards, `.conv-dir-input` focus styles matching design tokens, centered sidebar resize handle (`right: -11.5px; width: 10px`), unclipped inline ToolsDrawer scrollbar
+  - Improved disabled `.btn-keycap` border visibility in both themes
+  - Clicking the `LOD` logo/title closes settings and opens the **Words** tab
+  - Raised `.desk-top` stacking order above sidebar search row and defaulted E→L search strategy to **KEYS**
+
+### Bug Fixes
+
+- Propagate SQL errors in `apply_remote_change` for `delete` operations instead of silently marking failed deletes as applied
+- Fix `rune_outside_svelte` error by renaming `sync.ts` → `sync.svelte.ts`
+- Remove dead references to deleted `AUDIT_REPORT.md` and legacy `NotchedCard.svelte`
+
+---
+
 ## [1.7.1](https://github.com/torrua/LOD_manager/releases/tag/v1.7.1) — 2026-09-30
 
 ### Bug Fixes

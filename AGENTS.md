@@ -14,9 +14,8 @@ This document provides authoritative coding guidelines, architecture conventions
 
 | Document                                                                             | Purpose                                                                       |
 | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
-| [`PROJECT.md`](file:///c:/Users/User/OneDrive/JS/LOD%20Manager/PROJECT.md)           | Project specification, directory map, and full table of 30 Tauri IPC commands |
+| [`PROJECT.md`](file:///c:/Users/User/OneDrive/JS/LOD%20Manager/PROJECT.md)           | Project specification, directory map, and full table of 36 Tauri IPC commands |
 | [`ARCHITECTURE.md`](file:///c:/Users/User/OneDrive/JS/LOD%20Manager/ARCHITECTURE.md) | System architecture, C4 diagrams, database schema, data flows, and ADRs       |
-| [`AUDIT_REPORT.md`](file:///c:/Users/User/OneDrive/JS/LOD%20Manager/AUDIT_REPORT.md) | Senior Architect audit report, verified bugs, and optimization roadmap        |
 | [`TODO.md`](file:///c:/Users/User/OneDrive/JS/LOD%20Manager/TODO.md)                 | Prioritized P0–P3 bug-fix and optimization checklist                          |
 
 ---
@@ -185,3 +184,26 @@ When bumping versions for release, update **all three** manifests:
 1. `package.json` (`"version"`)
 2. `src-tauri/tauri.conf.json` (`"version"`)
 3. `src-tauri/Cargo.toml` (`version`)
+
+---
+
+## 6. UI & Design System Rules
+
+- **Aesthetic**: «Тёплый архив / Техническая рукопись» — utilitarian, monospace (`var(--font-mono)`), high information density, `font-variant-numeric: tabular-nums` for counts/tables.
+- **Single Source of Truth**:
+  - Edit design tokens only in `tokens/*.json` (`primitives.json`, `components.json`, `semantic.dark.json`, `semantic.light.json`) and regenerate with `npm run tokens:build`.
+  - Generated files (`src/styles/generated/tokens-base.css`, `tokens-dark.css`, `tokens-light.css`, `src/lib/generated/tokens.ts`, `docs/tokens-index.md`) are imported by both `src/main.ts` and `lod-design-guide.html`.
+  - Do **not** add raw hex/rgb colors or magic `z-index` values in components; use tokens from [`docs/tokens-index.md`](file:///c:/Users/User/OneDrive/JS/LOD%20Manager/docs/tokens-index.md).
+- **Real App Classes & Components** (reuse instead of inventing new ones):
+  - Buttons (`src/App.svelte`): `.btn`, `.btn-au` (primary/gold), `.btn-g` (create/green), `.btn-r` (danger/red), `.btn-ghost`, `.btn-keycap`, `.btn-icon`, `.btn-icon-sm`.
+  - Select dropdowns: use `src/lib/components/CustomSelect.svelte` (avoid native `<select>` popups in new forms — OS menus ignore theme tokens).
+  - Icons: `src/lib/components/Icon.svelte` / inline SVG with `stroke="currentColor"`, `fill="none"`. Every icon button must have `aria-label` and `title`.
+  - Toasts: `src/lib/components/Toast.svelte`.
+- **Composition & Accessibility**:
+  - Both `data-theme="dark"` and `data-theme="light"` must look intentional.
+  - Keep at most **one** primary gold action (`.btn-au`) per modal footer.
+  - Use rectangular badges (`--r-sm: 3px`), not pill badges (`border-radius: 999px`).
+  - Keep `:focus-visible` visible (including `@media (forced-colors: active)`) and respect `@media (prefers-reduced-motion: reduce)`.
+  - On coarse pointers (`@media (pointer: coarse)`), inputs must stay `font-size: 1rem` to prevent iOS Safari auto-zoom.
+  - Do not copy experimental A/B prototypes from `lod-design-guide.html` into production without explicit request.
+- **Verification Loop**: after UI/CSS edits, run `npm run stylelint`, `npm run lint`, `npm run check`, and `npm run build`.

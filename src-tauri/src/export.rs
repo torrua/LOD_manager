@@ -94,15 +94,31 @@ fn table_exists(conn: &Connection, table: &str) -> bool {
         > 0
 }
 
-pub fn generate_html(conn: &Connection, event_name: Option<&str>) -> rusqlite::Result<String> {
-    let event_filter_html = event_name
-        .map(|ev| {
-            format!(
-                "<div class=\"event-filter\">{}</div>\n",
-                esc(&format!("Event: {ev}"))
-            )
-        })
-        .unwrap_or_default();
+pub fn generate_html(
+    conn: &Connection,
+    event_name: Option<&str>,
+    language: Option<&str>,
+) -> rusqlite::Result<String> {
+    let lang_filter = language
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && !s.eq_ignore_ascii_case("all"))
+        .map(str::to_ascii_lowercase);
+
+    let event_filter_html = match (event_name, lang_filter.as_deref()) {
+        (Some(ev), Some(lang)) => format!(
+            "<div class=\"event-filter\">{}</div>\n",
+            esc(&format!("Event: {ev} · {}", lang.to_ascii_uppercase()))
+        ),
+        (Some(ev), None) => format!(
+            "<div class=\"event-filter\">{}</div>\n",
+            esc(&format!("Event: {ev}"))
+        ),
+        (None, Some(lang)) => format!(
+            "<div class=\"event-filter\">{}</div>\n",
+            esc(&format!("Language: {}", lang.to_ascii_uppercase()))
+        ),
+        (None, None) => String::new(),
+    };
 
     let has_connect_authors = table_exists(conn, "connect_authors");
     let source_expr = if has_connect_authors {
@@ -156,14 +172,7 @@ pub fn generate_html(conn: &Connection, event_name: Option<&str>) -> rusqlite::R
     // ── 2. Bulk-load ALL definitions for these words (1 query) ───────────────
     let mut defs_map: HashMap<i64, Vec<DefRow>> = HashMap::with_capacity(ids.len());
     {
-        let mut stmt = conn.prepare(
-            "SELECT word_id,
-                    NULLIF(COALESCE(CAST(slots AS TEXT), '') || COALESCE(grammar_code, ''), ''),
-                    usage, body, case_tags
-             FROM definitions
-             ORDER BY word_id, position",
-        )?;
-        let iter = stmt.query_map([], |r| {
+        let mut map_def_row = |r: &rusqlite::Row<'_>| {
             Ok((
                 r.get::<_, i64>(0)?,
                 r.get::<_, Option<String>>(1)?,
@@ -171,12 +180,38 @@ pub fn generate_html(conn: &Connection, event_name: Option<&str>) -> rusqlite::R
                 r.get::<_, String>(3)?,
                 r.get::<_, Option<String>>(4)?,
             ))
-        })?;
-        for row in iter.filter_map(std::result::Result::ok) {
-            defs_map
-                .entry(row.0)
-                .or_default()
-                .push((row.1, row.2, row.3, row.4));
+        };
+        if let Some(ref lang) = lang_filter {
+            let mut stmt = conn.prepare(
+                "SELECT word_id,
+                        NULLIF(COALESCE(CAST(slots AS TEXT), '') || COALESCE(grammar_code, ''), ''),
+                        usage, body, case_tags
+                 FROM definitions
+                 WHERE LOWER(COALESCE(NULLIF(TRIM(language), ''), 'en')) = ?1
+                 ORDER BY word_id, position",
+            )?;
+            let iter = stmt.query_map(params![lang], &mut map_def_row)?;
+            for row in iter.filter_map(std::result::Result::ok) {
+                defs_map
+                    .entry(row.0)
+                    .or_default()
+                    .push((row.1, row.2, row.3, row.4));
+            }
+        } else {
+            let mut stmt = conn.prepare(
+                "SELECT word_id,
+                        NULLIF(COALESCE(CAST(slots AS TEXT), '') || COALESCE(grammar_code, ''), ''),
+                        usage, body, case_tags
+                 FROM definitions
+                 ORDER BY word_id, position",
+            )?;
+            let iter = stmt.query_map([], &mut map_def_row)?;
+            for row in iter.filter_map(std::result::Result::ok) {
+                defs_map
+                    .entry(row.0)
+                    .or_default()
+                    .push((row.1, row.2, row.3, row.4));
+            }
         }
     }
 
@@ -421,8 +456,9 @@ pub fn write_html_to_file(
     conn: &Connection,
     path: &str,
     event_name: Option<&str>,
+    language: Option<&str>,
 ) -> rusqlite::Result<()> {
-    let html = generate_html(conn, event_name)?;
+    let html = generate_html(conn, event_name, language)?;
     std::fs::write(path, html.as_bytes())
         .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(e)))
 }

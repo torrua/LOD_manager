@@ -107,3 +107,33 @@ export interface ELSearchParams {
 }
 
 export type SearchMode = 'le' | 'el';
+
+export type ChangeEntityType = 'word' | 'definition' | 'event' | 'type' | 'author';
+
+export interface ChangeLogItem {
+  id: number;
+  op_id: string | null;
+  entity_type: ChangeEntityType;
+  entity_id: number;
+  action: 'create' | 'update' | 'delete' | 'restore';
+  actor: string;
+  source: string;
+  created_at: string;
+  before_json: string | null;
+  after_json: string | null;
+  reverted_by: number | null;
+}
+
+export interface RestoreResult {
+  entity_type: ChangeEntityType;
+  entity_id: number;
+  word_id: number | null;
+  restore_change_id: number;
+}
+
+export interface PendingDelete {
+  title: string;
+  message: string;
+  warning?: string;
+  onConfirm: () => Promise<void> | void;
+}

@@ -1,0 +1,31 @@
+{
+  "extends": ["stylelint-config-html/svelte"],
+  "plugins": ["stylelint-declaration-strict-value"],
+  "ignoreFiles": ["src/styles/generated/**", "src/styles.css"],
+  "rules": {
+    "color-no-hex": [true, { "severity": "warning" }],
+    "scale-unlimited/declaration-strict-value": [
+      ["/color$/", "z-index"],
+      {
+        "ignoreValues": [
+          "transparent",
+          "inherit",
+          "currentColor",
+          "none",
+          "auto",
+          "initial",
+          "Highlight",
+          "0",
+          "-1",
+          "1",
+          "2",
+          "5",
+          "/^var\\(--/",
+          "/^calc\\(var\\(--/"
+        ],
+        "disableFix": true,
+        "severity": "warning"
+      }
+    ]
+  }
+}

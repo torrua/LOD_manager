@@ -572,7 +572,7 @@
   style="width:{sbWidth}px;--sb-w:{sbWidth}px"
 >
   <!-- Integrated inline search row only for E→L mode -->
-  {#if app.tab === 'words' && elMode}
+  {#if !app.toolsOpen && app.tab === 'words' && elMode}
     <div class="sb-filter">
       <div
         class="search-row inline-search-row"
@@ -655,7 +655,7 @@
 
   <!-- List wrapper: hosts non-scrolling absolute reticle (doubles as native inline search input in L→E mode!) -->
   <div class="sb-list-wrap">
-    {#if app.tab === 'words' && app.searchMode === 'le'}
+    {#if !app.toolsOpen && app.tab === 'words' && app.searchMode === 'le'}
       <div class="sb-reticle-bg" style="height:{rowH}px" aria-hidden="true"></div>
       <div class="sb-reticle" class:searching={reticleFocused || hasQuery} style="height:{rowH}px">
         <div class="reticle-input-wrap">
@@ -787,7 +787,12 @@
     >
       <!-- inner wrapper restores LTR for content -->
       <div class="sb-list-inner">
-        {#if app.tab === 'words'}
+        {#if app.toolsOpen}
+          <div class="sb-redirect">
+            <Icon name="settings" size={20} />
+            <span>{t('nav.toolsSettings')}</span>
+          </div>
+        {:else if app.tab === 'words'}
           {#if app.searchMode === 'el'}
             <ELResults />
           {:else if !app.filteredWords || app.filteredWords.length === 0}
@@ -922,11 +927,11 @@
   .sb-resize {
     position: absolute;
     top: 12px;
-    right: -6px;
+    right: -11.5px;
     bottom: 12px;
-    width: 6px;
+    width: 10px;
     cursor: col-resize;
-    z-index: 30;
+    z-index: var(--z-drawer);
   }
   .sb-resize::after {
     content: '';
@@ -964,7 +969,7 @@
     flex-shrink: 0;
     background: var(--sb-bg);
     position: relative;
-    z-index: 10;
+    z-index: var(--z-sticky);
   }
   .inline-search-row {
     display: flex;
@@ -1111,7 +1116,7 @@
     left: var(--pad-x);
     right: var(--pad-x);
     height: 36px;
-    z-index: 3;
+    z-index: calc(var(--z-base) + 3);
     pointer-events: none;
     display: flex;
     align-items: center;
@@ -1298,7 +1303,7 @@
     background: color-mix(in srgb, var(--surf2) 45%, transparent);
   }
   .ev-reticle {
-    z-index: 3;
+    z-index: calc(var(--z-base) + 3);
     border: 1px solid var(--border3);
     background: transparent;
     box-shadow: inset 0 1px 0 color-mix(in srgb, var(--border3) 35%, transparent);
@@ -1493,8 +1498,11 @@
   .sb-redirect {
     flex: 1;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
+    gap: var(--sp-2);
+    text-align: center;
     font-size: var(--fs-xs);
     color: var(--sb-text2);
     padding: 1rem;

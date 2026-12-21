@@ -356,7 +356,7 @@
     background: transparent;
     border: none;
     padding: 0;
-    z-index: 215;
+    z-index: calc(var(--z-modal) + 5);
     cursor: default;
   }
   .type-menu {
@@ -369,7 +369,7 @@
     border-radius: var(--r-md);
     box-shadow: 0 8px 24px var(--shd-lg);
     padding: 0.35rem;
-    z-index: 220;
+    z-index: calc(var(--z-modal) + 6);
     display: flex;
     flex-direction: column;
     gap: 2px;

@@ -190,3 +190,59 @@ pub struct ELSearchParams {
     pub use_keywords_only: bool,
     pub limit: i64,
 }
+
+// ─── Audit log / undo snapshots ──────────────────────────────────────────────
+
+#[derive(Serialize, Clone, Debug)]
+pub struct ChangeLogItem {
+    pub id: i64,
+    pub op_id: Option<String>,
+    pub entity_type: String,
+    pub entity_id: i64,
+    pub action: String,
+    pub actor: String,
+    pub source: String,
+    pub created_at: String,
+    pub before_json: Option<String>,
+    pub after_json: Option<String>,
+    pub reverted_by: Option<i64>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+pub struct RestoreResult {
+    pub entity_type: String,
+    pub entity_id: i64,
+    pub word_id: Option<i64>,
+    pub restore_change_id: i64,
+}
+
+#[derive(Serialize, Clone)]
+pub struct DeleteDefResult {
+    pub word: WordDetail,
+    pub change_id: i64,
+}
+
+#[derive(Serialize, Clone)]
+pub struct DeleteTypesResult {
+    pub types: Vec<TypeItem>,
+    pub change_id: i64,
+}
+
+#[derive(Serialize, Clone)]
+pub struct DeleteAuthorsResult {
+    pub authors: Vec<AuthorItem>,
+    pub change_id: i64,
+}
+
+#[derive(Deserialize, Clone, Debug)]
+pub struct RemoteChangeInput {
+    pub op_id: Option<String>,
+    pub entity_type: String,
+    pub entity_id: i64,
+    pub action: String,
+    pub actor: String,
+    pub source: String,
+    pub created_at: String,
+    pub before_json: Option<String>,
+    pub after_json: Option<String>,
+}

@@ -254,9 +254,9 @@ Instead of issuing separate queries per definition/affix/spelling, `db::get_word
 
 ---
 
-## 6. Current Architectural Divergences & Risks
+## 6. Historical Architectural Divergences & Notes
 
-> **See [AUDIT_REPORT.md](file:///c:/Users/User/OneDrive/JS/LOD%20Manager/AUDIT_REPORT.md) for full root-cause analysis, `torrua/loglan_core` comparison, and remediation steps.**
+> Most schema and IPC divergences below were resolved in `v1.7.0`+ and are kept here for historical context on `torrua/loglan_core` compatibility.
 
 1. **IPC Field Desynchronization & Ignored `definitions.slots` (`Definition` / `SaveDefinition`)**:
    - Rust `models.rs` uses `grammar_code` and `case_tags`, whereas TypeScript `src/types.ts` and `WordDetail.svelte` use `grammar` and `tags`.

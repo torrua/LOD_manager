@@ -7,10 +7,13 @@ import type {
   DbStats,
   ELResult,
   ELSearchParams,
+  ChangeLogItem,
+  RestoreResult,
 } from '../../types';
 import type { DataAdapter, GetWordsParams } from './types';
 import { getCached, setCached } from './cache';
 import { buildHtmlDictionary, type ExportDefRow, type ExportWordRow } from './htmlExport';
+import { parseApiError } from './problem';
 
 interface ApiPaginated<T> {
   total: number;
@@ -246,20 +249,7 @@ export class HttpAdapter implements DataAdapter {
     });
 
     if (!res.ok) {
-      let errText = `HTTP error ${res.status}`;
-      try {
-        const errJson = (await res.json()) as { detail?: string; error?: string };
-        if (errJson.detail) errText = errJson.detail;
-        else if (errJson.error) errText = errJson.error;
-      } catch {
-        try {
-          const t = await res.text();
-          if (t) errText = t;
-        } catch {
-          // Keep default error text
-        }
-      }
-      throw new Error(errText);
+      throw await parseApiError(res);
     }
 
     if (res.status === 204) {
@@ -424,10 +414,11 @@ export class HttpAdapter implements DataAdapter {
     return this.getWord(saved.id);
   }
 
-  async deleteWord(id: number): Promise<void> {
-    await this.request<void>(`/api/v2/words/${id}`, {
+  async deleteWord(id: number): Promise<number | void> {
+    const res = await this.request<{ change_id?: number } | null>(`/api/v2/words/${id}`, {
       method: 'DELETE',
     });
+    return typeof res?.change_id === 'number' ? res.change_id : undefined;
   }
 
   async saveDefinition(id: number | null, wordId: number, data: object): Promise<WordDetail> {
@@ -440,11 +431,18 @@ export class HttpAdapter implements DataAdapter {
     return this.getWord(wordId);
   }
 
-  async deleteDefinition(id: number, wordId: number): Promise<WordDetail> {
-    await this.request<void>(`/api/v2/definitions/${id}`, {
+  async deleteDefinition(
+    id: number,
+    wordId: number
+  ): Promise<WordDetail | { word: WordDetail; change_id: number }> {
+    const res = await this.request<{ change_id?: number } | null>(`/api/v2/definitions/${id}`, {
       method: 'DELETE',
     });
-    return this.getWord(wordId);
+    const word = await this.getWord(wordId);
+    if (typeof res?.change_id === 'number') {
+      return { word, change_id: res.change_id };
+    }
+    return word;
   }
 
   async getDbStats(): Promise<DbStats> {
@@ -506,10 +504,11 @@ export class HttpAdapter implements DataAdapter {
     return mapEvent(ev);
   }
 
-  async deleteEvent(id: number): Promise<void> {
-    await this.request<void>(`/api/v2/events/${id}`, {
+  async deleteEvent(id: number): Promise<number | void> {
+    const res = await this.request<{ change_id?: number } | null>(`/api/v2/events/${id}`, {
       method: 'DELETE',
     });
+    return typeof res?.change_id === 'number' ? res.change_id : undefined;
   }
 
   async saveType(id: number | null, data: object): Promise<TypeItem[]> {
@@ -522,11 +521,15 @@ export class HttpAdapter implements DataAdapter {
     return this.getTypes();
   }
 
-  async deleteType(id: number): Promise<TypeItem[]> {
-    await this.request<void>(`/api/v2/types/${id}`, {
+  async deleteType(id: number): Promise<TypeItem[] | { types: TypeItem[]; change_id: number }> {
+    const res = await this.request<{ change_id?: number } | null>(`/api/v2/types/${id}`, {
       method: 'DELETE',
     });
-    return this.getTypes();
+    const types = await this.getTypes();
+    if (typeof res?.change_id === 'number') {
+      return { types, change_id: res.change_id };
+    }
+    return types;
   }
 
   async saveAuthor(id: number | null, data: object): Promise<AuthorItem[]> {
@@ -539,11 +542,48 @@ export class HttpAdapter implements DataAdapter {
     return this.getAuthors();
   }
 
-  async deleteAuthor(id: number): Promise<AuthorItem[]> {
-    await this.request<void>(`/api/v2/authors/${id}`, {
+  async deleteAuthor(
+    id: number
+  ): Promise<AuthorItem[] | { authors: AuthorItem[]; change_id: number }> {
+    const res = await this.request<{ change_id?: number } | null>(`/api/v2/authors/${id}`, {
       method: 'DELETE',
     });
-    return this.getAuthors();
+    const authors = await this.getAuthors();
+    if (typeof res?.change_id === 'number') {
+      return { authors, change_id: res.change_id };
+    }
+    return authors;
+  }
+
+  async listChanges(limit = 50, entityType?: string | null): Promise<ChangeLogItem[]> {
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (entityType) params.set('entity_type', entityType);
+    type ApiChangeRow = Omit<ChangeLogItem, 'before_json' | 'after_json'> & {
+      before: Record<string, unknown> | null;
+      after: Record<string, unknown> | null;
+    };
+    const res = await this.request<{ items: ApiChangeRow[] }>(
+      `/api/v2/changes?${params.toString()}`
+    );
+    return res.items.map((row) => ({
+      id: row.id,
+      op_id: row.op_id ?? null,
+      entity_type: row.entity_type,
+      entity_id: row.entity_id,
+      action: row.action,
+      actor: row.actor,
+      source: row.source,
+      created_at: row.created_at,
+      before_json: row.before ? JSON.stringify(row.before) : null,
+      after_json: row.after ? JSON.stringify(row.after) : null,
+      reverted_by: row.reverted_by ?? null,
+    }));
+  }
+
+  async restoreChange(changeId: number): Promise<RestoreResult> {
+    return this.request<RestoreResult>(`/api/v2/changes/${changeId}/restore`, {
+      method: 'POST',
+    });
   }
 
   async ftsIsReady(): Promise<boolean> {
@@ -587,7 +627,11 @@ export class HttpAdapter implements DataAdapter {
     return items;
   }
 
-  async exportHtml(eventName: string | null): Promise<string> {
+  async exportHtml(eventName: string | null, language: string | null = null): Promise<string> {
+    const langNorm =
+      language && language.trim() && language.trim().toLowerCase() !== 'all'
+        ? language.trim().toLowerCase()
+        : null;
     const [types, events] = await Promise.all([
       this.getTypes(),
       eventName ? this.getEvents() : Promise.resolve([] as EventItem[]),
@@ -756,6 +800,10 @@ export class HttpAdapter implements DataAdapter {
 
     const defsByWord = new Map<number, ExportDefRow[]>();
     const pushDef = (wordId: number, d: ApiDefinition) => {
+      if (langNorm) {
+        const dLang = d.language?.trim().toLowerCase() || 'en';
+        if (dLang !== langNorm) return;
+      }
       const grammar =
         d.grammar ||
         (d.slots !== null || d.grammar_code ? `${d.slots ?? ''}${d.grammar_code ?? ''}` : null);
@@ -767,6 +815,7 @@ export class HttpAdapter implements DataAdapter {
         usage: d.usage ?? null,
         body: d.body,
         tags: d.case_tags ?? null,
+        language: d.language ?? null,
       };
       if (arr) arr.push(row);
       else defsByWord.set(wordId, [row]);
@@ -790,6 +839,6 @@ export class HttpAdapter implements DataAdapter {
       arr.sort((a, b) => a.position - b.position);
     }
 
-    return buildHtmlDictionary(words, defsByWord, eventName);
+    return buildHtmlDictionary(words, defsByWord, eventName, langNorm);
   }
 }

@@ -7,6 +7,8 @@ import type {
   DbStats,
   ELResult,
   ELSearchParams,
+  ChangeLogItem,
+  RestoreResult,
 } from '../../types';
 import type { DataAdapter, GetWordsParams } from './types';
 
@@ -44,20 +46,29 @@ export class TauriAdapter implements DataAdapter {
     return tauriInvoke('search_english', { params: params as unknown as Record<string, unknown> });
   }
 
-  async saveWord(id: number | null, data: object): Promise<WordDetail> {
-    return tauriInvoke('save_word', { id, data });
+  async saveWord(id: number | null, data: object, actor?: string): Promise<WordDetail> {
+    return tauriInvoke('save_word', { id, data, actor: actor ?? null });
   }
 
-  async deleteWord(id: number): Promise<void> {
-    return tauriInvoke('delete_word', { id });
+  async deleteWord(id: number, actor?: string): Promise<number> {
+    return tauriInvoke('delete_word', { id, actor: actor ?? null });
   }
 
-  async saveDefinition(id: number | null, wordId: number, data: object): Promise<WordDetail> {
-    return tauriInvoke('save_definition', { id, wordId, data });
+  async saveDefinition(
+    id: number | null,
+    wordId: number,
+    data: object,
+    actor?: string
+  ): Promise<WordDetail> {
+    return tauriInvoke('save_definition', { id, wordId, data, actor: actor ?? null });
   }
 
-  async deleteDefinition(id: number, wordId: number): Promise<WordDetail> {
-    return tauriInvoke('delete_definition', { id, wordId });
+  async deleteDefinition(
+    id: number,
+    wordId: number,
+    actor?: string
+  ): Promise<{ word: WordDetail; change_id: number }> {
+    return tauriInvoke('delete_definition', { id, wordId, actor: actor ?? null });
   }
 
   async getDbStats(): Promise<DbStats> {
@@ -68,28 +79,39 @@ export class TauriAdapter implements DataAdapter {
     return true;
   }
 
-  async saveEvent(id: number | null, data: object): Promise<EventItem> {
-    return tauriInvoke('save_event', { id, data });
+  async saveEvent(id: number | null, data: object, actor?: string): Promise<EventItem> {
+    return tauriInvoke('save_event', { id, data, actor: actor ?? null });
   }
 
-  async deleteEvent(id: number): Promise<void> {
-    return tauriInvoke('delete_event', { id });
+  async deleteEvent(id: number, actor?: string): Promise<number> {
+    return tauriInvoke('delete_event', { id, actor: actor ?? null });
   }
 
-  async saveType(id: number | null, data: object): Promise<TypeItem[]> {
-    return tauriInvoke('save_type', { id, data });
+  async saveType(id: number | null, data: object, actor?: string): Promise<TypeItem[]> {
+    return tauriInvoke('save_type', { id, data, actor: actor ?? null });
   }
 
-  async deleteType(id: number): Promise<TypeItem[]> {
-    return tauriInvoke('delete_type', { id });
+  async deleteType(id: number, actor?: string): Promise<{ types: TypeItem[]; change_id: number }> {
+    return tauriInvoke('delete_type', { id, actor: actor ?? null });
   }
 
-  async saveAuthor(id: number | null, data: object): Promise<AuthorItem[]> {
-    return tauriInvoke('save_author', { id, data });
+  async saveAuthor(id: number | null, data: object, actor?: string): Promise<AuthorItem[]> {
+    return tauriInvoke('save_author', { id, data, actor: actor ?? null });
   }
 
-  async deleteAuthor(id: number): Promise<AuthorItem[]> {
-    return tauriInvoke('delete_author', { id });
+  async deleteAuthor(
+    id: number,
+    actor?: string
+  ): Promise<{ authors: AuthorItem[]; change_id: number }> {
+    return tauriInvoke('delete_author', { id, actor: actor ?? null });
+  }
+
+  async listChanges(limit = 50, entityType?: string | null): Promise<ChangeLogItem[]> {
+    return tauriInvoke('list_changes', { limit, entityType: entityType ?? null });
+  }
+
+  async restoreChange(changeId: number, actor?: string): Promise<RestoreResult> {
+    return tauriInvoke('restore_change', { changeId, actor: actor ?? null });
   }
 
   async getEventWords(eventId: number): Promise<[string[], string[]]> {

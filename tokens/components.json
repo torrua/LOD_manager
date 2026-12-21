@@ -1,0 +1,35 @@
+{
+  "layout": {
+    "$type": "dimension",
+    "bottomBarHeight": { "$value": "48px" },
+    "mobileBarHeight": { "$value": "56px" },
+    "sectionHeight": { "$value": "36px" }
+  },
+  "keycap": {
+    "$type": "dimension",
+    "width": { "$value": "38px" },
+    "height": { "$value": "30px" },
+    "hdrWidth": { "$value": "38px" },
+    "hdrHeight": { "$value": "30px" }
+  },
+  "tab": {
+    "$type": "dimension",
+    "height": { "$value": "32px" },
+    "heightActive": { "$value": "34px" },
+    "padX": { "$value": "15px" }
+  },
+  "alias": {
+    "padX": { "$type": "dimension", "$value": "var(--sp-2)" },
+    "gapXs": { "$type": "dimension", "$value": "6px" },
+    "gapSm": { "$type": "dimension", "$value": "var(--sp-2)" },
+    "trFast": { "$type": "string", "$value": "var(--motion-fast) var(--motion-ease-out)" },
+    "trPhosphor": {
+      "$type": "string",
+      "$value": "var(--motion-phosphor) var(--motion-ease-phosphor)"
+    },
+    "focusRing": {
+      "$type": "string",
+      "$value": "0 0 0 2px var(--bg), 0 0 0 4px var(--gold)"
+    }
+  }
+}

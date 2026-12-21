@@ -400,7 +400,7 @@
     font-size: var(--fs-base);
     font-weight: 700;
     line-height: 1;
-    border-radius: 3px;
+    border-radius: var(--r-sm);
     background: transparent;
     border: 1px solid var(--border);
     color: var(--text3);

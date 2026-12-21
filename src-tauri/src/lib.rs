@@ -19,6 +19,7 @@
 #![allow(clippy::too_many_lines)]
 #![allow(clippy::cast_precision_loss)]
 
+mod audit;
 mod commands;
 mod converter;
 mod db;
@@ -88,6 +89,11 @@ pub fn run() {
             commands::search::fts_is_ready,
             commands::export::export_html,
             commands::export::export_html_to_file,
+            commands::audit::list_changes,
+            commands::audit::list_pending_changes,
+            commands::audit::restore_change,
+            commands::audit::apply_remote_changes,
+            commands::audit::remap_local_id,
             #[cfg(desktop)]
             debug_update_check
         ])
@@ -130,6 +136,7 @@ async fn debug_update_check(app: tauri::AppHandle) -> commands::Res<String> {
 
 #[cfg(test)]
 mod tests {
+    use crate::audit;
     use crate::db;
     use crate::import;
     use crate::models;
@@ -654,7 +661,7 @@ mod tests {
         assert_eq!(kw_res[0].grammar.as_deref(), Some("2a"));
         let like_res = db::search_english_like(&conn, "act", 10).unwrap();
         assert_eq!(like_res[0].grammar.as_deref(), Some("2a"));
-        let html = crate::export::generate_html(&conn, None).unwrap();
+        let html = crate::export::generate_html(&conn, None, None).unwrap();
         assert!(html.contains("(2a)"));
     }
 
@@ -977,7 +984,7 @@ mod tests {
         let conn = rusqlite::Connection::open_in_memory().unwrap();
         db::init_schema(&conn).unwrap();
 
-        let html = crate::export::generate_html(&conn, None).unwrap();
+        let html = crate::export::generate_html(&conn, None, None).unwrap();
         assert!(html.contains("No words found"));
     }
 
@@ -1001,7 +1008,7 @@ mod tests {
         )
         .unwrap();
 
-        let html = crate::export::generate_html(&conn, None).unwrap();
+        let html = crate::export::generate_html(&conn, None, None).unwrap();
         assert!(html.contains("camgu"));
         assert!(html.contains("to want to desire"));
         assert!(html.contains("gismu"));
@@ -1757,5 +1764,358 @@ mod tests {
             "Duplicate (WID=75, position=1) rows in WordDefinition.txt must be deduplicated to 1 per spelling (2 total)"
         );
         assert_eq!(res.settings, 1);
+    }
+
+    #[test]
+    fn test_change_log_snapshot_and_restore_word() {
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        db::init_schema(&conn).unwrap();
+        db::init_fts(&conn).unwrap();
+        db::add_missing_indexes(&conn).unwrap();
+        let tid = db::save_type(
+            &conn,
+            None,
+            &models::SaveType {
+                name: "C-Prim".into(),
+                type_x: Some("Primitive".into()),
+                group_: Some("Prim".into()),
+                parentable: Some(true),
+                description: None,
+            },
+        )
+        .unwrap();
+        assert!(tid > 0);
+        let wid = db::save_word(
+            &conn,
+            None,
+            &models::SaveWord {
+                name: "satci".into(),
+                type_name: Some("C-Prim".into()),
+                source: Some("JCB".into()),
+                year: Some("1989".into()),
+                rank: Some("1".into()),
+                match_: None,
+                origin: None,
+                origin_x: None,
+                notes: None,
+                event_start: Some("Start".into()),
+                event_end: None,
+                affixes: vec![],
+                spellings: vec![],
+                id_old: None,
+                event_start_id: None,
+                event_end_id: None,
+            },
+        )
+        .unwrap();
+        db::save_definition(
+            &conn,
+            None,
+            wid,
+            &models::SaveDefinition {
+                grammar: Some("2a".into()),
+                usage: None,
+                body: "is true".into(),
+                tags: None,
+                language: Some("en".into()),
+            },
+        )
+        .unwrap();
+
+        let before = audit::snapshot_entity(&conn, "word", wid).unwrap();
+        assert!(before.is_some());
+        db::delete_word(&conn, wid).unwrap();
+        assert!(db::get_word(&conn, wid).is_err());
+
+        let del_id = audit::record_change(
+            &conn,
+            "word",
+            wid,
+            "delete",
+            Some("torrua"),
+            "desktop",
+            before.as_deref(),
+            None,
+        )
+        .unwrap();
+
+        let changes = audit::list_changes(&conn, 10, Some("word")).unwrap();
+        assert_eq!(changes.len(), 1);
+        assert_eq!(changes[0].actor, "torrua");
+        assert_eq!(changes[0].action, "delete");
+        assert!(changes[0].op_id.is_some());
+
+        let restored = audit::restore_change(&conn, del_id, Some("torrua"), "desktop").unwrap();
+        assert_eq!(restored.entity_type, "word");
+        assert_eq!(restored.entity_id, wid);
+
+        let w = db::get_word(&conn, wid).unwrap();
+        assert_eq!(w.name, "satci");
+        assert_eq!(w.definitions.len(), 1);
+        assert_eq!(w.definitions[0].body, "is true");
+        assert_eq!(w.definitions[0].grammar.as_deref(), Some("2a"));
+
+        // Double restore must fail cleanly
+        assert!(audit::restore_change(&conn, del_id, Some("torrua"), "desktop").is_err());
+
+        let changes_after = audit::list_changes(&conn, 10, Some("word")).unwrap();
+        assert_eq!(changes_after.len(), 2);
+        assert_eq!(changes_after[0].action, "restore");
+        assert_eq!(
+            changes_after[1].reverted_by,
+            Some(restored.restore_change_id)
+        );
+    }
+
+    #[test]
+    fn test_change_log_default_actor_local() {
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        db::init_schema(&conn).unwrap();
+        let cid = audit::record_change(
+            &conn,
+            "type",
+            1,
+            "create",
+            Some("   "),
+            "desktop",
+            None,
+            None,
+        )
+        .unwrap();
+        assert!(cid > 0);
+        let list = audit::list_changes(&conn, 5, None).unwrap();
+        assert_eq!(list[0].actor, "local");
+    }
+
+    #[test]
+    fn test_apply_remote_change_idempotent_and_remap_id() {
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        db::init_schema(&conn).unwrap();
+        db::init_fts(&conn).unwrap();
+        let _ = db::save_type(
+            &conn,
+            None,
+            &models::SaveType {
+                name: "C-Prim".into(),
+                type_x: Some("Primitive".into()),
+                group_: Some("Prim".into()),
+                parentable: Some(true),
+                description: None,
+            },
+        )
+        .unwrap();
+
+        let ch = models::RemoteChangeInput {
+            op_id: Some("op-remote-001".into()),
+            entity_type: "word".into(),
+            entity_id: 500,
+            action: "create".into(),
+            actor: "server_editor".into(),
+            source: "api".into(),
+            created_at: "2026-12-21T12:00:00Z".into(),
+            before_json: None,
+            after_json: Some(
+                serde_json::json!({
+                    "word": { "id": 500, "name": "kreni", "type": 1, "event_start": 1 },
+                    "definitions": [{ "id": 900, "word_id": 500, "position": 0, "body": "test def", "language": "en" }],
+                    "connect_words": [],
+                    "connect_authors": [],
+                    "connect_keys": []
+                })
+                .to_string(),
+            ),
+        };
+        assert!(audit::apply_remote_change(&conn, &ch).unwrap());
+        // Duplicate op_id must be skipped
+        assert!(!audit::apply_remote_change(&conn, &ch).unwrap());
+
+        let w = db::get_word(&conn, 500).unwrap();
+        assert_eq!(w.name, "kreni");
+        assert_eq!(w.definitions.len(), 1);
+
+        // Remap local word id 500 -> canonical server id 777
+        audit::remap_local_id(&conn, "word", 500, 777).unwrap();
+        assert!(db::get_word(&conn, 500).is_err());
+        let moved = db::get_word(&conn, 777).unwrap();
+        assert_eq!(moved.name, "kreni");
+        assert_eq!(moved.definitions.len(), 1);
+    }
+
+    #[test]
+    fn test_list_pending_changes_and_delete_error_propagation() {
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        db::init_schema(&conn).unwrap();
+        db::init_fts(&conn).unwrap();
+
+        let tid = db::save_type(
+            &conn,
+            None,
+            &models::SaveType {
+                name: "C-Prim".into(),
+                type_x: Some("Primitive".into()),
+                group_: Some("Prim".into()),
+                parentable: Some(true),
+                description: None,
+            },
+        )
+        .unwrap();
+        let _wid = db::save_word(
+            &conn,
+            None,
+            &models::SaveWord {
+                name: "kreni".into(),
+                type_name: Some("C-Prim".into()),
+                source: None,
+                year: None,
+                rank: None,
+                match_: None,
+                origin: None,
+                origin_x: None,
+                notes: None,
+                event_start: None,
+                event_end: None,
+                affixes: vec![],
+                spellings: vec![],
+                id_old: None,
+                event_start_id: None,
+                event_end_id: None,
+            },
+        )
+        .unwrap();
+
+        // Remote delete of a type still used by a word must fail and NOT write to change_log
+        let del_type = models::RemoteChangeInput {
+            op_id: Some("op-del-used-type".into()),
+            entity_type: "type".into(),
+            entity_id: tid,
+            action: "delete".into(),
+            actor: "server_editor".into(),
+            source: "api".into(),
+            created_at: "2026-12-21T12:05:00Z".into(),
+            before_json: None,
+            after_json: None,
+        };
+        assert!(audit::apply_remote_change(&conn, &del_type).is_err());
+        assert!(audit::list_changes(&conn, 10, None).unwrap().is_empty());
+
+        // list_pending_changes filters source='desktop', respects after_id, and returns oldest first
+        let id1 = audit::record_change(
+            &conn,
+            "type",
+            tid,
+            "create",
+            Some("a"),
+            "desktop",
+            None,
+            None,
+        )
+        .unwrap();
+        let _id2 =
+            audit::record_change(&conn, "type", tid, "update", Some("srv"), "api", None, None)
+                .unwrap();
+        let id3 = audit::record_change(
+            &conn,
+            "type",
+            tid,
+            "update",
+            Some("a"),
+            "desktop",
+            None,
+            None,
+        )
+        .unwrap();
+
+        let pending_all = audit::list_pending_changes(&conn, 0).unwrap();
+        assert_eq!(
+            pending_all.iter().map(|c| c.id).collect::<Vec<_>>(),
+            vec![id1, id3]
+        );
+        let pending_after = audit::list_pending_changes(&conn, id1).unwrap();
+        assert_eq!(
+            pending_after.iter().map(|c| c.id).collect::<Vec<_>>(),
+            vec![id3]
+        );
+    }
+
+    #[test]
+    fn test_export_html_language_filter() {
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        db::init_schema(&conn).unwrap();
+        let tid = db::save_type(
+            &conn,
+            None,
+            &models::SaveType {
+                name: "C-Prim".into(),
+                type_x: Some("Primitive".into()),
+                group_: Some("Prim".into()),
+                parentable: Some(true),
+                description: None,
+            },
+        )
+        .unwrap();
+        let wid = db::save_word(
+            &conn,
+            None,
+            &models::SaveWord {
+                name: "mela".into(),
+                type_name: Some("C-Prim".into()),
+                source: None,
+                year: None,
+                rank: None,
+                match_: None,
+                origin: None,
+                origin_x: None,
+                notes: None,
+                event_start: None,
+                event_end: None,
+                affixes: vec![],
+                spellings: vec![],
+                id_old: None,
+                event_start_id: None,
+                event_end_id: None,
+            },
+        )
+        .unwrap();
+        let _ = tid;
+        db::save_definition(
+            &conn,
+            None,
+            wid,
+            &models::SaveDefinition {
+                grammar: None,
+                usage: None,
+                body: "apple EN".into(),
+                tags: None,
+                language: Some("en".into()),
+            },
+        )
+        .unwrap();
+        db::save_definition(
+            &conn,
+            None,
+            wid,
+            &models::SaveDefinition {
+                grammar: None,
+                usage: None,
+                body: "яблоко RU".into(),
+                tags: None,
+                language: Some("ru".into()),
+            },
+        )
+        .unwrap();
+
+        let en_html = crate::export::generate_html(&conn, None, Some("en")).unwrap();
+        assert!(en_html.contains("apple EN"));
+        assert!(!en_html.contains("яблоко RU"));
+        assert!(en_html.contains("Language: EN"));
+
+        let ru_html = crate::export::generate_html(&conn, None, Some("ru")).unwrap();
+        assert!(!ru_html.contains("apple EN"));
+        assert!(ru_html.contains("яблоко RU"));
+        assert!(ru_html.contains("Language: RU"));
+
+        let all_html = crate::export::generate_html(&conn, None, None).unwrap();
+        assert!(all_html.contains("apple EN"));
+        assert!(all_html.contains("яблоко RU"));
     }
 }

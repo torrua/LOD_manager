@@ -731,7 +731,7 @@
     letter-spacing: 0.04em;
     color: var(--text3);
     border: 1px solid var(--border);
-    border-radius: 3px;
+    border-radius: var(--r-sm);
     padding: 0 0.22rem;
     line-height: 1.35;
   }

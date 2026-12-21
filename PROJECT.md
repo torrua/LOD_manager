@@ -70,7 +70,6 @@ LOD Manager/
 ├── ARCHITECTURE.md             # System architecture & data flow design
 ├── AGENTS.md                   # Coding guidelines & commands for AI agents
 ├── CLAUDE.md                   # Quick context entrypoint for Claude/AI assistants
-├── AUDIT_REPORT.md             # Comprehensive architectural audit & bug report
 ├── TODO.md                     # Prioritized bug-fix & optimization checklist
 ├── README.md                   # User & developer quickstart
 ├── CONTRIBUTING.md             # Contributor workflow guide
@@ -170,5 +169,4 @@ LOD Manager/
 
 - **[ARCHITECTURE.md](file:///c:/Users/User/OneDrive/JS/LOD%20Manager/ARCHITECTURE.md)** — Detailed architecture, data flows, state management, and ADRs.
 - **[AGENTS.md](file:///c:/Users/User/OneDrive/JS/LOD%20Manager/AGENTS.md)** — Developer & AI agent coding rules, build commands, and conventions.
-- **[AUDIT_REPORT.md](file:///c:/Users/User/OneDrive/JS/LOD%20Manager/AUDIT_REPORT.md)** — Comprehensive Senior Architect audit report, root-cause bug analysis, and optimization guide.
 - **[TODO.md](file:///c:/Users/User/OneDrive/JS/LOD%20Manager/TODO.md)** — Prioritized action plan and bug-fix checklist.

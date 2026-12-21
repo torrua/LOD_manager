@@ -208,7 +208,7 @@
     inset: 0;
     background: transparent;
     border: none;
-    z-index: 215;
+    z-index: calc(var(--z-modal) + 5);
     cursor: default;
   }
   .csel-menu {
@@ -219,7 +219,7 @@
     border-radius: var(--r-md);
     box-shadow: 0 8px 24px var(--shd-lg);
     padding: 0.25rem;
-    z-index: 220;
+    z-index: calc(var(--z-modal) + 6);
     display: flex;
     flex-direction: column;
     gap: 1px;

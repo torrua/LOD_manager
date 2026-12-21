@@ -20,6 +20,7 @@ import type {
   SearchMode,
   Tab,
   ImportResult,
+  PendingDelete,
 } from '../types';
 import { findAffixWord, findWordByName } from './text';
 import { t } from './i18n/index.svelte';
@@ -74,11 +75,17 @@ export const app = $state({
   history: [] as Array<{ tab: Tab; id: number }>,
   historyIdx: -1,
   toolsOpen: false,
-  toolsTab: 'settings' as 'import' | 'export' | 'database' | 'settings',
+  toolsTab: 'settings' as 'import' | 'export' | 'database' | 'settings' | 'history',
   newSignal: 0,
   mobileShowList: true,
   mobileListCollapsed: false,
-  toast: null as { msg: string; kind: 'ok' | 'err' | 'info' } | null,
+  toast: null as {
+    msg: string;
+    kind: 'ok' | 'err' | 'info';
+    actionLabel?: string;
+    onAction?: () => void;
+  } | null,
+  pendingDelete: null as PendingDelete | null,
   searchMode: 'le' as SearchMode, // L→E or E→L
   elQuery: '',
   elResults: [] as ELResult[],
@@ -107,7 +114,7 @@ export const app = $state({
     elShowType: (loadPrefs().elShowType ?? true) as boolean,
     elShowCount: (loadPrefs().elShowCount ?? true) as boolean,
     elUseLike: (loadPrefs().elUseLike ?? false) as boolean,
-    elUseKeywords: (loadPrefs().elUseKeywords ?? false) as boolean,
+    elUseKeywords: (loadPrefs().elUseKeywords ?? true) as boolean,
     elShowDetails: (loadPrefs().elShowDetails ?? true) as boolean,
     eventFilter: (loadPrefs().eventFilter ?? null) as number | null,
     showTooltips: (loadPrefs().showTooltips ?? true) as boolean,
@@ -118,6 +125,7 @@ export const app = $state({
     defOpenUsedIn: (loadPrefs().defOpenUsedIn ?? false) as boolean,
     defOpenParents: (loadPrefs().defOpenParents ?? true) as boolean,
     defOpenChildren: (loadPrefs().defOpenChildren ?? true) as boolean,
+    editorName: (loadPrefs().editorName ?? '') as string,
   } as {
     showTypeTag: boolean;
     showDefCount: boolean;
@@ -139,6 +147,7 @@ export const app = $state({
     defOpenUsedIn: boolean;
     defOpenParents: boolean;
     defOpenChildren: boolean;
+    editorName: string;
     originMetaMigrated?: boolean;
   },
 });
@@ -195,12 +204,74 @@ export function toggleReadonly() {
   app.readonly = !app.readonly;
   localStorage.setItem('lod-ro', app.readonly ? '1' : '0');
 }
-export function toast(msg: string, kind: 'ok' | 'err' | 'info' = 'ok') {
+export function toast(
+  msg: string,
+  kind: 'ok' | 'err' | 'info' = 'ok',
+  opts?: { actionLabel?: string; onAction?: () => void; duration?: number }
+) {
   clearTimeout(app.toastTimer);
-  app.toast = { msg, kind };
+  const next: NonNullable<typeof app.toast> = { msg, kind };
+  if (opts?.actionLabel && opts.onAction) {
+    next.actionLabel = opts.actionLabel;
+    next.onAction = opts.onAction;
+  }
+  app.toast = next;
+  const duration = opts?.duration ?? (opts?.onAction ? 8500 : 2800);
   app.toastTimer = setTimeout(() => {
     app.toast = null;
-  }, 2800) as unknown as number;
+  }, duration) as unknown as number;
+}
+
+export function requestDelete(req: PendingDelete) {
+  if (app.readonly || !app.isAdmin) return;
+  app.pendingDelete = req;
+}
+
+export function cancelPendingDelete() {
+  app.pendingDelete = null;
+}
+
+export async function confirmPendingDelete() {
+  const req = app.pendingDelete;
+  app.pendingDelete = null;
+  if (!req) return;
+  try {
+    await req.onConfirm();
+  } catch (e) {
+    toast(String(e), 'err');
+  }
+}
+
+function getActor(): string | undefined {
+  const name = app.prefs.editorName.trim();
+  return name || undefined;
+}
+
+export async function restoreChange(changeId: number) {
+  if (app.readonly || !app.isAdmin || !adapter.restoreChange) return;
+  try {
+    const res = await adapter.restoreChange(changeId, getActor());
+    if (res.entity_type === 'word') {
+      await loadWords();
+      await selectWord(res.entity_id, false);
+    } else if (res.entity_type === 'definition') {
+      const targetWordId = res.word_id ?? app.curWord?.id;
+      if (targetWordId) {
+        app.curWord = await adapter.getWord(targetWordId);
+      }
+      await loadWords();
+    } else if (res.entity_type === 'event') {
+      await loadEvents();
+      await selectEvent(res.entity_id, false);
+    } else if (res.entity_type === 'type') {
+      await loadTypes();
+    } else if (res.entity_type === 'author') {
+      await loadAuthors();
+    }
+    toast(t('toast.restored'), 'ok');
+  } catch (e) {
+    toast(String(e), 'err');
+  }
 }
 
 /// Ask Rust for the canonical default DB path (app_data_dir/lod.db).
@@ -520,7 +591,7 @@ export async function selectAffixByName(affix: string) {
 
 export async function saveWord(id: number | null, data: object) {
   if (app.readonly || !app.isAdmin) return;
-  const w: WordDetail = await adapter.saveWord(id, data);
+  const w: WordDetail = await adapter.saveWord(id, data, getActor());
   toast(id ? t('toast.saved') : t('toast.created'), 'ok');
   app.curWord = w;
   app.editing = false;
@@ -530,8 +601,15 @@ export async function saveWord(id: number | null, data: object) {
 
 export async function deleteWord(id: number) {
   if (app.readonly || !app.isAdmin) return;
-  await adapter.deleteWord(id);
-  toast(t('toast.deleted'), 'ok');
+  const changeId = await adapter.deleteWord(id, getActor());
+  if (typeof changeId === 'number' && adapter.restoreChange) {
+    toast(t('toast.deleted'), 'ok', {
+      actionLabel: t('toast.undo'),
+      onAction: () => void restoreChange(changeId),
+    });
+  } else {
+    toast(t('toast.deleted'), 'ok');
+  }
   app.curWord = null;
   app.panel = 'welcome';
   app.mobileShowList = true;
@@ -540,14 +618,27 @@ export async function deleteWord(id: number) {
 
 export async function saveDef(id: number | null, wordId: number, data: object) {
   if (app.readonly || !app.isAdmin) return;
-  app.curWord = await adapter.saveDefinition(id, wordId, data);
+  app.curWord = await adapter.saveDefinition(id, wordId, data, getActor());
   toast(id ? t('toast.updated') : t('toast.added'), 'ok');
 }
 
 export async function deleteDef(id: number, wordId: number) {
   if (app.readonly || !app.isAdmin) return;
-  app.curWord = await adapter.deleteDefinition(id, wordId);
-  toast(t('toast.deleted'), 'ok');
+  const res = await adapter.deleteDefinition(id, wordId, getActor());
+  if ('word' in res && 'change_id' in res) {
+    app.curWord = res.word;
+    if (adapter.restoreChange) {
+      toast(t('toast.deleted'), 'ok', {
+        actionLabel: t('toast.undo'),
+        onAction: () => void restoreChange(res.change_id),
+      });
+    } else {
+      toast(t('toast.deleted'), 'ok');
+    }
+  } else {
+    app.curWord = res;
+    toast(t('toast.deleted'), 'ok');
+  }
 }
 
 export async function loadEvents() {
@@ -561,27 +652,26 @@ export async function loadEvents() {
 }
 
 // Automatically select the latest event if no filter is set
+export function getLatestEvent(): EventItem | undefined {
+  if (!app.events || app.events.length === 0) return undefined;
+  const eventsWithDate = app.events.filter(
+    (e) => e.date !== null && e.date.trim() !== '' && !Number.isNaN(new Date(e.date).getTime())
+  );
+  if (eventsWithDate.length > 0) {
+    return [...eventsWithDate].sort(
+      (a, b) => new Date(b.date ?? 0).getTime() - new Date(a.date ?? 0).getTime()
+    )[0];
+  }
+  return [...app.events].sort((a, b) => b.id - a.id)[0];
+}
+
 export async function autoSelectLatestEvent() {
   if (!app.events || app.events.length === 0) return;
 
   // Only auto-select if user hasn't already set a filter
   if (app.prefs.eventFilter !== null) return;
 
-  let latestEvent: EventItem | undefined;
-
-  // First try to find the latest event by valid non-empty date
-  const eventsWithDate = app.events.filter(
-    (e) => e.date !== null && e.date.trim() !== '' && !Number.isNaN(new Date(e.date).getTime())
-  );
-  if (eventsWithDate.length > 0) {
-    latestEvent = [...eventsWithDate].sort(
-      (a, b) => new Date(b.date ?? 0).getTime() - new Date(a.date ?? 0).getTime()
-    )[0];
-  } else {
-    // Fallback: use the event with the highest ID without mutating app.events in-place
-    latestEvent = [...app.events].sort((a, b) => b.id - a.id)[0];
-  }
-
+  const latestEvent = getLatestEvent();
   if (latestEvent) {
     setPref('eventFilter', latestEvent.id);
     await loadWords(); // Refresh word list with new filter
@@ -603,7 +693,7 @@ export async function selectEvent(id: number, pushHist = true) {
 export async function saveEvent(id: number | null, data: object) {
   if (app.readonly || !app.isAdmin) return;
   if (adapter.saveEvent) {
-    const ev = await adapter.saveEvent(id, data);
+    const ev = await adapter.saveEvent(id, data, getActor());
     toast(id ? t('toast.saved') : t('toast.created'), 'ok');
     await loadEvents();
     app.curEvent = app.events.find((e) => e.id === ev.id) || null;
@@ -611,7 +701,7 @@ export async function saveEvent(id: number | null, data: object) {
     app.panel = 'event';
   } else if (isTauri) {
     const { invoke } = await import('@tauri-apps/api/core');
-    const ev: EventItem = await invoke('save_event', { id, data });
+    const ev: EventItem = await invoke('save_event', { id, data, actor: getActor() ?? null });
     toast(id ? t('toast.saved') : t('toast.created'), 'ok');
     await loadEvents();
     app.curEvent = app.events.find((e) => e.id === ev.id) || null;
@@ -622,13 +712,21 @@ export async function saveEvent(id: number | null, data: object) {
 
 export async function deleteEvent(id: number) {
   if (app.readonly || !app.isAdmin) return;
+  let changeId: number | void = undefined;
   if (adapter.deleteEvent) {
-    await adapter.deleteEvent(id);
+    changeId = await adapter.deleteEvent(id, getActor());
   } else if (isTauri) {
     const { invoke } = await import('@tauri-apps/api/core');
-    await invoke('delete_event', { id });
+    changeId = await invoke('delete_event', { id, actor: getActor() ?? null });
   }
-  toast(t('toast.deleted'), 'ok');
+  if (typeof changeId === 'number' && adapter.restoreChange) {
+    toast(t('toast.deleted'), 'ok', {
+      actionLabel: t('toast.undo'),
+      onAction: () => void restoreChange(changeId),
+    });
+  } else {
+    toast(t('toast.deleted'), 'ok');
+  }
   app.curEvent = null;
   app.panel = 'welcome';
   app.mobileShowList = true;
@@ -648,23 +746,42 @@ export async function loadTypes() {
 export async function saveType(id: number | null, data: object) {
   if (app.readonly || !app.isAdmin) return;
   if (adapter.saveType) {
-    app.types = await adapter.saveType(id, data);
+    app.types = await adapter.saveType(id, data, getActor());
   } else if (isTauri) {
     const { invoke } = await import('@tauri-apps/api/core');
-    app.types = await invoke('save_type', { id, data });
+    app.types = await invoke('save_type', { id, data, actor: getActor() ?? null });
   }
   toast(id ? t('toast.updated') : t('toast.created'), 'ok');
 }
 
 export async function deleteType(id: number) {
   if (app.readonly || !app.isAdmin) return;
+  let changeId: number | undefined;
   if (adapter.deleteType) {
-    app.types = await adapter.deleteType(id);
+    const res = await adapter.deleteType(id, getActor());
+    if (Array.isArray(res)) {
+      app.types = res;
+    } else {
+      app.types = res.types;
+      changeId = res.change_id;
+    }
   } else if (isTauri) {
     const { invoke } = await import('@tauri-apps/api/core');
-    app.types = await invoke('delete_type', { id });
+    const res: { types: TypeItem[]; change_id: number } = await invoke('delete_type', {
+      id,
+      actor: getActor() ?? null,
+    });
+    app.types = res.types;
+    changeId = res.change_id;
   }
-  toast(t('toast.deleted'), 'ok');
+  if (typeof changeId === 'number' && adapter.restoreChange) {
+    toast(t('toast.deleted'), 'ok', {
+      actionLabel: t('toast.undo'),
+      onAction: () => void restoreChange(changeId),
+    });
+  } else {
+    toast(t('toast.deleted'), 'ok');
+  }
 }
 
 export async function loadAuthors() {
@@ -680,23 +797,42 @@ export async function loadAuthors() {
 export async function saveAuthor(id: number | null, data: object) {
   if (app.readonly || !app.isAdmin) return;
   if (adapter.saveAuthor) {
-    app.authors = await adapter.saveAuthor(id, data);
+    app.authors = await adapter.saveAuthor(id, data, getActor());
   } else if (isTauri) {
     const { invoke } = await import('@tauri-apps/api/core');
-    app.authors = await invoke('save_author', { id, data });
+    app.authors = await invoke('save_author', { id, data, actor: getActor() ?? null });
   }
   toast(id ? t('toast.updated') : t('toast.added'), 'ok');
 }
 
 export async function deleteAuthor(id: number) {
   if (app.readonly || !app.isAdmin) return;
+  let changeId: number | undefined;
   if (adapter.deleteAuthor) {
-    app.authors = await adapter.deleteAuthor(id);
+    const res = await adapter.deleteAuthor(id, getActor());
+    if (Array.isArray(res)) {
+      app.authors = res;
+    } else {
+      app.authors = res.authors;
+      changeId = res.change_id;
+    }
   } else if (isTauri) {
     const { invoke } = await import('@tauri-apps/api/core');
-    app.authors = await invoke('delete_author', { id });
+    const res: { authors: AuthorItem[]; change_id: number } = await invoke('delete_author', {
+      id,
+      actor: getActor() ?? null,
+    });
+    app.authors = res.authors;
+    changeId = res.change_id;
   }
-  toast(t('toast.deleted'), 'ok');
+  if (typeof changeId === 'number' && adapter.restoreChange) {
+    toast(t('toast.deleted'), 'ok', {
+      actionLabel: t('toast.undo'),
+      onAction: () => void restoreChange(changeId),
+    });
+  } else {
+    toast(t('toast.deleted'), 'ok');
+  }
 }
 
 export async function importFiles(paths: string[], fileNames?: string[]) {
@@ -780,27 +916,34 @@ export async function convertTextFiles(textDir: string): Promise<ImportResult> {
   return result;
 }
 
-export async function exportHtmlContent(eventName: string | null): Promise<string> {
+export async function exportHtmlContent(
+  eventName: string | null,
+  language: string | null = null
+): Promise<string> {
   if (!isRemoteApiMode() && isTauri) {
     const { invoke } = await import('@tauri-apps/api/core');
-    return (await invoke('export_html', { eventName })) as string;
+    return (await invoke('export_html', { eventName, language })) as string;
   }
   const http = adapter instanceof HttpAdapter ? adapter : new HttpAdapter();
-  return http.exportHtml(eventName);
+  return http.exportHtml(eventName, language);
 }
 
-export async function exportHtmlToFile(path: string, eventName: string | null): Promise<void> {
+export async function exportHtmlToFile(
+  path: string,
+  eventName: string | null,
+  language: string | null = null
+): Promise<void> {
   if (!isTauri) {
     throw new Error(t('toast.exportDesktopOnly'));
   }
   if (isRemoteApiMode()) {
-    const html = await exportHtmlContent(eventName);
+    const html = await exportHtmlContent(eventName, language);
     const { writeFile } = await import('@tauri-apps/plugin-fs');
     await writeFile(path, new TextEncoder().encode(html));
     return;
   }
   const { invoke } = await import('@tauri-apps/api/core');
-  await invoke('export_html_to_file', { path, eventName });
+  await invoke('export_html_to_file', { path, eventName, language });
 }
 
 // ─── E→L Search ──────────────────────────────────────────────────────────────

@@ -38,6 +38,8 @@
   import HelpPanel from './lib/components/HelpPanel.svelte';
   import ToolsDrawer from './lib/components/ToolsDrawer.svelte';
   import Toast from './lib/components/Toast.svelte';
+  import ConfirmDeleteModal from './lib/components/ConfirmDeleteModal.svelte';
+  import SyncConflictModal from './lib/components/SyncConflictModal.svelte';
 
   function handleStartParam(param: string) {
     if (!param) return;
@@ -132,6 +134,55 @@
     const ro = new ResizeObserver(update);
     ro.observe(topBarEl);
     ro.observe(tbrEl);
+    return () => ro.disconnect();
+  });
+
+  let deskTopEl = $state<HTMLElement | undefined>(undefined);
+  let deskActionsEl = $state<HTMLElement | undefined>(undefined);
+  let mainTabsEl = $state<HTMLElement | undefined>(undefined);
+  let deskTabsCompact = $state(false);
+  let deskFullTabsW = 0;
+
+  $effect(() => {
+    void i18n.locale;
+    void app.toolsOpen;
+    const isHelp = app.panel === 'help';
+    void isHelp;
+    void isMobile;
+    deskFullTabsW = 0;
+    deskTabsCompact = false;
+  });
+
+  $effect(() => {
+    void i18n.locale;
+    void app.toolsOpen;
+    const isHelp = app.panel === 'help';
+    void isHelp;
+    void app.tab;
+    void isMobile;
+    if (!deskTopEl || !deskActionsEl || !mainTabsEl) return;
+
+    const update = () => {
+      if (!deskTopEl || !deskActionsEl || !mainTabsEl) return;
+      const cs = getComputedStyle(deskTopEl);
+      const padL = parseFloat(cs.paddingLeft) || 0;
+      const padR = parseFloat(cs.paddingRight) || 0;
+      const gap = parseFloat(cs.columnGap) || 0;
+      const available = deskTopEl.clientWidth - padL - padR - deskActionsEl.offsetWidth - gap;
+      if (!deskTabsCompact) {
+        deskFullTabsW = mainTabsEl.offsetWidth;
+        if (available < deskFullTabsW + 8) {
+          deskTabsCompact = true;
+        }
+      } else if (deskFullTabsW > 0 && available >= deskFullTabsW + 20) {
+        deskTabsCompact = false;
+      }
+    };
+
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(deskTopEl);
+    ro.observe(deskActionsEl);
     return () => ro.disconnect();
   });
 
@@ -421,12 +472,14 @@
     ? [
         ['settings', 'settings', 'tools.tab.settings'],
         ['database', 'database', 'tools.tab.database'],
+        ['history', 'history', 'tools.tab.history'],
         ['import', 'import', 'tools.tab.import'],
         ['export', 'export', 'tools.tab.export'],
       ]
     : [
         ['settings', 'settings', 'tools.tab.settings'],
         ['database', 'database', 'tools.tab.database'],
+        ['history', 'history', 'tools.tab.history'],
         ['export', 'export', 'tools.tab.export'],
       ];
 
@@ -542,6 +595,7 @@
     }
   }
   function handleLogoClick() {
+    app.toolsOpen = false;
     app.editing = false;
     app.mobileShowList = true;
     app.tab = 'words';
@@ -727,18 +781,18 @@
     </div>
   {:else}
     <!-- ── DESKTOP: unified full-width top bar with manila tabs on right ──── -->
-    <div class="desk-top hide-compact">
-      <div class="desk-actions">
+    <div class="desk-top hide-compact" bind:this={deskTopEl}>
+      <div class="desk-actions" bind:this={deskActionsEl}>
         <button
           class="logo"
           onclick={() => {
+            app.toolsOpen = false;
             app.curWord = null;
-            app.panel = 'welcome';
             app.editing = false;
-            if (app.tab === 'words') {
-              app.searchQ = '';
-              applyFilter();
-            }
+            setTab('words');
+            app.panel = 'welcome';
+            app.searchQ = '';
+            applyFilter();
           }}
           title={t('app.title')}
         >
@@ -764,13 +818,18 @@
             <Icon name="arrow-right" size={18} />
           </button>
         </div>
-        {#if app.tab === 'words'}
+        {#if app.tab === 'words' && !app.toolsOpen}
           <div class="desk-search">
             <SearchControls />
           </div>
         {/if}
       </div>
-      <nav class="main-tabs" aria-label={t('app.title')}>
+      <nav
+        class="main-tabs"
+        class:compact={deskTabsCompact}
+        aria-label={t('app.title')}
+        bind:this={mainTabsEl}
+      >
         <div class="mtab-group">
           {#if app.toolsOpen && !isMobile}
             {#each TOOLS_TABS as [tabKey, icon, labelKey]}
@@ -818,6 +877,7 @@
       class:tab-panel={app.tab === 'types' ||
         app.tab === 'authors' ||
         app.panel === 'help' ||
+        (app.toolsOpen && !isMobile) ||
         (isMobile && app.editing)}
     >
       <!-- Desktop sidebar / Mobile top pane (word list) -->
@@ -1106,6 +1166,8 @@
 
   {#if app.toolsOpen && isMobile}<ToolsDrawer />{/if}
   <Toast />
+  <ConfirmDeleteModal />
+  <SyncConflictModal />
 </div>
 
 <style>
@@ -1124,7 +1186,7 @@
   :global(html, body) {
     height: 100%;
     overflow: hidden;
-    font-family: 'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace;
+    font-family: var(--font-mono);
     font-feature-settings:
       'zero' 1,
       'ss01' 1;
@@ -1142,7 +1204,7 @@
     position: fixed;
     inset: 0;
     pointer-events: none;
-    z-index: 9998;
+    z-index: var(--z-overlay-fx);
     opacity: 0.009;
     background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 128 128' xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   }
@@ -1150,6 +1212,17 @@
     :global(*, *::before, *::after) {
       animation-duration: 0.01ms !important;
       transition-duration: 0.01ms !important;
+    }
+  }
+  @media (forced-colors: active) {
+    :global(:focus-visible) {
+      outline: 2px solid Highlight;
+      outline-offset: 2px;
+    }
+  }
+  @media (pointer: coarse) {
+    :global(input, textarea, select) {
+      font-size: 1rem;
     }
   }
   :global(::-webkit-scrollbar) {
@@ -1164,137 +1237,13 @@
     border-radius: 2px;
   }
 
-  :global([data-theme='dark']) {
-    color-scheme: dark;
-    --bg: #0d0c09;
-    --surf: #141210;
-    --surf2: #1a1815;
-    --surf3: #201e1a;
-    --border: #2a2620;
-    --border2: #38342c;
-    --border3: #4a4438;
-    --text: #ddd0b8;
-    --text2: #8a7e6c;
-    --text3: #756a58;
-    --gold: #c8a454;
-    --gold-d: #7a6030;
-    --gold-g: rgba(200, 164, 84, 0.1);
-    --green: #6aaa70;
-    --green-d: #2a5a30;
-    --green-g: rgba(106, 170, 112, 0.1);
-    --red: #c07060;
-    --red-d: #6a2818;
-    --red-g: rgba(192, 112, 96, 0.1);
-    --blue: #6a9ac8;
-    --blue-d: #284c6e;
-    --blue-g: rgba(106, 154, 200, 0.1);
-    --teal: #5ab8b0;
-    --teal-d: #1a5850;
-    --teal-g: rgba(90, 184, 176, 0.12);
-    --sb-bg: #090806;
-    --sb-text: #c8bfa8;
-    --sb-text2: #605848;
-    --sb-border: rgba(255, 255, 255, 0.05);
-    --sb-hover: rgba(255, 255, 255, 0.04);
-    --inp-bg: #1a1815;
-    --inp-border: #38342c;
-    --shd: rgba(0, 0, 0, 0.45);
-    --shd-lg: rgba(0, 0, 0, 0.72);
-    --overlay: rgba(0, 0, 0, 0.65);
-    --bb-h: 48px;
-    /* ─ Design system tokens live in :root (see below) ─ */
-  }
-  :global([data-theme='light']) {
-    color-scheme: light;
-    --bg: #f0ebe0;
-    --surf: #faf6ee;
-    --surf2: #f3ede2;
-    --surf3: #ece5d8;
-    --border: #d8d0c0;
-    --border2: #c8bfad;
-    --border3: #b8ae9a;
-    --text: #1e1608;
-    --text2: #6a5c48;
-    --text3: #80725e;
-    --gold: #7a5418;
-    --gold-d: #c8a050;
-    --gold-g: rgba(122, 84, 24, 0.08);
-    --green: #246028;
-    --green-d: #7ab87a;
-    --green-g: rgba(36, 96, 40, 0.08);
-    --red: #8a2418;
-    --red-d: #d07060;
-    --red-g: rgba(138, 36, 24, 0.08);
-    --blue: #1e4a7a;
-    --blue-d: #7aa6d2;
-    --blue-g: rgba(30, 74, 122, 0.08);
-    --teal: #1a6860;
-    --teal-d: #5ab8b0;
-    --teal-g: rgba(26, 104, 96, 0.1);
-    --sb-bg: #e8e0d0;
-    --sb-text: #2a2018;
-    --sb-text2: #7a6c58;
-    --sb-border: rgba(0, 0, 0, 0.1);
-    --sb-hover: rgba(0, 0, 0, 0.04);
-    --inp-bg: #f3ede2;
-    --inp-border: #c8bfad;
-    --shd: rgba(0, 0, 0, 0.1);
-    --shd-lg: rgba(0, 0, 0, 0.22);
-    --overlay: rgba(0, 0, 0, 0.52);
-    --bb-h: 48px;
-    /* ─ Design system tokens live in :root (see below) ─ */
-  }
-
-  /* ─────────────────────────────────────────────────────────────────────────
-   * Design system — theme-independent tokens (same values in dark & light).
-   * Kept in :root so they don't bloat every [data-theme] block.
-   * ───────────────────────────────────────────────────────────────────────── */
-  :global(:root) {
-    /* Typography */
-    --font-mono: 'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace;
-    /* Spacing scale (4px base) */
-    --sp-1: 4px;
-    --sp-2: 8px;
-    --sp-3: 12px;
-    --sp-4: 16px;
-    --sp-5: 24px;
-    --sp-6: 32px;
-    /* Semantic spacing aliases */
-    --pad-x: var(--sp-2);
-    --gap-xs: 6px;
-    --gap-sm: var(--sp-2);
-    /* Layout */
-    --mob-bar-h: 56px;
-    --sec-h: 36px;
-    /* Border-radius scale */
-    --r-sm: 3px;
-    --r-md: 4px;
-    --r-lg: 6px;
-    --r-xl: 8px;
-    /* Type scale */
-    --fs-label: 0.52rem;
-    --fs-xs: 0.65rem;
-    --fs-sm: 0.72rem;
-    --fs-base: 0.78rem;
-    --fs-md: 0.82rem;
-    --fs-lg: 1rem;
-    --fs-xl: 1.4rem;
-    /* Motion & Focus */
-    --tr-fast: 120ms cubic-bezier(0.2, 0, 0, 1);
-    --tr-phosphor: 1400ms cubic-bezier(0.32, 0.08, 0.24, 1);
-    --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--gold);
-    /* Keycap geometry (unified desktop / mobile: 38×30 standard) */
-    --kc-w: 38px;
-    --kc-h: 30px;
-    --kc-hdr-w: 38px;
-    --kc-hdr-h: 30px;
-  }
+  /*
+   * Design tokens (colors, spacing, radii, typography, z-index, motion, keycap geometry)
+   * are generated from tokens/*.json into src/styles/generated/*.css via `npm run tokens:build`
+   * and imported in src/main.ts.
+   */
   @media (max-width: 640px) {
     :global(:root) {
-      --kc-w: 38px;
-      --kc-h: 30px;
-      --kc-hdr-w: 38px;
-      --kc-hdr-h: 30px;
       --sec-h: 38px;
     }
   }
@@ -1472,12 +1421,12 @@
       0 0 7px color-mix(in srgb, var(--_kc) 16%, transparent);
   }
   :global(.btn-keycap:disabled) {
-    color: var(--text3);
+    color: color-mix(in srgb, var(--text3) 65%, transparent);
     background: color-mix(in srgb, var(--surf2) 55%, transparent);
-    border-color: var(--border);
-    box-shadow: none;
+    border-color: var(--border2);
+    box-shadow: 0 1px 0 var(--border);
     transform: translateY(1px);
-    opacity: 0.55;
+    opacity: 1;
     cursor: not-allowed;
   }
   :global(.btn-keycap:active:not(:disabled)),
@@ -1816,7 +1765,7 @@
     position: fixed;
     inset: 0;
     background: var(--overlay);
-    z-index: 100;
+    z-index: var(--z-modal);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -2023,7 +1972,7 @@
     border-top: none;
     display: none; /* toggled by .show-compact */
     align-items: flex-start; /* buttons sit at top of bar, safe area below */
-    z-index: 50;
+    z-index: var(--z-drawer);
   }
   .mb-inner {
     display: flex;
@@ -2154,17 +2103,16 @@
     }
     .desk-top {
       position: relative;
-      z-index: 40;
+      z-index: calc(var(--z-drawer) + 1);
       display: flex;
       align-items: flex-end;
       gap: 10px;
-      height: 32px;
+      height: 35px;
       padding: 0 var(--sp-2) 0 var(--pad-x);
       margin-bottom: 0;
       flex-shrink: 0;
       background: transparent;
       pointer-events: none;
-      container-type: inline-size;
     }
     .desk-actions {
       display: flex;
@@ -2281,8 +2229,8 @@
       align-items: center;
       justify-content: center;
       gap: 6px;
-      height: 27px;
-      padding: 4px 18px 0;
+      height: 30px;
+      padding: 6px 18px 0;
       font-family: inherit;
       font-size: var(--fs-xs);
       font-weight: 600;
@@ -2303,16 +2251,14 @@
     .mtab + .mtab {
       margin-left: -10px;
     }
-    @container (max-width: 1100px) {
-      .mtab span {
-        display: none;
-      }
-      .mtab {
-        padding: 4px 18px 0;
-      }
-      .mtab + .mtab {
-        margin-left: -6px;
-      }
+    .main-tabs.compact .mtab span {
+      display: none;
+    }
+    .main-tabs.compact .mtab {
+      padding: 6px 18px 0;
+    }
+    .main-tabs.compact .mtab + .mtab {
+      margin-left: -6px;
     }
     .mtab::before {
       content: '';
@@ -2321,9 +2267,9 @@
       z-index: -1;
       pointer-events: none;
       background: var(--surf2);
-      border: 1px solid var(--border);
+      border: 1.5px solid var(--border2);
       border-bottom: none;
-      border-radius: 6px 6px 0 0;
+      border-radius: var(--r-lg) var(--r-lg) 0 0;
       transform: perspective(var(--tab-p)) rotateX(14deg);
       transform-origin: bottom;
       transition:
@@ -2337,7 +2283,7 @@
     }
     .mtab:hover:not(.on)::before {
       background: var(--surf3);
-      border-color: var(--border2);
+      border-color: var(--border3);
     }
     .mtab:active:not(.on) {
       color: var(--gold);
@@ -2351,12 +2297,12 @@
     }
     .mtab.on {
       z-index: 5;
-      height: 30px;
-      padding-top: 8px;
-      padding-bottom: 1px;
+      height: 33px;
+      padding-top: 9px;
+      padding-bottom: 0;
       margin-bottom: -1px;
       transform: translateY(0);
-      clip-path: none;
+      clip-path: inset(0 -4px -2px -4px);
       color: var(--gold);
       background: linear-gradient(var(--bg), var(--bg)) 1px 100% / calc(100% - 2px) 2px no-repeat;
     }
@@ -2364,10 +2310,9 @@
       inset: 0 0 1px 0;
       background: var(--bg);
       background-clip: padding-box;
-      border-color: var(--border2);
+      border-color: var(--border3);
       border-top-color: transparent;
       border-bottom: none;
-      transition: none;
     }
     .mtab.on::after {
       content: '';
@@ -2376,12 +2321,12 @@
       z-index: -1;
       pointer-events: none;
       border: 1px solid var(--gold);
-      border-top-width: 2px;
+      border-top-width: 3px;
       border-bottom: none;
-      border-radius: 6px 6px 0 0;
+      border-radius: var(--r-lg) var(--r-lg) 0 0;
       transform: perspective(var(--tab-p)) rotateX(14deg);
       transform-origin: bottom;
-      clip-path: inset(0 0 calc(100% - 4.5px) 0 round 0 0 1.5px 1.5px);
+      clip-path: inset(0 0 calc(100% - 5.5px) 0 round 0 0 1.5px 1.5px);
     }
     .main-content {
       background: var(--bg);
@@ -2472,7 +2417,7 @@
       background: var(--border2);
     }
     .mobile-split-sep.drag {
-      background: rgba(106, 170, 112, 0.45);
+      background: color-mix(in srgb, var(--green) 45%, transparent);
     }
     .mobile-split-sep:active {
       background: var(--border3);
@@ -2540,7 +2485,7 @@
     position: fixed;
     inset: 0;
     background: var(--overlay);
-    z-index: 200;
+    z-index: var(--z-modal);
     animation: fade-in 150ms ease;
   }
   @keyframes fade-in {
@@ -2556,7 +2501,7 @@
     left: 0;
     right: 0;
     bottom: 0;
-    z-index: 201;
+    z-index: calc(var(--z-modal) + 1);
     background: var(--surf);
     border-top: 1px solid var(--border);
     border-radius: 16px 16px 0 0;
@@ -2635,7 +2580,7 @@
     height: 180px;
     background: var(--surf);
     border-top: 1px solid var(--gold-d);
-    z-index: 250;
+    z-index: var(--z-toast);
     display: flex;
     flex-direction: column;
   }
@@ -2672,7 +2617,7 @@
     flex: 1;
     overflow-y: auto;
     padding: 0.35rem 0.75rem;
-    font-family: 'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace;
+    font-family: var(--font-mono);
     font-size: var(--fs-label);
     line-height: 1.4;
   }

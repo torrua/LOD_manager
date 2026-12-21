@@ -1,0 +1,53 @@
+{
+  "font": {
+    "mono": {
+      "$type": "fontFamily",
+      "$value": ["JetBrains Mono", "Cascadia Code", "Consolas", "monospace"]
+    }
+  },
+  "space": {
+    "$type": "dimension",
+    "1": { "$value": "4px" },
+    "2": { "$value": "8px" },
+    "3": { "$value": "12px" },
+    "4": { "$value": "16px" },
+    "5": { "$value": "24px" },
+    "6": { "$value": "32px" }
+  },
+  "radius": {
+    "$type": "dimension",
+    "sm": { "$value": "3px" },
+    "md": { "$value": "4px" },
+    "lg": { "$value": "6px" },
+    "xl": { "$value": "8px" }
+  },
+  "fontSize": {
+    "$type": "dimension",
+    "label": { "$value": "0.52rem" },
+    "xs": { "$value": "0.65rem" },
+    "sm": { "$value": "0.72rem" },
+    "base": { "$value": "0.78rem" },
+    "md": { "$value": "0.82rem" },
+    "lg": { "$value": "1rem" },
+    "xl": { "$value": "1.4rem" }
+  },
+  "zIndex": {
+    "$type": "number",
+    "base": { "$value": 0 },
+    "sticky": { "$value": 10 },
+    "dropdown": { "$value": 20 },
+    "drawer": { "$value": 30 },
+    "modal": { "$value": 40 },
+    "toast": { "$value": 50 },
+    "overlayFx": {
+      "$value": 60,
+      "$description": "Noise and CRT scanline overlays (replaces magic 9998/9999)"
+    }
+  },
+  "motion": {
+    "fast": { "$type": "duration", "$value": "120ms" },
+    "phosphor": { "$type": "duration", "$value": "1400ms" },
+    "easeOut": { "$type": "cubicBezier", "$value": [0.2, 0, 0, 1] },
+    "easePhosphor": { "$type": "cubicBezier", "$value": [0.32, 0.08, 0.24, 1] }
+  }
+}

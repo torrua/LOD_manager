@@ -391,7 +391,8 @@ pub fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
 
         INSERT OR IGNORE INTO events (event_id, name, date, definition, annotation, suffix)
         VALUES (1, 'Start', '', '', '', '');",
-    )
+    )?;
+    crate::audit::ensure_change_log(conn)
 }
 
 /// Add any indexes or tables that may be missing in databases created before they were
@@ -1083,13 +1084,14 @@ pub fn save_definition(
     id: Option<i64>,
     word_id: i64,
     data: &SaveDefinition,
-) -> rusqlite::Result<()> {
+) -> rusqlite::Result<i64> {
     let (slots, grammar_code) = split_grammar(data.grammar.as_deref());
     if let Some(did) = id {
         conn.execute(
             "UPDATE definitions SET slots=?1, grammar_code=?2, usage=?3, body=?4, case_tags=?5, language=COALESCE(?6, language), updated=datetime('now') WHERE id=?7",
             params![slots, grammar_code, data.usage, data.body, data.tags, data.language, did],
         )?;
+        Ok(did)
     } else {
         let pos: i64 = conn
             .query_row(
@@ -1112,8 +1114,8 @@ pub fn save_definition(
                 data.language
             ],
         )?;
+        Ok(conn.last_insert_rowid())
     }
-    Ok(())
 }
 
 pub fn delete_definition(conn: &Connection, id: i64) -> rusqlite::Result<()> {

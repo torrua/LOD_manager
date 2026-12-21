@@ -1,12 +1,17 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
-  import { app, deleteEvent, selectWordByName, getEventWords } from '../store.svelte';
+  import {
+    app,
+    deleteEvent,
+    requestDelete,
+    selectWordByName,
+    getEventWords,
+  } from '../store.svelte';
   import { t } from '../i18n/index.svelte';
   import type { EventItem } from '../../types';
 
   const { event }: { event: EventItem } = $props();
 
-  let confirmDel = $state(false);
   let wordsAdded = $state<string[]>([]);
   let wordsRemoved = $state<string[]>([]);
   let loadingWords = $state(false);
@@ -61,7 +66,12 @@
         class="btn btn-ic btn-keycap btn-r"
         title={t('event.delete')}
         disabled={app.readonly}
-        onclick={() => (confirmDel = true)}
+        onclick={() =>
+          requestDelete({
+            title: t('confirm.deleteTitle'),
+            message: t('confirm.deleteEventMsg', { name: event.name }),
+            onConfirm: () => deleteEvent(event.id),
+          })}
       >
         <Icon name="delete" size={16} />
       </button>
@@ -144,37 +154,6 @@
   {/if}
 </div>
 
-<!-- ── Delete confirm ── -->
-{#if confirmDel}
-  <div
-    class="modal-overlay"
-    onclick={() => (confirmDel = false)}
-    onkeydown={(e) => e.key === 'Escape' && (confirmDel = false)}
-    role="dialog"
-    aria-modal="true"
-    tabindex="-1"
-  >
-    <div class="modal" role="presentation" onclick={(e) => e.stopPropagation()}>
-      <div class="modal-title">{t('event.deleteTitle', { name: event.name })}</div>
-      <p class="modal-body">{t('event.deleteBody')}</p>
-      <div class="modal-actions">
-        <button class="btn btn-keycap" onclick={() => (confirmDel = false)}>
-          {t('common.cancel')}
-        </button>
-        <button
-          class="btn btn-r btn-keycap"
-          onclick={() => {
-            confirmDel = false;
-            deleteEvent(event.id);
-          }}
-        >
-          {t('common.delete')}
-        </button>
-      </div>
-    </div>
-  </div>
-{/if}
-
 <style>
   .ed-header {
     display: flex;
@@ -219,7 +198,7 @@
   }
   /* mc-lbl, mc-val are global tokens from App.svelte */
   .mc-val.mono {
-    font-family: 'ui-monospace', 'Cascadia Code', 'Consolas', monospace;
+    font-family: var(--font-mono);
   }
 
   .ed-section {
