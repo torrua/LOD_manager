@@ -4,6 +4,23 @@ All notable changes to LOD Manager are documented here. See [conventional commit
 
 ---
 
+## [1.12.1](https://github.com/torrua/LOD_manager/releases/tag/v1.12.1) — 2026-12-22
+
+### Features & Improvements
+
+- **User-Friendly Sync Recovery (`410 Gone`)**:
+  - Replace technical cursor-expiry error with a plain-language recovery banner (`.sync-reset-box`) offering one-click **Resync** / **Save changes and update** and **View in History** actions
+  - Persist `resetRequired`, `pendingLocalCount`, and `minAvailableChangeId` in `localStorage` via `hydrateSyncState()` so recovery state survives restarts
+  - Disable the regular **Sync** button while `resetRequired` is active to prevent redundant pushes
+  - Resume pulls from `max(0, min_available_change_id - 1)` instead of `0`, avoid overwriting `lastSyncChangeId` on token/network failures, and suppress duplicate toast notifications
+- **Background Sync Status & Auto-Sync Toggle**:
+  - Run lightweight `checkSyncStatus()` in the background when opening a local database with an API URL configured
+  - Show a compact `+{count} new` badge next to the **Sync** button when the server has newer changes
+  - Add an **Auto-sync when opening local DB** toggle (`app.prefs.autoSyncOnOpen`, off by default) that skips empty/tokenless runs and `resetRequired` states
+- **Docs**: Update `TODO.md` to remove the completed two-way sync item and keep only remaining optional improvements
+
+---
+
 ## [1.12.0](https://github.com/torrua/LOD_manager/releases/tag/v1.12.0) — 2026-12-21
 
 ### Features
