@@ -12,7 +12,9 @@
 
 ## Архитектура и интеграция с API
 
-- [ ] **Синхронизация локального `export.db` с удалённым API**: базовый HTTP-адаптер ([`httpAdapter.ts`](file:///c:/Users/User/OneDrive/JS/LOD%20Manager/src/lib/api/httpAdapter.ts)) и переключение `Local DB` / `Remote API` уже реализованы; осталось (при необходимости) добавить двустороннюю синхронизацию изменений между локальным `export.db` и сервером.
+- [ ] **Опциональные улучшения синхронизации**:
+  - Защита от коллизий ID в `remap_local_id` ([`audit.rs`](file:///c:/Users/User/OneDrive/JS/LOD%20Manager/src-tauri/src/audit.rs)) и переписывание ссылок внутри старых JSON-снапшотов `change_log`.
+  - Эндпоинт полной выгрузки `export.db` на стороне `loglan_api` (для сценария восстановления после `410 Gone`, если сервер очистил старые `delete`).
 
 ---
 

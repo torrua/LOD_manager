@@ -89,6 +89,9 @@ interface StoredSyncState {
   lastPushedLocalId: number;
   syncedOpIds: string[];
   clientId: string;
+  resetRequired: boolean;
+  pendingLocalCount: number;
+  minAvailableChangeId: number | null;
 }
 
 export const syncState = $state({
@@ -100,6 +103,8 @@ export const syncState = $state({
   lastError: '' as string,
   conflicts: [] as SyncConflict[],
   resetRequired: false,
+  pendingLocalCount: 0,
+  minAvailableChangeId: null as number | null,
 });
 
 function stateKey(): string {
@@ -117,6 +122,13 @@ function loadSyncState(): StoredSyncState {
           typeof parsed.lastPushedLocalId === 'number' ? parsed.lastPushedLocalId : 0,
         syncedOpIds: Array.isArray(parsed.syncedOpIds) ? parsed.syncedOpIds : [],
         clientId: parsed.clientId || `desktop-${Math.random().toString(36).slice(2, 10)}`,
+        resetRequired: parsed.resetRequired === true,
+        pendingLocalCount:
+          typeof parsed.pendingLocalCount === 'number' && parsed.pendingLocalCount >= 0
+            ? parsed.pendingLocalCount
+            : 0,
+        minAvailableChangeId:
+          typeof parsed.minAvailableChangeId === 'number' ? parsed.minAvailableChangeId : null,
       };
     }
   } catch {
@@ -127,7 +139,17 @@ function loadSyncState(): StoredSyncState {
     lastPushedLocalId: 0,
     syncedOpIds: [],
     clientId: `desktop-${Math.random().toString(36).slice(2, 10)}`,
+    resetRequired: false,
+    pendingLocalCount: 0,
+    minAvailableChangeId: null,
   };
+}
+
+function applyState(st: StoredSyncState) {
+  syncState.lastSyncId = st.lastSyncChangeId;
+  syncState.resetRequired = st.resetRequired;
+  syncState.pendingLocalCount = st.pendingLocalCount;
+  syncState.minAvailableChangeId = st.minAvailableChangeId;
 }
 
 function saveSyncState(st: StoredSyncState) {
@@ -137,7 +159,17 @@ function saveSyncState(st: StoredSyncState) {
     syncedOpIds: st.syncedOpIds.slice(-2000),
   };
   localStorage.setItem(stateKey(), JSON.stringify(trimmed));
-  syncState.lastSyncId = trimmed.lastSyncChangeId;
+  applyState(trimmed);
+}
+
+export function hydrateSyncState() {
+  applyState(loadSyncState());
+}
+
+/** Number of server changes newer than the local pull cursor. */
+export function remoteAheadCount(): number {
+  if (syncState.serverLatestId === null) return 0;
+  return Math.max(0, syncState.serverLatestId - syncState.lastSyncId);
 }
 
 function apiHeaders(): HeadersInit {
@@ -183,7 +215,12 @@ export async function checkSyncStatus(): Promise<SyncStatusResponse | null> {
     const data = (await res.json()) as SyncStatusResponse;
     syncState.serverLatestId = data.latest_change_id;
     const st = loadSyncState();
-    syncState.lastSyncId = st.lastSyncChangeId;
+    if (typeof data.min_available_change_id === 'number') {
+      st.minAvailableChangeId = data.min_available_change_id;
+      saveSyncState(st);
+    } else {
+      applyState(st);
+    }
     return data;
   } catch (e) {
     syncState.lastError = formatApiError(e);
@@ -204,21 +241,24 @@ async function applyIdMap(idMap: Record<string, Record<string, number>>) {
   }
 }
 
-export async function runTwoWaySync(): Promise<void> {
-  if (!isTauri || !app.dbOpen || app.remoteApi || syncState.syncing) return;
+export async function runTwoWaySync(opts?: {
+  silentDoneToast?: boolean;
+  initialPullCursor?: number;
+}): Promise<boolean> {
+  if (!isTauri || !app.dbOpen || app.remoteApi || syncState.syncing) return false;
   const base = getApiBase();
   if (!base) {
     toast(t('sync.noApiUrl'), 'err');
-    return;
+    return false;
   }
 
   syncState.syncing = true;
   syncState.lastError = '';
-  syncState.resetRequired = false;
 
   const st = loadSyncState();
   const syncedSet = new Set(st.syncedOpIds);
   let pushedCount = 0;
+  let duplicateCount = 0;
   let pulledCount = 0;
   const newConflicts: SyncConflict[] = [];
 
@@ -237,8 +277,10 @@ export async function runTwoWaySync(): Promise<void> {
     // 2. Push in chunks of <= 100
     const token = getApiToken();
     if (pending.length > 0 && !token) {
+      st.pendingLocalCount = pending.length;
+      saveSyncState(st);
       toast(t('sync.needToken'), 'err');
-      return;
+      return false;
     }
 
     let maxContiguousLocalId = st.lastPushedLocalId;
@@ -285,6 +327,7 @@ export async function runTwoWaySync(): Promise<void> {
             maxContiguousLocalId = localRow.id;
           }
           if (r.status === 'applied') pushedCount += 1;
+          else duplicateCount += 1;
         } else if (r.status === 'conflict') {
           firstBlockedLocalId ??= localRow.id;
           newConflicts.push({ ...r, originalOp: orig });
@@ -305,7 +348,8 @@ export async function runTwoWaySync(): Promise<void> {
     saveSyncState(st);
 
     // 3. Pull incremental changes from server
-    let cursor = st.lastSyncChangeId;
+    let cursor = opts?.initialPullCursor ?? st.lastSyncChangeId;
+    let pullResetHit = false;
     let hasMore = true;
     while (hasMore) {
       const pullRes = await fetch(`${base}/api/v2/sync/pull?since_id=${cursor}&limit=200`, {
@@ -314,13 +358,21 @@ export async function runTwoWaySync(): Promise<void> {
       if (!pullRes.ok) {
         const err = await parseApiError(pullRes);
         if (err.resetRequired) {
-          syncState.resetRequired = true;
+          pullResetHit = true;
           syncState.lastError = t('sync.resetRequired');
+          if (err.minAvailableChangeId !== null) {
+            st.minAvailableChangeId = err.minAvailableChangeId;
+          }
+          st.resetRequired = true;
+          st.pendingLocalCount = Math.max(0, pending.length - pushedCount - duplicateCount);
           break;
         }
         throw err;
       }
       const data = (await pullRes.json()) as PullResponse;
+      if (typeof data.min_available_change_id === 'number') {
+        syncState.minAvailableChangeId = data.min_available_change_id;
+      }
       const toApply = data.items
         .filter((it) => !it.op_id || !syncedSet.has(it.op_id))
         .map((it) => ({
@@ -348,7 +400,11 @@ export async function runTwoWaySync(): Promise<void> {
       hasMore = data.has_more && data.items.length > 0;
     }
 
-    st.lastSyncChangeId = cursor;
+    if (!pullResetHit) {
+      st.lastSyncChangeId = cursor;
+      st.resetRequired = false;
+      st.pendingLocalCount = 0;
+    }
     saveSyncState(st);
     syncState.lastSyncTime = new Date().toLocaleTimeString();
     syncState.conflicts = newConflicts;
@@ -358,17 +414,40 @@ export async function runTwoWaySync(): Promise<void> {
 
     if (newConflicts.length > 0) {
       toast(t('sync.conflictsFound', { count: newConflicts.length }), 'info');
-    } else if (syncState.resetRequired) {
+    } else if (pullResetHit) {
       toast(t('sync.resetRequired'), 'err');
-    } else {
+    } else if (!opts?.silentDoneToast) {
       toast(t('sync.done', { pushed: pushedCount, pulled: pulledCount }), 'ok');
     }
+    return !pullResetHit && newConflicts.length === 0 && !syncState.lastError;
   } catch (e) {
     const msg = formatApiError(e);
     syncState.lastError = msg;
     toast(msg, 'err');
+    return false;
   } finally {
     syncState.syncing = false;
+  }
+}
+
+export async function resetAndResync(): Promise<void> {
+  if (!isTauri || !app.dbOpen || app.remoteApi || syncState.syncing) return;
+
+  // Determine the lowest valid server cursor without prematurely overwriting
+  // local lastSyncChangeId or dismissing the recovery banner on failure.
+  let minAvailable = syncState.minAvailableChangeId;
+  if (minAvailable === null) {
+    const status = await checkSyncStatus();
+    if (status && typeof status.min_available_change_id === 'number') {
+      minAvailable = status.min_available_change_id;
+    }
+  }
+  const initialPullCursor =
+    typeof minAvailable === 'number' && minAvailable > 1 ? minAvailable - 1 : 0;
+
+  const ok = await runTwoWaySync({ silentDoneToast: true, initialPullCursor });
+  if (ok) {
+    toast(t('sync.resetDone'), 'ok');
   }
 }
 

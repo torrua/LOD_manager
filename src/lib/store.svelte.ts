@@ -126,6 +126,7 @@ export const app = $state({
     defOpenParents: (loadPrefs().defOpenParents ?? true) as boolean,
     defOpenChildren: (loadPrefs().defOpenChildren ?? true) as boolean,
     editorName: (loadPrefs().editorName ?? '') as string,
+    autoSyncOnOpen: (loadPrefs().autoSyncOnOpen ?? false) as boolean,
   } as {
     showTypeTag: boolean;
     showDefCount: boolean;
@@ -148,6 +149,7 @@ export const app = $state({
     defOpenParents: boolean;
     defOpenChildren: boolean;
     editorName: string;
+    autoSyncOnOpen: boolean;
     originMetaMigrated?: boolean;
   },
 });
@@ -355,6 +357,24 @@ export async function openDb(path: string) {
   if (app.words.length === 0) app.suggestImport = true;
   checkFts().catch(() => {});
   loadDbStats().catch(() => {});
+  if (!isRemoteApiMode()) {
+    Promise.all([import('./api/httpAdapter'), import('./sync.svelte')])
+      .then(
+        async ([
+          { getApiBase, getApiToken },
+          { syncState, hydrateSyncState, remoteAheadCount, checkSyncStatus, runTwoWaySync },
+        ]) => {
+          hydrateSyncState();
+          if (!getApiBase()) return;
+          const status = await checkSyncStatus();
+          if (status && app.prefs.autoSyncOnOpen && !syncState.resetRequired) {
+            if (remoteAheadCount() === 0 && !getApiToken()) return;
+            await runTwoWaySync();
+          }
+        }
+      )
+      .catch(() => {});
+  }
 }
 
 export async function createDb(path: string) {

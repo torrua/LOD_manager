@@ -29,7 +29,14 @@
     restoreChange,
   } from '../store.svelte';
   import { i18n, LOCALES, setLocale, t, tUnit } from '../i18n/index.svelte';
-  import { syncState, checkSyncStatus, runTwoWaySync } from '../sync.svelte';
+  import {
+    syncState,
+    hydrateSyncState,
+    remoteAheadCount,
+    checkSyncStatus,
+    runTwoWaySync,
+    resetAndResync,
+  } from '../sync.svelte';
   import type { TranslationKey } from '../i18n/index.svelte';
   import type { ChangeLogItem, ImportResult } from '../../types';
 
@@ -540,6 +547,13 @@
   }
 
   $effect(() => {
+    void app.dbPath;
+    if (isTauri && app.dbOpen && !app.remoteApi) {
+      hydrateSyncState();
+    }
+  });
+
+  $effect(() => {
     if (app.toolsOpen && app.toolsTab === 'history' && app.dbOpen) {
       void loadHistory();
     }
@@ -762,15 +776,20 @@
               {#if isTauri && app.dbOpen && !usingApi}
                 <div class="db-sub">
                   <div class="sg-title">{t('sync.title')}</div>
-                  <div style="display:flex;flex-wrap:wrap;gap:.35rem">
+                  <div class="sync-row">
                     <button
                       type="button"
                       class="btn btn-au btn-sm btn-keycap"
-                      disabled={syncState.syncing}
+                      disabled={syncState.syncing || syncState.resetRequired}
                       onclick={() => void runTwoWaySync()}
                     >
                       {syncState.syncing ? t('sync.syncing') : t('sync.btn')}
                     </button>
+                    {#if remoteAheadCount() > 0 && !syncState.resetRequired}
+                      <span class="sync-badge">
+                        {t('sync.aheadBadge', { count: remoteAheadCount() })}
+                      </span>
+                    {/if}
                     <button
                       type="button"
                       class="btn btn-sm btn-keycap"
@@ -780,6 +799,16 @@
                       {t('sync.checkBtn')}
                     </button>
                   </div>
+                  <label class="ck-row" style="margin-top:.4rem">
+                    <input
+                      type="checkbox"
+                      class="ck"
+                      checked={app.prefs.autoSyncOnOpen}
+                      onchange={(e) =>
+                        setPref('autoSyncOnOpen', (e.target as HTMLInputElement).checked)}
+                    />
+                    {t('sync.autoSyncOnOpen')}
+                  </label>
                   {#if syncState.serverLatestId !== null}
                     <p class="td-hint" style="margin:.35rem 0 0">
                       {t('sync.statusCursor', {
@@ -788,7 +817,37 @@
                       })}
                     </p>
                   {/if}
-                  {#if syncState.lastError}
+                  {#if syncState.resetRequired}
+                    <div class="sync-reset-box" role="alert">
+                      <div class="sync-reset-title">{t('sync.resetTitle')}</div>
+                      <p class="td-hint" style="margin:.2rem 0 .45rem">
+                        {syncState.pendingLocalCount > 0
+                          ? t('sync.resetDirtyDesc', { count: syncState.pendingLocalCount })
+                          : t('sync.resetCleanDesc')}
+                      </p>
+                      <div style="display:flex;flex-wrap:wrap;gap:.35rem">
+                        <button
+                          type="button"
+                          class="btn btn-au btn-sm btn-keycap"
+                          disabled={syncState.syncing}
+                          onclick={() => void resetAndResync()}
+                        >
+                          {syncState.pendingLocalCount > 0
+                            ? t('sync.saveAndResyncBtn')
+                            : t('sync.resyncBtn')}
+                        </button>
+                        {#if syncState.pendingLocalCount > 0}
+                          <button
+                            type="button"
+                            class="btn btn-sm btn-keycap"
+                            onclick={() => (app.toolsTab = 'history')}
+                          >
+                            {t('sync.viewHistoryBtn')}
+                          </button>
+                        {/if}
+                      </div>
+                    </div>
+                  {:else if syncState.lastError}
                     <p class="td-hint td-warn" style="margin:.25rem 0 0">{syncState.lastError}</p>
                   {/if}
                 </div>
@@ -2217,6 +2276,36 @@
     color: var(--red);
   }
 
+  .sync-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  .sync-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.12rem 0.42rem;
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--gold);
+    background: var(--gold-g);
+    border: 1px solid var(--gold-d);
+    border-radius: var(--r-sm);
+  }
+  .sync-reset-box {
+    margin-top: 0.45rem;
+    padding: 0.55rem 0.65rem;
+    border: 1px solid var(--gold-d);
+    border-radius: var(--r-md);
+    background: var(--gold-g);
+  }
+  .sync-reset-title {
+    font-size: var(--fs-sm);
+    font-weight: 700;
+    color: var(--gold);
+  }
   /* text converter */
   .conv-dir-input {
     flex: 1;

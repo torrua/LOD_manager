@@ -20,6 +20,7 @@ export class ApiError extends Error {
   readonly requestId: string | null;
   readonly retryAfter: number | null;
   readonly resetRequired: boolean;
+  readonly minAvailableChangeId: number | null;
 
   constructor(
     message: string,
@@ -29,6 +30,7 @@ export class ApiError extends Error {
       requestId?: string | null;
       retryAfter?: number | null;
       resetRequired?: boolean;
+      minAvailableChangeId?: number | null;
     }
   ) {
     super(message);
@@ -38,6 +40,7 @@ export class ApiError extends Error {
     this.requestId = opts.requestId ?? null;
     this.retryAfter = opts.retryAfter ?? null;
     this.resetRequired = opts.resetRequired ?? false;
+    this.minAvailableChangeId = opts.minAvailableChangeId ?? null;
   }
 }
 
@@ -54,6 +57,7 @@ export async function parseApiError(res: Response): Promise<ApiError> {
     if (Number.isFinite(parsed) && parsed > 0) retryAfter = Math.ceil(parsed);
   }
   let resetRequired = headerReset || res.status === 410;
+  let minAvailableChangeId: number | null = null;
   let message = `HTTP error ${res.status}`;
 
   const rawText = await res.text().catch(() => '');
@@ -69,6 +73,12 @@ export async function parseApiError(res: Response): Promise<ApiError> {
       }
       if (json.reset_required === true || type === 'sync-reset-required') {
         resetRequired = true;
+      }
+      if (
+        typeof json.min_available_change_id === 'number' &&
+        Number.isFinite(json.min_available_change_id)
+      ) {
+        minAvailableChangeId = json.min_available_change_id;
       }
       if (typeof json.detail === 'string' && json.detail.trim()) {
         message = json.detail.trim();
@@ -92,6 +102,7 @@ export async function parseApiError(res: Response): Promise<ApiError> {
     requestId,
     retryAfter,
     resetRequired,
+    minAvailableChangeId,
   });
 }
 
