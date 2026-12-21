@@ -179,7 +179,13 @@ export function clearDefLangs() {
 export function toggleTheme() {
   app.theme = app.theme === 'dark' ? 'light' : 'dark';
   localStorage.setItem('lod-theme', app.theme);
-  document.documentElement.dataset.theme = app.theme;
+  const root = document.documentElement;
+  root.classList.add('theme-switching');
+  root.dataset.theme = app.theme;
+  void root.offsetHeight;
+  requestAnimationFrame(() => {
+    root.classList.remove('theme-switching');
+  });
 }
 export function toggleReadonly() {
   if (!app.isAdmin) {

@@ -62,7 +62,7 @@
       <col class="col-type-x" />
       <col class="col-type-group" />
       <col class="col-type-words" />
-      {#if !app.readonly}<col class="col-acts" />{/if}
+      <col class="col-acts" />
     </colgroup>
     <thead>
       <tr>
@@ -70,14 +70,14 @@
         <th class="col-type-x">{tr('types.colAbbrev')}</th>
         <th class="col-type-group">{tr('types.colGroup')}</th>
         <th class="col-type-words" style="text-align:right">{tr('types.colWords')}</th>
-        {#if !app.readonly}<th class="col-acts"></th>{/if}
+        <th class="col-acts"></th>
       </tr>
     </thead>
     <tbody>
       {#each app.types as t}
         {#if editing === t.id}
           <tr>
-            <td colspan={app.readonly ? 4 : 5}>
+            <td colspan="5">
               {@render typeForm(tr('types.editTitle', { name: t.name }))}
             </td>
           </tr>
@@ -89,18 +89,24 @@
             <td class="col-type-words" style="text-align:right">
               <span class="td-sub">{t.word_count}</span>
             </td>
-            {#if !app.readonly}
-              <td class="col-acts">
-                <div class="row-acts edit-only">
-                  <button class="btn btn-ic btn-ghost" onclick={() => startEdit(t.id)}>
-                    <Icon name="edit" size={16} />
-                  </button>
-                  <button class="btn btn-ic btn-ghost btn-r" onclick={() => deleteType(t.id)}>
-                    <Icon name="delete" size={16} />
-                  </button>
-                </div>
-              </td>
-            {/if}
+            <td class="col-acts">
+              <div class="row-acts" style:visibility={app.readonly ? 'hidden' : 'visible'}>
+                <button
+                  class="btn btn-ic btn-keycap btn-au"
+                  tabindex={app.readonly ? -1 : undefined}
+                  onclick={() => startEdit(t.id)}
+                >
+                  <Icon name="edit" size={16} />
+                </button>
+                <button
+                  class="btn btn-ic btn-keycap btn-r"
+                  tabindex={app.readonly ? -1 : undefined}
+                  onclick={() => deleteType(t.id)}
+                >
+                  <Icon name="delete" size={16} />
+                </button>
+              </div>
+            </td>
           </tr>
         {/if}
       {/each}
@@ -171,8 +177,13 @@
     font-variant-numeric: tabular-nums;
   }
   .col-acts {
-    width: 56px;
+    width: 96px;
+    padding-left: 12px;
     text-align: right;
+    white-space: nowrap;
+  }
+  .row-acts {
+    justify-content: flex-end;
   }
   :global(.types-table td) {
     overflow-wrap: anywhere;
@@ -184,7 +195,8 @@
       width: 50px;
     }
     .col-acts {
-      width: 48px;
+      width: 88px;
+      padding-left: 8px;
     }
   }
 </style>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { app, applyFilter, setPref, setSearchMode } from '../store.svelte';
+  import { app, applyFilter, searchEnglishNow, setPref, setSearchMode } from '../store.svelte';
   import Icon from './Icon.svelte';
   import { t } from '../i18n/index.svelte';
 
@@ -8,6 +8,49 @@
   let typeTriggerEl = $state<HTMLButtonElement | undefined>(undefined);
   let typeMenuTop = $state(0);
   let typeMenuLeft = $state(0);
+  let typePressTimer: ReturnType<typeof setTimeout> | undefined;
+  let typeLongPressed = false;
+
+  // E→L search mode picker (FTS / LIKE / Keywords)
+  type ElSearchKind = 'fts' | 'like' | 'keywords';
+  let elMenuOpen = $state(false);
+  let elTriggerEl = $state<HTMLButtonElement | undefined>(undefined);
+  let elMenuTop = $state(0);
+  let elMenuLeft = $state(0);
+
+  const elKind = $derived<ElSearchKind>(
+    app.prefs.elUseKeywords ? 'keywords' : app.prefs.elUseLike ? 'like' : 'fts'
+  );
+  const elKindLabel = $derived(
+    elKind === 'keywords'
+      ? t('sidebar.keywords')
+      : elKind === 'like'
+        ? t('sidebar.like')
+        : t('sidebar.fts')
+  );
+  const elKindTitle = $derived(
+    elKind === 'keywords'
+      ? t('sidebar.keywordsTitle')
+      : elKind === 'like'
+        ? t('sidebar.likeTitle')
+        : t('sidebar.ftsTitle')
+  );
+
+  function toggleElMenu() {
+    if (!elMenuOpen && elTriggerEl) {
+      const rect = elTriggerEl.getBoundingClientRect();
+      elMenuTop = Math.round(rect.bottom + 6);
+      elMenuLeft = Math.max(8, Math.min(window.innerWidth - 208, Math.round(rect.left)));
+    }
+    elMenuOpen = !elMenuOpen;
+  }
+
+  function selectElKind(kind: ElSearchKind) {
+    setPref('elUseLike', kind === 'like');
+    setPref('elUseKeywords', kind === 'keywords');
+    elMenuOpen = false;
+    if (app.elQuery) searchEnglishNow();
+  }
 
   const typeLabel = $derived(
     !app.typeFilter
@@ -16,6 +59,28 @@
         ? `▶ ${app.typeFilter.slice(5) === 'Other' ? t('sidebar.otherGroup') : app.typeFilter.slice(5)}`
         : app.typeFilter
   );
+
+  function onTypePointerDown(e: PointerEvent) {
+    if (e.button !== 0 || !app.typeFilter) return;
+    typeLongPressed = false;
+    clearTimeout(typePressTimer);
+    typePressTimer = setTimeout(() => {
+      typeLongPressed = true;
+      selectTypeFilter('');
+    }, 450);
+  }
+
+  function onTypePointerCancel() {
+    clearTimeout(typePressTimer);
+  }
+
+  function onTypeClick() {
+    if (typeLongPressed) {
+      typeLongPressed = false;
+      return;
+    }
+    toggleTypeMenu();
+  }
 
   function toggleTypeMenu() {
     if (!typeMenuOpen && typeTriggerEl) {
@@ -33,10 +98,11 @@
   }
 
   $effect(() => {
-    if (!typeMenuOpen) return;
+    if (!typeMenuOpen && !elMenuOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         typeMenuOpen = false;
+        elMenuOpen = false;
         e.stopPropagation();
       }
     };
@@ -77,6 +143,8 @@
       modeLongPressed = false;
       return;
     }
+    typeMenuOpen = false;
+    elMenuOpen = false;
     setSearchMode(app.searchMode === 'le' ? 'el' : 'le');
   }
 </script>
@@ -97,7 +165,11 @@
         aria-haspopup="listbox"
         aria-expanded={typeMenuOpen}
         bind:this={typeTriggerEl}
-        onclick={toggleTypeMenu}
+        onpointerdown={onTypePointerDown}
+        onpointerup={onTypePointerCancel}
+        onpointercancel={onTypePointerCancel}
+        onpointerleave={onTypePointerCancel}
+        onclick={onTypeClick}
       >
         {#if app.typeFilter}
           <span class="type-btn-text">{typeLabel}</span>
@@ -157,6 +229,72 @@
               {/each}
             </div>
           {/each}
+        </div>
+      {/if}
+    </div>
+  {:else}
+    <div class="type-picker">
+      <button
+        type="button"
+        class="btn btn-keycap type-icon-btn has-filter"
+        class:open={elMenuOpen}
+        class:btn-active={elKind !== 'fts'}
+        aria-pressed={elKind !== 'fts'}
+        title={elKindTitle}
+        aria-label={elKindTitle}
+        aria-haspopup="listbox"
+        aria-expanded={elMenuOpen}
+        bind:this={elTriggerEl}
+        onclick={toggleElMenu}
+      >
+        <span class="type-btn-text">{elKindLabel}</span>
+      </button>
+      {#if elMenuOpen}
+        <button
+          type="button"
+          class="type-backdrop"
+          aria-label={t('app.close')}
+          onclick={() => (elMenuOpen = false)}
+        ></button>
+        <div
+          class="type-menu el-menu"
+          role="listbox"
+          aria-label={t('sidebar.modeCurrent', { dir: t('sidebar.dirEL') })}
+          style="top: {elMenuTop}px; left: {elMenuLeft}px;"
+        >
+          <button
+            type="button"
+            class="type-opt"
+            class:on={elKind === 'fts'}
+            role="option"
+            aria-selected={elKind === 'fts'}
+            title={t('sidebar.ftsTitle')}
+            onclick={() => selectElKind('fts')}
+          >
+            {t('sidebar.fts')}
+          </button>
+          <button
+            type="button"
+            class="type-opt"
+            class:on={elKind === 'like'}
+            role="option"
+            aria-selected={elKind === 'like'}
+            title={t('sidebar.likeTitle')}
+            onclick={() => selectElKind('like')}
+          >
+            {t('sidebar.like')}
+          </button>
+          <button
+            type="button"
+            class="type-opt"
+            class:on={elKind === 'keywords'}
+            role="option"
+            aria-selected={elKind === 'keywords'}
+            title={t('sidebar.keywordsTitle')}
+            onclick={() => selectElKind('keywords')}
+          >
+            {t('sidebar.keywords')}
+          </button>
         </div>
       {/if}
     </div>
@@ -235,6 +373,20 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
+  }
+  .el-menu {
+    width: 180px;
+  }
+  @media (min-width: 641px) {
+    .type-menu {
+      left: var(--pad-x) !important;
+      width: calc(var(--sb-w, 252px) - var(--pad-x) * 2);
+      max-width: calc(var(--sb-w, 252px) - var(--pad-x) * 2);
+    }
+    :global(body.sb-narrow) .type-item {
+      padding: 0.24rem 0.12rem;
+      font-size: var(--fs-label);
+    }
   }
   .type-opt {
     display: flex;

@@ -77,7 +77,7 @@ export const en = {
   'sidebar.ftsTitle': 'Full-text search across all definition text (FTS5)',
   'sidebar.like': 'LIKE',
   'sidebar.likeTitle': 'Pattern matching with LIKE operator',
-  'sidebar.keywords': 'Keywords',
+  'sidebar.keywords': 'KEYS',
   'sidebar.keywordsTitle': 'Search only highlighted «keywords» in definitions',
   'sidebar.allTypes': 'All types',
   'sidebar.clearTypeFilter': 'Clear type filter',
@@ -437,7 +437,7 @@ export const en = {
   'toast.updateFailed': 'Update failed',
 
   // ── Help / LOD Reading Guide ──────────────────────────────────────────────
-  'sidebar.help': 'How to Read LOD',
+  'sidebar.help': 'Help',
   'sidebar.helpTitle': 'Dictionary reading guide & abbreviations',
   'help.title': 'How to Read an LOD Entry',
   'help.close': 'Close guide',

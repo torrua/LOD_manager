@@ -80,7 +80,7 @@ export const ru: TranslationDict = {
   'sidebar.ftsTitle': 'Полнотекстовый поиск по тексту определений (FTS5)',
   'sidebar.like': 'LIKE',
   'sidebar.likeTitle': 'Поиск по шаблону оператором LIKE',
-  'sidebar.keywords': 'Ключи',
+  'sidebar.keywords': 'KEYS',
   'sidebar.keywordsTitle': 'Искать только среди выделенных «ключевых слов» в определениях',
   'sidebar.allTypes': 'Все типы',
   'sidebar.clearTypeFilter': 'Сбросить фильтр типа',
@@ -441,7 +441,7 @@ export const ru: TranslationDict = {
   'toast.updateFailed': 'Ошибка обновления',
 
   // ── Help / LOD Reading Guide ──────────────────────────────────────────────
-  'sidebar.help': 'Справка по LOD',
+  'sidebar.help': 'Справка',
   'sidebar.helpTitle': 'Как читать словарь LOD: коды, падежные теги, сокращения',
   'help.title': 'Как читать словарь LOD',
   'help.close': 'Закрыть справку',
