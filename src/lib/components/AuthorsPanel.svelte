@@ -62,7 +62,7 @@
       <col class="col-name" />
       <col class="col-notes" />
       <col class="col-author-words" />
-      {#if !app.readonly}<col class="col-acts" />{/if}
+      <col class="col-acts" />
     </colgroup>
     <thead>
       <tr>
@@ -70,14 +70,14 @@
         <th class="col-name">{t('authors.colFullName')}</th>
         <th class="col-notes">{t('authors.colNotes')}</th>
         <th class="col-author-words" style="text-align:right">{t('authors.colWords')}</th>
-        {#if !app.readonly}<th class="col-acts"></th>{/if}
+        <th class="col-acts"></th>
       </tr>
     </thead>
     <tbody>
       {#each app.authors as a}
         {#if editing === a.id}
           <tr>
-            <td colspan={app.readonly ? 4 : 5}>
+            <td colspan="5">
               {@render authorForm(t('authors.editTitle', { name: a.initials }))}
             </td>
           </tr>
@@ -89,18 +89,24 @@
             <td class="col-author-words" style="text-align:right">
               <span class="td-sub">{a.word_count}</span>
             </td>
-            {#if !app.readonly}
-              <td class="col-acts">
-                <div class="row-acts edit-only">
-                  <button class="btn btn-ic btn-ghost" onclick={() => startEdit(a.id)}>
-                    <Icon name="edit" size={16} />
-                  </button>
-                  <button class="btn btn-ic btn-ghost btn-r" onclick={() => deleteAuthor(a.id)}>
-                    <Icon name="delete" size={16} />
-                  </button>
-                </div>
-              </td>
-            {/if}
+            <td class="col-acts">
+              <div class="row-acts" style:visibility={app.readonly ? 'hidden' : 'visible'}>
+                <button
+                  class="btn btn-ic btn-keycap btn-au"
+                  tabindex={app.readonly ? -1 : undefined}
+                  onclick={() => startEdit(a.id)}
+                >
+                  <Icon name="edit" size={16} />
+                </button>
+                <button
+                  class="btn btn-ic btn-keycap btn-r"
+                  tabindex={app.readonly ? -1 : undefined}
+                  onclick={() => deleteAuthor(a.id)}
+                >
+                  <Icon name="delete" size={16} />
+                </button>
+              </div>
+            </td>
           </tr>
         {/if}
       {/each}
@@ -171,8 +177,13 @@
     font-variant-numeric: tabular-nums;
   }
   .col-acts {
-    width: 56px;
+    width: 96px;
+    padding-left: 12px;
     text-align: right;
+    white-space: nowrap;
+  }
+  .row-acts {
+    justify-content: flex-end;
   }
   :global(.authors-table td) {
     overflow-wrap: anywhere;
@@ -198,7 +209,8 @@
       width: 50px;
     }
     .col-acts {
-      width: 48px;
+      width: 88px;
+      padding-left: 8px;
     }
   }
 </style>

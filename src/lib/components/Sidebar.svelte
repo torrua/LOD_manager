@@ -7,7 +7,6 @@
     getActiveEvent,
     searchEnglishDebounced,
     searchEnglishNow,
-    setPref,
     expandMobileList,
     autoCheckLoglanFallback,
   } from '../store.svelte';
@@ -18,15 +17,38 @@
   // ── Resize ────────────────────────────────────────────────────────────────
   let sbWidth = $state(parseInt(localStorage.getItem('sb-w') || '252'));
   let dragging = $state(false);
+  $effect(() => {
+    document.body.classList.toggle('sb-narrow', sbWidth < 295);
+    document.body.classList.toggle('sb-no-logo', sbWidth < 252);
+    document.documentElement.style.setProperty('--sb-w', `${sbWidth}px`);
+    return () => {
+      document.body.classList.remove('sb-narrow', 'sb-no-logo');
+      document.documentElement.style.removeProperty('--sb-w');
+    };
+  });
+  let resizeY = $state<number | null>(null);
+
+  function updateResizeY(clientY: number, el: HTMLElement) {
+    const rect = el.getBoundingClientRect();
+    const min = 32;
+    const max = Math.max(min, rect.height - 32);
+    resizeY = Math.max(min, Math.min(max, clientY - rect.top));
+  }
+
   function dragStart(e: MouseEvent) {
+    const el = e.currentTarget as HTMLElement;
+    updateResizeY(e.clientY, el);
     dragging = true;
+    document.body.classList.add('resizing-folder');
     const sx = e.clientX,
       sw = sbWidth;
     const mm = (e2: MouseEvent) => {
-      sbWidth = Math.max(180, Math.min(480, sw + e2.clientX - sx));
+      sbWidth = Math.max(232, Math.min(480, sw + e2.clientX - sx));
+      updateResizeY(e2.clientY, el);
     };
     const mu = () => {
       dragging = false;
+      document.body.classList.remove('resizing-folder');
       localStorage.setItem('sb-w', String(sbWidth));
       document.removeEventListener('mousemove', mm);
       document.removeEventListener('mouseup', mu);
@@ -494,6 +516,7 @@
   const hasQuery = $derived(elMode ? !!app.elQuery : !!app.searchQ);
   const searchVal = $derived(elMode ? app.elQuery : app.searchQ);
   let reticleFocused = $state(false);
+  let elFocused = $state(false);
   const reticleMatch = $derived.by(() => {
     const trimmed = app.searchQ.trim().toLowerCase();
     if (!trimmed || app.filteredWords.length === 0) return null;
@@ -551,28 +574,52 @@
   <!-- Integrated inline search row only for E→L mode -->
   {#if app.tab === 'words' && elMode}
     <div class="sb-filter">
-      <div class="search-row inline-search-row">
-        <span class="search-glyph" aria-hidden="true">›</span>
-        <input
-          id="wsearch"
-          type="text"
-          class="sb-fi"
-          {placeholder}
-          autocomplete="off"
-          value={searchVal}
-          onfocus={() => expandMobileList()}
-          onpointerdown={() => expandMobileList()}
-          oninput={(e) => handleInput((e.target as HTMLInputElement).value)}
-          onkeydown={(e) => {
-            if (e.key === 'Escape' && hasQuery) {
-              e.preventDefault();
-              e.stopPropagation();
-              clearSearch();
-              return;
-            }
-            searchKeydown(e);
-          }}
-        />
+      <div
+        class="search-row inline-search-row"
+        class:searching={elFocused || hasQuery}
+        style="height:{rowH}px"
+      >
+        <div class="reticle-input-wrap">
+          {#if elFocused || hasQuery}
+            <span class="reticle-ghost" aria-hidden="true">
+              <span class="reticle-typed">{app.elQuery}</span>{#if elFocused}{#if !app.elQuery}<span
+                    class="reticle-cursor"
+                  >
+                    {placeholder[0] || '\u00a0'}
+                  </span><span class="reticle-ghost-tail">{placeholder.slice(1)}</span>{:else}<span
+                    class="reticle-cursor"
+                  >
+                    &nbsp;
+                  </span>{/if}{/if}
+            </span>
+          {/if}
+          <input
+            id="wsearch"
+            type="text"
+            class="reticle-input active el-reticle-input"
+            placeholder={elFocused ? '' : placeholder}
+            autocomplete="off"
+            value={searchVal}
+            onfocus={() => {
+              elFocused = true;
+              expandMobileList();
+            }}
+            onblur={() => {
+              elFocused = false;
+            }}
+            onpointerdown={() => expandMobileList()}
+            oninput={(e) => handleInput((e.target as HTMLInputElement).value)}
+            onkeydown={(e) => {
+              if (e.key === 'Escape' && hasQuery) {
+                e.preventDefault();
+                e.stopPropagation();
+                clearSearch();
+                return;
+              }
+              searchKeydown(e);
+            }}
+          />
+        </div>
         {#if app.tab === 'words' && statusLine}
           {@const activeEvent = getActiveEvent()}
           <span
@@ -595,50 +642,12 @@
         {/if}
       </div>
 
-      <!-- E→L sub-filters: FTS vs LIKE vs Keywords — shown below search in EL mode -->
-      {#if app.tab === 'words' && elMode}
+      <!-- E→L FTS warning (mode picker moved to SearchControls) -->
+      {#if app.tab === 'words' && elMode && !app.elFtsReady && app.dbOpen}
         <div class="filter-row el-filters">
-          <button
-            class="el-filter-btn btn-keycap"
-            class:btn-active={!app.prefs.elUseKeywords && !app.prefs.elUseLike}
-            onclick={() => {
-              setPref('elUseKeywords', false);
-              setPref('elUseLike', false);
-              if (app.elQuery) searchEnglishNow();
-            }}
-            title={t('sidebar.ftsTitle')}
-          >
-            {t('sidebar.fts')}
-          </button>
-          <button
-            class="el-filter-btn btn-keycap"
-            class:btn-active={app.prefs.elUseLike}
-            onclick={() => {
-              setPref('elUseLike', true);
-              setPref('elUseKeywords', false);
-              if (app.elQuery) searchEnglishNow();
-            }}
-            title={t('sidebar.likeTitle')}
-          >
-            {t('sidebar.like')}
-          </button>
-          <button
-            class="el-filter-btn btn-keycap"
-            class:btn-active={app.prefs.elUseKeywords}
-            onclick={() => {
-              setPref('elUseKeywords', true);
-              setPref('elUseLike', false);
-              if (app.elQuery) searchEnglishNow();
-            }}
-            title={t('sidebar.keywordsTitle')}
-          >
-            {t('sidebar.keywords')}
-          </button>
-          {#if !app.elFtsReady && app.dbOpen}
-            <span class="fts-warn" title={t('sidebar.ftsNotReadyTitle')}>
-              {t('sidebar.likeModeWarn')}
-            </span>
-          {/if}
+          <span class="fts-warn" title={t('sidebar.ftsNotReadyTitle')}>
+            {t('sidebar.likeModeWarn')}
+          </span>
         </div>
       {/if}
     </div>
@@ -652,11 +661,15 @@
         <div class="reticle-input-wrap">
           {#if reticleFocused || hasQuery}
             <span class="reticle-ghost" aria-hidden="true">
-              <span class="reticle-typed">{app.searchQ}</span>{#if reticleFocused}<span
-                  class="reticle-cursor"
-                >
-                  {reticleGhostFirst || '\u00a0'}
-                </span><span class="reticle-ghost-tail">{reticleGhostRest}</span>{:else}<span
+              <span class="reticle-typed">
+                {app.searchQ}
+              </span>{#if reticleFocused}{#if !app.searchQ}<span class="reticle-cursor">
+                    {placeholder[0] || '\u00a0'}
+                  </span><span class="reticle-ghost-tail">{placeholder.slice(1)}</span>{:else}<span
+                    class="reticle-cursor"
+                  >
+                    {reticleGhostFirst || '\u00a0'}
+                  </span><span class="reticle-ghost-tail">{reticleGhostRest}</span>{/if}{:else}<span
                   class="reticle-ghost-tail"
                 >
                   {reticleGhostSuffix}
@@ -668,7 +681,7 @@
             type="text"
             class="reticle-input"
             class:active={reticleFocused || hasQuery}
-            placeholder={reticleFocused || !showReticle ? placeholder : ''}
+            placeholder={!reticleFocused && !showReticle ? placeholder : ''}
             aria-label={t('sidebar.searchPrefix')}
             autocomplete="off"
             spellcheck="false"
@@ -873,6 +886,8 @@
   <div
     class="sb-resize"
     class:drag={dragging}
+    style:--resize-y={resizeY !== null ? `${resizeY}px` : '50%'}
+    onmousemove={(e) => updateResizeY(e.clientY, e.currentTarget)}
     onmousedown={dragStart}
     role="separator"
     aria-label={t('sidebar.resizeSidebar')}
@@ -890,7 +905,7 @@
     flex-direction: column;
     position: relative;
     flex-shrink: 0;
-    min-width: 180px;
+    min-width: 232px;
     max-width: 480px;
   }
   @media (max-width: 640px) {
@@ -903,20 +918,36 @@
     }
   }
 
-  /* Resize handle — just outside right edge so it never overlaps the scrollbar */
+  /* Resize handle — aligned directly in the gap between scrollbar and folder */
   .sb-resize {
     position: absolute;
-    top: 0;
+    top: 12px;
     right: -6px;
-    bottom: 0;
-    width: 4px;
+    bottom: 12px;
+    width: 6px;
     cursor: col-resize;
     z-index: 30;
-    transition: background 140ms;
   }
-  .sb-resize:hover,
-  .drag {
-    background: color-mix(in srgb, var(--green) 45%, transparent);
+  .sb-resize::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: var(--resize-y, 50%);
+    width: 4px;
+    height: 64px;
+    border-radius: 999px;
+    transform: translate(-50%, -50%);
+    background: transparent;
+    transition:
+      background 160ms ease,
+      height 160ms ease;
+  }
+  .sb-resize:hover::after {
+    background: var(--gold-d);
+  }
+  .sb-resize.drag::after {
+    background: var(--gold);
+    height: 84px;
   }
   @media (max-width: 640px) {
     .sb-resize {
@@ -926,7 +957,7 @@
 
   /* ── Integrated inline search (first row of the list) ── */
   .sb-filter {
-    padding: 0 var(--pad-x);
+    padding: 4px var(--pad-x) 0;
     display: flex;
     flex-direction: column;
     gap: var(--gap-xs);
@@ -938,24 +969,24 @@
   .inline-search-row {
     display: flex;
     align-items: center;
-    gap: var(--gap-xs);
+    gap: 4px;
     height: 36px;
-    border-bottom: 1px solid var(--border);
-    transition: border-color var(--tr-fast);
+    padding: 0 5px 0 12px;
+    border: 1px solid var(--border3);
+    border-radius: calc(var(--r-md) + 4px);
+    background: color-mix(in srgb, var(--surf2) 45%, transparent);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--border3) 35%, transparent);
+    transition:
+      border-color var(--tr-fast),
+      background var(--tr-fast);
   }
-  .inline-search-row:focus-within {
-    border-bottom-color: var(--gold-d);
+  .inline-search-row:focus-within,
+  .inline-search-row.searching {
+    border-color: var(--gold-d);
+    background: var(--surf2);
   }
-  .search-glyph {
-    color: var(--text3);
-    font-size: var(--fs-md);
-    line-height: 1;
-    flex-shrink: 0;
-    user-select: none;
-    transition: color var(--tr-fast);
-  }
-  .inline-search-row:focus-within .search-glyph {
-    color: var(--gold);
+  .el-reticle-input {
+    font-size: var(--fs-lg);
   }
   .inline-count {
     font-size: var(--fs-label);
@@ -976,30 +1007,9 @@
     align-items: center;
     gap: var(--gap-xs);
   }
-  .sb-fi {
-    flex: 1;
-    min-width: 0;
-    height: 100%;
-    background: transparent;
-    border: none;
-    color: var(--sb-text);
-    padding: 0;
-    font-family: inherit;
-    font-size: var(--fs-sm);
-    outline: none;
-    -webkit-appearance: none;
-    appearance: none;
-  }
-  .sb-fi::placeholder {
-    color: var(--sb-text2);
-    font-size: var(--fs-xs);
-  }
   @media (max-width: 640px) {
     .inline-search-row {
       height: 36px;
-    }
-    .sb-fi {
-      font-size: var(--fs-base);
     }
   }
   .fi-clr {
@@ -1020,27 +1030,9 @@
     color: var(--text);
   }
 
-  /* E→L sub-filter row (FTS / Keywords) */
+  /* E→L sub-filter warning row */
   .el-filters {
     gap: var(--gap-xs);
-  }
-  .el-filter-btn {
-    flex: 1;
-    height: 24px;
-    font-family: inherit;
-    font-size: var(--fs-label);
-    font-weight: 600;
-    letter-spacing: 0.02em;
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-    padding: 0 0.2rem;
-  }
-  @media (max-width: 640px) {
-    .el-filter-btn {
-      height: 28px;
-      font-size: var(--fs-xs);
-      padding: 0 0.3rem;
-    }
   }
 
   .fts-warn {
@@ -1060,17 +1052,6 @@
     flex-direction: column;
     min-height: 0;
   }
-  .sb-list-wrap::after {
-    content: '';
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: 18px;
-    pointer-events: none;
-    z-index: 2;
-    background: linear-gradient(to top, var(--sb-bg), transparent);
-  }
   .sb-list {
     position: relative;
     z-index: 1;
@@ -1089,10 +1070,11 @@
   }
   .sb-list::-webkit-scrollbar-track {
     background: transparent;
+    margin: 6px 0;
   }
   .sb-list::-webkit-scrollbar-thumb {
     background: var(--border2);
-    border-radius: 2px;
+    border-radius: 999px;
   }
   .sb-list::-webkit-scrollbar-thumb:hover {
     background: var(--border3);
@@ -1213,7 +1195,7 @@
     outline: none;
     padding: 0;
     font-family: inherit;
-    font-size: var(--fs-sm);
+    font-size: var(--fs-lg);
     font-weight: 600;
     color: transparent;
     caret-color: transparent;
@@ -1341,7 +1323,15 @@
     border-left: none;
     border-radius: calc(var(--r-md) + 4px);
     background: transparent;
-    transition: background var(--tr-fast);
+    opacity: 0.72;
+    transition:
+      background var(--tr-fast),
+      opacity 120ms ease;
+  }
+  .ev-item:hover,
+  .ev-item:focus-visible,
+  .ev-item.on {
+    opacity: 1;
   }
   .ev-item:hover {
     background: var(--sb-hover);
@@ -1472,9 +1462,6 @@
   @media (max-width: 640px) {
     .sb.mob-collapsed {
       height: auto;
-    }
-    .sb.mob-collapsed .sb-list-wrap::after {
-      display: none;
     }
     .sb.mob-collapsed .sb-list {
       flex: 0 0 auto;

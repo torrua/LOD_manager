@@ -417,6 +417,19 @@
     ['authors', 'authors', 'tab.authors'],
   ];
 
+  const TOOLS_TABS: Array<[typeof app.toolsTab, string, TranslationKey]> = isTauri
+    ? [
+        ['settings', 'settings', 'tools.tab.settings'],
+        ['database', 'database', 'tools.tab.database'],
+        ['import', 'import', 'tools.tab.import'],
+        ['export', 'export', 'tools.tab.export'],
+      ]
+    : [
+        ['settings', 'settings', 'tools.tab.settings'],
+        ['database', 'database', 'tools.tab.database'],
+        ['export', 'export', 'tools.tab.export'],
+      ];
+
   // ── Tab switching (from header on desktop) ────────────────────────────────
   function setTab(t: Tab) {
     expandMobileList();
@@ -578,10 +591,10 @@
         <Icon name="logo" size={20} />
         <span class="logo-text">LOD</span>
       </button>
-      <!-- Separator + tabs run directly after logo in tbl -->
+      <!-- Mobile keeps header tabs; desktop moves section tabs onto the main paper sheet -->
       {#if app.dbOpen}
-        <div class="hdr-sep"></div>
-        <nav class="header-tabs" class:compact={tabsCompact} bind:this={tabsEl}>
+        <div class="hdr-sep show-compact"></div>
+        <nav class="header-tabs show-compact" class:compact={tabsCompact} bind:this={tabsEl}>
           {#each TABS as [tabKey, icon, labelKey]}
             <button
               class="htab btn-keycap"
@@ -599,12 +612,7 @@
           <div class="hdr-sep hide-compact"></div>
           <SearchControls />
         {/if}
-      {/if}
-    </div>
-
-    <!-- Right: actions -->
-    <div class="tbr" bind:this={tbrEl}>
-      {#if app.dbOpen}
+        <div class="hdr-sep hide-compact"></div>
         <button
           class="btn btn-ic btn-keycap hide-compact"
           onclick={goBack}
@@ -621,60 +629,20 @@
         >
           <Icon name="arrow-right" size={18} />
         </button>
-        {#if canNew}
-          <button
-            class="btn btn-ic btn-keycap btn-g hide-compact"
-            onclick={handleNew}
-            title={newLabel()}
-          >
-            <Icon name="plus" size={18} />
-          </button>
-        {/if}
-        <div class="sep hide-compact"></div>
       {/if}
-      {#if app.isAdmin}
+    </div>
+
+    <!-- Right: actions -->
+    <div class="tbr" bind:this={tbrEl}>
+      {#if app.dbOpen && canNew}
         <button
-          class="btn btn-ic btn-keycap hide-compact"
-          class:btn-active={!app.readonly}
-          onclick={toggleReadonly}
-          title={app.readonly ? t('nav.readonlyMode') : t('nav.editMode')}
+          class="btn btn-ic btn-keycap btn-g hide-compact"
+          onclick={handleNew}
+          title={newLabel()}
         >
-          {#if app.readonly}<Icon name="read-mode" size={18} />{:else}<Icon
-              name="edit-mode"
-              size={18}
-            />{/if}
+          <Icon name="plus" size={18} />
         </button>
       {/if}
-      <button
-        class="btn btn-ic btn-keycap hide-compact"
-        class:btn-active={app.panel === 'help'}
-        onclick={() => {
-          if (app.panel === 'help') {
-            closeHelp();
-          } else {
-            app.editing = false;
-            app.panel = 'help';
-          }
-        }}
-        title={t('sidebar.helpTitle')}
-      >
-        <Icon name="help" size={18} />
-      </button>
-      <button
-        class="btn btn-ic btn-keycap hide-compact"
-        onclick={toggleTheme}
-        title={t('nav.toggleTheme')}
-      >
-        <Icon name="theme" size={18} />
-      </button>
-      <button
-        class="btn btn-ic btn-keycap hide-compact"
-        class:btn-active={app.toolsOpen}
-        onclick={() => (app.toolsOpen = !app.toolsOpen)}
-        title={t('nav.toolsSettings')}
-      >
-        <Icon name="settings" size={18} />
-      </button>
     </div>
   </header>
 
@@ -758,6 +726,91 @@
       </div>
     </div>
   {:else}
+    <!-- ── DESKTOP: unified full-width top bar with manila tabs on right ──── -->
+    <div class="desk-top hide-compact">
+      <div class="desk-actions">
+        <button
+          class="logo"
+          onclick={() => {
+            app.curWord = null;
+            app.panel = 'welcome';
+            app.editing = false;
+            if (app.tab === 'words') {
+              app.searchQ = '';
+              applyFilter();
+            }
+          }}
+          title={t('app.title')}
+        >
+          <Icon name="logo" size={20} />
+          <span class="logo-text">LOD</span>
+        </button>
+        <div class="hdr-sep"></div>
+        <div class="sb-nav">
+          <button
+            class="btn btn-ic btn-keycap"
+            onclick={goBack}
+            disabled={!canGoBack()}
+            title={t('nav.back')}
+          >
+            <Icon name="arrow-left" size={18} />
+          </button>
+          <button
+            class="btn btn-ic btn-keycap"
+            onclick={goForward}
+            disabled={!canGoForward()}
+            title={t('nav.forward')}
+          >
+            <Icon name="arrow-right" size={18} />
+          </button>
+        </div>
+        {#if app.tab === 'words'}
+          <div class="desk-search">
+            <SearchControls />
+          </div>
+        {/if}
+      </div>
+      <nav class="main-tabs" aria-label={t('app.title')}>
+        <div class="mtab-group">
+          {#if app.toolsOpen && !isMobile}
+            {#each TOOLS_TABS as [tabKey, icon, labelKey]}
+              <button
+                type="button"
+                class="mtab"
+                class:on={app.toolsTab === tabKey}
+                onclick={() => (app.toolsTab = tabKey)}
+                title={t(labelKey)}
+              >
+                <Icon name={icon} size={14} />
+                <span>{t(labelKey)}</span>
+              </button>
+            {/each}
+          {:else if app.panel === 'help' && !isMobile}
+            <button type="button" class="mtab on" title={t('sidebar.helpTitle')}>
+              <Icon name="help" size={14} />
+              <span>{t('sidebar.help')}</span>
+            </button>
+          {:else}
+            {#each TABS as [tabKey, icon, labelKey]}
+              <button
+                type="button"
+                class="mtab"
+                class:on={app.tab === tabKey}
+                onclick={() => {
+                  app.toolsOpen = false;
+                  setTab(tabKey);
+                }}
+                title={t(labelKey)}
+              >
+                <Icon name={icon} size={14} />
+                <span>{t(labelKey)}</span>
+              </button>
+            {/each}
+          {/if}
+        </div>
+      </nav>
+    </div>
+
     <!-- ── DESKTOP: side-by-side layout ────────────────────────────────────── -->
     <!-- ── MOBILE:  split-pane (list top / detail bottom) ──────────────────── -->
     <div
@@ -768,8 +821,8 @@
         (isMobile && app.editing)}
     >
       <!-- Desktop sidebar / Mobile top pane (word list) -->
-      {#if app.panel === 'help' || (!isMobile && (app.tab === 'types' || app.tab === 'authors'))}
-        <!-- Fullscreen panel: hide sidebar -->
+      {#if isMobile && app.panel === 'help'}
+        <!-- Mobile fullscreen panel: hide sidebar -->
       {:else}
         <div
           class="sb-wrap"
@@ -781,6 +834,65 @@
               : 'height: 100%'}
         >
           <Sidebar />
+          <footer class="sb-footer hide-compact">
+            {#if canNew && !(app.toolsOpen && !isMobile)}
+              <button
+                type="button"
+                class="btn btn-ic btn-keycap btn-g"
+                onclick={handleNew}
+                title={newLabel()}
+              >
+                <Icon name="plus" size={18} />
+              </button>
+            {/if}
+            {#if app.isAdmin}
+              <button
+                class="btn btn-ic btn-keycap"
+                class:btn-active={!app.readonly}
+                onclick={toggleReadonly}
+                title={app.readonly ? t('nav.readonlyMode') : t('nav.editMode')}
+              >
+                {#if app.readonly}<Icon name="read-mode" size={18} />{:else}<Icon
+                    name="edit-mode"
+                    size={18}
+                  />{/if}
+              </button>
+            {/if}
+            <button
+              type="button"
+              class="btn btn-ic btn-keycap"
+              class:btn-active={!app.toolsOpen && app.panel === 'help'}
+              onclick={() => {
+                app.toolsOpen = false;
+                if (app.panel === 'help') {
+                  closeHelp();
+                } else {
+                  app.editing = false;
+                  app.panel = 'help';
+                }
+              }}
+              title={t('sidebar.helpTitle')}
+            >
+              <Icon name="help" size={18} />
+            </button>
+            <button
+              type="button"
+              class="btn btn-ic btn-keycap"
+              onclick={toggleTheme}
+              title={t('nav.toggleTheme')}
+            >
+              <Icon name="theme" size={18} />
+            </button>
+            <button
+              type="button"
+              class="btn btn-ic btn-keycap"
+              class:btn-active={app.toolsOpen}
+              onclick={() => (app.toolsOpen = !app.toolsOpen)}
+              title={t('nav.toolsSettings')}
+            >
+              <Icon name="settings" size={18} />
+            </button>
+          </footer>
         </div>
       {/if}
 
@@ -797,47 +909,52 @@
       {/if}
 
       <!-- Desktop main / Mobile bottom pane (word detail) -->
-      <main
-        class="main-content"
-        class:mob-detail-empty={!app.curWord &&
-          app.loadingWordId === null &&
-          app.panel === 'welcome'}
-      >
-        {#if app.panel === 'welcome' && !app.loadingWordId}
-          <div class="empty mob-empty-hint">
-            <div class="empty-icon">
+      <div class="main-sheet">
+        <main
+          class="main-content"
+          class:mob-detail-empty={!app.toolsOpen &&
+            !app.curWord &&
+            app.loadingWordId === null &&
+            app.panel === 'welcome'}
+        >
+          {#if app.toolsOpen && !isMobile}
+            <ToolsDrawer embedded={true} />
+          {:else if app.panel === 'welcome' && !app.loadingWordId}
+            <div class="empty mob-empty-hint">
+              <div class="empty-icon">
+                {#if app.tab === 'events'}
+                  <Icon name="events" size={36} />
+                {:else}
+                  <Icon name="words" size={36} />
+                {/if}
+              </div>
               {#if app.tab === 'events'}
-                <Icon name="events" size={36} />
+                <h3>{t('empty.selectEvent')}</h3>
+              {:else if app.tab === 'types'}
+                <h3>{t('empty.types')}</h3>
+              {:else if app.tab === 'authors'}
+                <h3>{t('empty.authors')}</h3>
               {:else}
-                <Icon name="words" size={36} />
+                <h3>{t('empty.selectWord')}</h3>
               {/if}
             </div>
-            {#if app.tab === 'events'}
-              <h3>{t('empty.selectEvent')}</h3>
-            {:else if app.tab === 'types'}
-              <h3>{t('empty.types')}</h3>
-            {:else if app.tab === 'authors'}
-              <h3>{t('empty.authors')}</h3>
-            {:else}
-              <h3>{t('empty.selectWord')}</h3>
-            {/if}
-          </div>
-        {:else if app.panel === 'word' && app.curWord}
-          <WordDetail word={app.curWord} loading={false} />
-        {:else if app.panel === 'word-form'}
-          <WordForm />
-        {:else if app.panel === 'event' && app.curEvent}
-          <EventDetail event={app.curEvent} />
-        {:else if app.panel === 'event-form'}
-          <EventForm />
-        {:else if app.panel === 'types'}
-          <TypesPanel />
-        {:else if app.panel === 'authors'}
-          <AuthorsPanel />
-        {:else if app.panel === 'help'}
-          <HelpPanel />
-        {/if}
-      </main>
+          {:else if app.panel === 'word' && app.curWord}
+            <WordDetail word={app.curWord} loading={false} />
+          {:else if app.panel === 'word-form'}
+            <WordForm />
+          {:else if app.panel === 'event' && app.curEvent}
+            <EventDetail event={app.curEvent} />
+          {:else if app.panel === 'event-form'}
+            <EventForm />
+          {:else if app.panel === 'types'}
+            <TypesPanel />
+          {:else if app.panel === 'authors'}
+            <AuthorsPanel />
+          {:else if app.panel === 'help'}
+            <HelpPanel />
+          {/if}
+        </main>
+      </div>
     </div>
 
     <!-- ── MOBILE BOTTOM TAB BAR ─────────────────────────────────────────── -->
@@ -987,7 +1104,7 @@
     </div>
   {/if}
 
-  {#if app.toolsOpen}<ToolsDrawer />{/if}
+  {#if app.toolsOpen && isMobile}<ToolsDrawer />{/if}
   <Toast />
 </div>
 
@@ -997,6 +1114,9 @@
     margin: 0;
     padding: 0;
     -webkit-tap-highlight-color: transparent;
+  }
+  :global(.theme-switching *, .theme-switching *::before, .theme-switching *::after) {
+    transition: none !important;
   }
   :global(.hidden) {
     display: none !important;
@@ -1161,7 +1281,7 @@
     --fs-xl: 1.4rem;
     /* Motion & Focus */
     --tr-fast: 120ms cubic-bezier(0.2, 0, 0, 1);
-    --tr-phosphor: 850ms cubic-bezier(0.04, 0.92, 0.12, 1);
+    --tr-phosphor: 1400ms cubic-bezier(0.32, 0.08, 0.24, 1);
     --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--gold);
     /* Keycap geometry (unified desktop / mobile: 38×30 standard) */
     --kc-w: 38px;
@@ -1336,6 +1456,12 @@
     box-shadow:
       0 2px 0 var(--_kd),
       0 0 6px color-mix(in srgb, var(--_kc) 12%, transparent);
+    transition:
+      background 220ms ease-out,
+      border-color 220ms ease-out,
+      color 220ms ease-out,
+      transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 220ms ease-out;
   }
   :global(.btn-keycap[aria-pressed='true']:hover:not(:disabled)),
   :global(.btn-keycap.btn-active:hover:not(:disabled)) {
@@ -1879,13 +2005,6 @@
   .logo:hover {
     color: var(--text);
   }
-  .sep {
-    width: 1px;
-    height: 18px;
-    background: var(--border);
-    margin: 0 0.08rem;
-    flex-shrink: 0;
-  }
 
   /* Mobile split separator - hidden on desktop by default */
   .mobile-split-sep {
@@ -1995,10 +2114,33 @@
     overflow: hidden;
     min-height: 0;
   }
+  @media (min-width: 641px) {
+    .workspace {
+      gap: 6px;
+    }
+  }
   .sb-wrap {
     display: flex;
+    flex-direction: column;
     flex-shrink: 0;
     height: 100%;
+    min-height: 0;
+  }
+  .sb-wrap > :global(.sb) {
+    flex: 1;
+    min-height: 0;
+  }
+  .sb-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--gap-xs);
+    padding: var(--sp-2) var(--pad-x);
+    flex-shrink: 0;
+    background: var(--sb-bg);
+  }
+  .main-sheet {
+    display: contents;
   }
   .main-content {
     flex: 1;
@@ -2007,11 +2149,254 @@
     min-width: 0;
   }
   @media (min-width: 641px) {
+    .top-bar {
+      display: none !important;
+    }
+    .desk-top {
+      position: relative;
+      z-index: 40;
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      height: 32px;
+      padding: 0 var(--sp-2) 0 var(--pad-x);
+      margin-bottom: 0;
+      flex-shrink: 0;
+      background: transparent;
+      pointer-events: none;
+      container-type: inline-size;
+    }
+    .desk-actions {
+      display: flex;
+      align-items: center;
+      align-self: flex-start;
+      margin-top: 6px;
+      gap: var(--gap-xs);
+      height: 32px;
+      width: calc(var(--sb-w, 252px) - var(--pad-x) * 2);
+      min-width: fit-content;
+      flex-shrink: 0;
+      pointer-events: auto;
+    }
+    .sb-wrap {
+      padding-top: 8px;
+    }
+    .sb-nav {
+      display: flex;
+      align-items: center;
+      gap: var(--gap-xs);
+      flex-shrink: 0;
+    }
+    .desk-search {
+      display: flex;
+      align-items: center;
+      margin-left: auto;
+      flex-shrink: 0;
+    }
+    .desk-actions .logo {
+      overflow: hidden;
+      max-width: 96px;
+      opacity: 1;
+      transform: translateX(0);
+      transform-origin: left center;
+      transition:
+        max-width 380ms cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 300ms ease,
+        transform 380ms cubic-bezier(0.22, 1, 0.36, 1),
+        margin 380ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .desk-actions .logo-text {
+      display: inline-block;
+      overflow: hidden;
+      white-space: nowrap;
+      max-width: 48px;
+      opacity: 1;
+      transform: translateX(0);
+      transform-origin: left center;
+      transition:
+        max-width 360ms cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 280ms ease,
+        transform 360ms cubic-bezier(0.22, 1, 0.36, 1),
+        margin 360ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .desk-actions .logo + .hdr-sep {
+      overflow: hidden;
+      opacity: 1;
+      transition:
+        opacity 260ms ease,
+        width 340ms cubic-bezier(0.22, 1, 0.36, 1),
+        margin 340ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    :global(body.sb-narrow) .desk-actions .logo-text {
+      max-width: 0;
+      opacity: 0;
+      transform: translateX(-4px);
+      margin-left: 0;
+    }
+    :global(body.sb-narrow) .desk-actions .logo + .hdr-sep {
+      width: 0;
+      opacity: 0;
+      margin: 0 calc(-1 * var(--gap-xs)) 0 0;
+    }
+    :global(body.sb-no-logo) .desk-actions .logo {
+      max-width: 0;
+      opacity: 0;
+      transform: translateX(-6px);
+      margin: 0 calc(-1 * var(--gap-xs)) 0 0;
+      pointer-events: none;
+    }
+    .main-sheet {
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      margin: 0 var(--sp-2) var(--sp-2) 0;
+    }
+    /* Manila-folder tabs — Variant B from lod-design-guide.html */
+    .main-tabs {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: flex-end;
+      margin-left: auto;
+      gap: 0;
+      padding: 0;
+      height: 29px;
+      overflow: visible;
+      flex-shrink: 0;
+      pointer-events: auto;
+    }
+    .mtab-group {
+      display: flex;
+      align-items: flex-end;
+      gap: 0;
+      flex-shrink: 0;
+    }
+    .mtab {
+      --tab-p: 36px;
+      position: relative;
+      z-index: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 27px;
+      padding: 4px 18px 0;
+      font-family: inherit;
+      font-size: var(--fs-xs);
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      color: var(--text2);
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      transform: translateY(2px);
+      clip-path: inset(0 -4px 2px -4px);
+      transition:
+        color 260ms ease,
+        transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+        clip-path 260ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .mtab + .mtab {
+      margin-left: -10px;
+    }
+    @container (max-width: 1100px) {
+      .mtab span {
+        display: none;
+      }
+      .mtab {
+        padding: 4px 18px 0;
+      }
+      .mtab + .mtab {
+        margin-left: -6px;
+      }
+    }
+    .mtab::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background: var(--surf2);
+      border: 1px solid var(--border);
+      border-bottom: none;
+      border-radius: 6px 6px 0 0;
+      transform: perspective(var(--tab-p)) rotateX(14deg);
+      transform-origin: bottom;
+      transition:
+        background 280ms ease,
+        border-color 280ms ease,
+        box-shadow 420ms cubic-bezier(0.04, 0.92, 0.12, 1);
+    }
+    .mtab:hover:not(.on) {
+      z-index: 2;
+      color: var(--text);
+    }
+    .mtab:hover:not(.on)::before {
+      background: var(--surf3);
+      border-color: var(--border2);
+    }
+    .mtab:active:not(.on) {
+      color: var(--gold);
+      transform: translateY(3.5px);
+      clip-path: inset(0 -4px 3.5px -4px);
+      transition-duration: 50ms;
+    }
+    .mtab:active:not(.on)::before {
+      border-color: var(--gold-d);
+      transition-duration: 50ms;
+    }
+    .mtab.on {
+      z-index: 5;
+      height: 30px;
+      padding-top: 8px;
+      padding-bottom: 1px;
+      margin-bottom: -1px;
+      transform: translateY(0);
+      clip-path: none;
+      color: var(--gold);
+      background: linear-gradient(var(--bg), var(--bg)) 1px 100% / calc(100% - 2px) 2px no-repeat;
+    }
+    .mtab.on::before {
+      inset: 0 0 1px 0;
+      background: var(--bg);
+      background-clip: padding-box;
+      border-color: var(--border2);
+      border-top-color: transparent;
+      border-bottom: none;
+      transition: none;
+    }
+    .mtab.on::after {
+      content: '';
+      position: absolute;
+      inset: 0 0 1px 0;
+      z-index: -1;
+      pointer-events: none;
+      border: 1px solid var(--gold);
+      border-top-width: 2px;
+      border-bottom: none;
+      border-radius: 6px 6px 0 0;
+      transform: perspective(var(--tab-p)) rotateX(14deg);
+      transform-origin: bottom;
+      clip-path: inset(0 0 calc(100% - 4.5px) 0 round 0 0 1.5px 1.5px);
+    }
     .main-content {
       background: var(--bg);
+      background-clip: padding-box;
       border: 1px solid var(--border2);
-      border-radius: var(--r-lg);
-      margin: 0 var(--sp-2) var(--sp-2) var(--sp-2);
+      border-radius: var(--r-lg) 0 var(--r-lg) var(--r-lg);
+      margin: 0;
+      transition: border-color 140ms ease;
+    }
+    :global(body.resizing-folder) {
+      cursor: col-resize !important;
+      user-select: none;
+    }
+    :global(body.resizing-folder) .main-content {
+      border-left-color: var(--gold);
     }
     .app {
       background: var(--sb-bg);

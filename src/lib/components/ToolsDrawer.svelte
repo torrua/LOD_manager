@@ -30,6 +30,50 @@
   import type { TranslationKey } from '../i18n/index.svelte';
   import type { ImportResult } from '../../types';
 
+  // ── Summary flash on data change (design guide: flashSaved) ──────────────
+  let summaryFlash = $state(false);
+  let lastSummarySig = '';
+
+  function triggerSummaryFlash() {
+    summaryFlash = false;
+    requestAnimationFrame(() => {
+      summaryFlash = true;
+    });
+  }
+
+  const summarySig = $derived(
+    app.dbOpen
+      ? JSON.stringify([
+          app.dbPath,
+          app.wordCount,
+          app.dbStats?.word_count,
+          app.dbStats?.definition_count,
+          app.dbStats?.event_count,
+          app.dbStats?.type_count,
+          app.dbStats?.author_count,
+          app.dbStats?.affix_count,
+          app.dbStats?.spelling_count,
+          app.dbStats?.settings,
+        ])
+      : ''
+  );
+
+  $effect(() => {
+    const sig = summarySig;
+    if (!sig) {
+      lastSummarySig = '';
+      return;
+    }
+    if (!lastSummarySig) {
+      lastSummarySig = sig;
+      return;
+    }
+    if (sig !== lastSummarySig) {
+      lastSummarySig = sig;
+      triggerSummaryFlash();
+    }
+  });
+
   // ── App version ───────────────────────────────────────────────────────────
   let appVersion = $state('…');
   getAppVersion()
@@ -412,40 +456,47 @@
     // Swipe down ≥80px in <400ms → close
     if (dt < 400 && dy > 80) app.toolsOpen = false;
   }
+  const { embedded = false }: { embedded?: boolean } = $props();
+
   const toolsTabs = isTauri
     ? (['settings', 'database', 'import', 'export'] as const)
     : (['settings', 'database', 'export'] as const);
 </script>
 
-<button
-  class="td-backdrop"
-  onclick={() => (app.toolsOpen = false)}
-  aria-label={t('tools.closeAria')}
-></button>
+{#if !embedded}
+  <button
+    class="td-backdrop"
+    onclick={() => (app.toolsOpen = false)}
+    aria-label={t('tools.closeAria')}
+  ></button>
+{/if}
 
 <div
   class="td"
+  class:td-embedded={embedded}
   ontouchstart={tdTouchStart}
   ontouchend={tdTouchEnd}
-  role="dialog"
+  role={embedded ? 'region' : 'dialog'}
   aria-label={t('tools.title')}
   tabindex="-1"
 >
-  <nav class="td-tabs">
-    {#each toolsTabs as tab}
-      <button class="td-tab" class:on={app.toolsTab === tab} onclick={() => (app.toolsTab = tab)}>
-        {t(`tools.tab.${tab}` as TranslationKey)}
+  {#if !embedded}
+    <nav class="td-tabs">
+      {#each toolsTabs as tab}
+        <button class="td-tab" class:on={app.toolsTab === tab} onclick={() => (app.toolsTab = tab)}>
+          {t(`tools.tab.${tab}` as TranslationKey)}
+        </button>
+      {/each}
+      <button
+        class="td-tab td-tab-close"
+        onclick={() => (app.toolsOpen = false)}
+        aria-label={t('app.close')}
+        title={t('app.close')}
+      >
+        <Icon name="close" size={11} />
       </button>
-    {/each}
-    <button
-      class="td-tab td-tab-close"
-      onclick={() => (app.toolsOpen = false)}
-      aria-label={t('app.close')}
-      title={t('app.close')}
-    >
-      <Icon name="close" size={11} />
-    </button>
-  </nav>
+    </nav>
+  {/if}
 
   <div class="td-body-wrap">
     <div class="td-body">
@@ -455,56 +506,70 @@
           {#if app.toolsTab === 'database'}
             {@const usingApi = !isTauri || app.remoteApi}
             {#if isTauri}
-              <div class="sg-title src-head" style="font-size:var(--fs-sm);margin-bottom:.45rem">
-                {#if app.dbOpen && !usingApi}
-                  <span class="db-led" aria-hidden="true"></span>
-                {/if}
-                {t('tools.db.localDb')}
-              </div>
-              {#if app.currentPlatform === 'android'}
-                {#if !app.dbOpen}
-                  <p class="td-hint">{t('app.dbLoading')}</p>
-                {/if}
-              {:else}
-                <div class="td-acts">
-                  <button class="btn btn-au btn-sm btn-keycap" onclick={handleSwitch}>
-                    <Icon name="database" size={15} />
-                    {app.dbOpen && !usingApi ? t('tools.db.switchDb') : t('tools.db.openDb')}
-                  </button>
-                  <button class="btn btn-g btn-sm btn-keycap" onclick={handleNew}>
-                    <Icon name="plus" size={15} />
-                    {t('tools.db.newDb')}
-                  </button>
+              <div class="settings-group">
+                <div class="sg-title src-head">
                   {#if app.dbOpen && !usingApi}
-                    <button class="btn btn-r btn-sm btn-keycap" onclick={closeDb}>
-                      <Icon name="close" size={15} />
-                      {t('tools.db.close')}
-                    </button>
+                    <span class="db-led" aria-hidden="true"></span>
                   {/if}
+                  {t('tools.db.localDb')}
                 </div>
-              {/if}
-              {#if app.dbOpen && !usingApi}
-                <div class="db-sub">
-                  <div class="sg-sub-title">
-                    {t('tools.db.maintenance')}
-                  </div>
-                  <div style="display:flex;flex-wrap:wrap;gap:.35rem">
-                    <button class="btn btn-sm btn-keycap" onclick={() => rebuildFts()}>
-                      {t('tools.db.rebuildFts')}
+                {#if app.currentPlatform === 'android'}
+                  {#if !app.dbOpen}
+                    <p class="td-hint">{t('app.dbLoading')}</p>
+                  {/if}
+                {:else}
+                  <div class="td-acts">
+                    <button class="btn btn-au btn-sm btn-keycap" onclick={handleSwitch}>
+                      <Icon name="database" size={15} />
+                      {app.dbOpen && !usingApi ? t('tools.db.switchDb') : t('tools.db.openDb')}
                     </button>
-                    <button class="btn btn-sm btn-keycap" onclick={() => compactDb()}>
-                      {t('tools.db.compactDb')}
+                    <button class="btn btn-g btn-sm btn-keycap" onclick={handleNew}>
+                      <Icon name="plus" size={15} />
+                      {t('tools.db.newDb')}
                     </button>
+                    {#if app.dbOpen && !usingApi}
+                      <button class="btn btn-r btn-sm btn-keycap" onclick={closeDb}>
+                        <Icon name="close" size={15} />
+                        {t('tools.db.close')}
+                      </button>
+                    {/if}
                   </div>
-                  <p class="td-hint" style="margin-top:.35rem">
-                    {t('tools.db.maintenanceHint')}
-                  </p>
-                </div>
-              {/if}
+                {/if}
+                {#if app.dbOpen && !usingApi}
+                  <div class="db-sub">
+                    <div class="sg-title">
+                      {t('tools.db.maintenance')}
+                    </div>
+                    <div style="display:flex;flex-wrap:wrap;gap:.35rem">
+                      <button
+                        class="btn btn-sm btn-keycap"
+                        onclick={async () => {
+                          await rebuildFts();
+                          triggerSummaryFlash();
+                        }}
+                      >
+                        {t('tools.db.rebuildFts')}
+                      </button>
+                      <button
+                        class="btn btn-sm btn-keycap"
+                        onclick={async () => {
+                          await compactDb();
+                          triggerSummaryFlash();
+                        }}
+                      >
+                        {t('tools.db.compactDb')}
+                      </button>
+                    </div>
+                    <p class="td-hint" style="margin-top:.35rem">
+                      {t('tools.db.maintenanceHint')}
+                    </p>
+                  </div>
+                {/if}
+              </div>
             {/if}
 
-            <div class:src-sec={isTauri}>
-              <div class="sg-title src-head" style="font-size:var(--fs-sm);margin-bottom:.4rem">
+            <div class="settings-group">
+              <div class="sg-title src-head">
                 {#if app.dbOpen && usingApi}
                   <span class="db-led is-api" aria-hidden="true"></span>
                 {/if}
@@ -542,11 +607,15 @@
             </div>
 
             {#if app.dbOpen}
-              <div class="src-sec">
-                <div class="sg-title" style="font-size:var(--fs-sm);margin-bottom:.5rem">
+              <div>
+                <div class="sg-title">
                   {t('tools.db.summary')}
                 </div>
-                <div class="db-stat-grid">
+                <div
+                  class="db-stat-grid"
+                  class:is-flashing={summaryFlash}
+                  onanimationend={() => (summaryFlash = false)}
+                >
                   <div class="ds-row">
                     <span class="dsl">{usingApi ? t('tools.db.server') : t('tools.db.file')}</span>
                     <span class="dsv dsv-file" title={app.dbPath}>
@@ -624,12 +693,12 @@
             <!-- ── IMPORT ── -->
           {:else if app.toolsTab === 'import'}
             {#if !app.dbOpen}
-              <p class="td-hint td-warn" style="margin-bottom:.6rem">
+              <p class="td-hint td-warn">
                 {t('tools.imp.openDbFirst')}
               </p>
             {/if}
 
-            <div class="github-section">
+            <div class="settings-group github-section">
               <div class="github-input-group">
                 <input
                   type="url"
@@ -659,7 +728,7 @@
                 <p class="td-hint">{t('tools.imp.androidHint')}</p>
               {/if}
             {:else}
-              <div class="github-section">
+              <div class="settings-group github-section">
                 <div class="github-input-group">
                   <input
                     type="text"
@@ -681,50 +750,52 @@
             {/if}
 
             {#if impPaths.length > 0}
-              <div class="file-zone has">
-                {#each impPaths as p, idx}
-                  <div class="file-row">
-                    <span class="f-name">{bn(p)}</span>
-                    <div class="fi-middle">
-                      {#if impEditingIdx === idx}
-                        <input
-                          type="text"
-                          class="fi-input"
-                          value={impNames[idx]?.replace(/\.txt$/, '') || ''}
-                          onchange={(e) => {
-                            const target = e.target as HTMLInputElement;
-                            if (target) {
-                              updateName(idx, target.value);
-                            }
-                          }}
-                          onblur={() => (impEditingIdx = null)}
-                        />
-                      {:else}
-                        <button
-                          class="fi-name-btn"
-                          onclick={() => (impEditingIdx = idx)}
-                          title={t('tools.imp.editFilenameTitle')}
-                        >
-                          {impNames[idx] || 'unnamed.txt'}
-                        </button>
-                      {/if}
+              <div class="settings-group">
+                <div class="file-zone has">
+                  {#each impPaths as p, idx}
+                    <div class="file-row">
+                      <span class="f-name">{bn(p)}</span>
+                      <div class="fi-middle">
+                        {#if impEditingIdx === idx}
+                          <input
+                            type="text"
+                            class="fi-input"
+                            value={impNames[idx]?.replace(/\.txt$/, '') || ''}
+                            onchange={(e) => {
+                              const target = e.target as HTMLInputElement;
+                              if (target) {
+                                updateName(idx, target.value);
+                              }
+                            }}
+                            onblur={() => (impEditingIdx = null)}
+                          />
+                        {:else}
+                          <button
+                            class="fi-name-btn"
+                            onclick={() => (impEditingIdx = idx)}
+                            title={t('tools.imp.editFilenameTitle')}
+                          >
+                            {impNames[idx] || 'unnamed.txt'}
+                          </button>
+                        {/if}
+                      </div>
+                      <button class="btn btn-ic btn-sm btn-ghost btn-r" onclick={() => rmImp(p)}>
+                        <Icon name="close" size={16} />
+                      </button>
                     </div>
-                    <button class="btn btn-ic btn-sm btn-ghost btn-r" onclick={() => rmImp(p)}>
-                      <Icon name="close" size={16} />
-                    </button>
-                  </div>
-                {/each}
+                  {/each}
+                </div>
+                <button
+                  class="btn btn-g btn-keycap"
+                  style="margin-top:.5rem;width:100%"
+                  onclick={runImport}
+                  disabled={impRunning || convRunning || !app.dbOpen}
+                >
+                  {impRunning || convRunning
+                    ? t('tools.imp.importing')
+                    : `${t('tools.imp.addToDb')} (${impPaths.length})`}
+                </button>
               </div>
-              <button
-                class="btn btn-g btn-keycap"
-                style="margin-top:.5rem;width:100%"
-                onclick={runImport}
-                disabled={impRunning || convRunning || !app.dbOpen}
-              >
-                {impRunning || convRunning
-                  ? t('tools.imp.importing')
-                  : `${t('tools.imp.addToDb')} (${impPaths.length})`}
-              </button>
             {/if}
 
             {#if impResult}
@@ -756,57 +827,58 @@
 
             <!-- ── EXPORT ── -->
           {:else if app.toolsTab === 'export'}
-            <p class="td-hint">{t('tools.exp.hint')}</p>
-            <!-- issue #4: direction selector -->
-            <div class="fg" style="margin-bottom:.55rem">
-              <p class="td-field-label" id="dir-label">{t('tools.exp.direction')}</p>
-              <div class="dir-row" role="group" aria-labelledby="dir-label">
-                <button
-                  class="dir-btn btn-keycap"
-                  class:btn-active={expDir === 'le'}
-                  onclick={() => (expDir = 'le')}
-                >
-                  {t('tools.exp.dirLE')}
-                </button>
-                <button
-                  class="dir-btn btn-keycap"
-                  class:btn-active={expDir === 'el'}
-                  onclick={() => (expDir = 'el')}
-                >
-                  {t('tools.exp.dirEL')}
-                </button>
+            <div class="settings-group">
+              <p class="td-hint" style="margin-bottom:.6rem">{t('tools.exp.hint')}</p>
+              <!-- issue #4: direction selector -->
+              <div class="fg" style="margin-bottom:.55rem">
+                <p class="td-field-label" id="dir-label">{t('tools.exp.direction')}</p>
+                <div class="dir-row" role="group" aria-labelledby="dir-label">
+                  <button
+                    class="dir-btn btn-keycap"
+                    class:btn-active={expDir === 'le'}
+                    onclick={() => (expDir = 'le')}
+                  >
+                    {t('tools.exp.dirLE')}
+                  </button>
+                  <button
+                    class="dir-btn btn-keycap"
+                    class:btn-active={expDir === 'el'}
+                    onclick={() => (expDir = 'el')}
+                  >
+                    {t('tools.exp.dirEL')}
+                  </button>
+                </div>
               </div>
+              <div class="fg" style="margin-bottom:.65rem">
+                <label for="td-exp-event">
+                  {t('tools.exp.filterByEvent')}
+                  <span style="opacity:.5">{t('tools.exp.optional')}</span>
+                </label>
+                <CustomSelect
+                  id="td-exp-event"
+                  value={expEvent}
+                  options={[
+                    { value: '', label: t('tools.exp.allWords') },
+                    ...app.events.map((ev) => ({ value: ev.name, label: ev.name })),
+                  ]}
+                  ariaLabel={t('tools.exp.filterByEvent')}
+                  onChange={(v) => (expEvent = v)}
+                />
+              </div>
+              <button
+                class="btn btn-au btn-keycap"
+                onclick={runExport}
+                disabled={expRunning || !app.dbOpen}
+              >
+                {expRunning ? t('tools.exp.generating') : t('tools.exp.exportBtn')}
+              </button>
+              {#if !app.dbOpen}
+                <p class="td-hint td-warn" style="margin-top:.4rem">{t('tools.imp.openDbFirst')}</p>
+              {/if}
             </div>
-            <div class="fg" style="margin-bottom:.65rem">
-              <label for="td-exp-event">
-                {t('tools.exp.filterByEvent')}
-                <span style="opacity:.5">{t('tools.exp.optional')}</span>
-              </label>
-              <CustomSelect
-                id="td-exp-event"
-                value={expEvent}
-                options={[
-                  { value: '', label: t('tools.exp.allWords') },
-                  ...app.events.map((ev) => ({ value: ev.name, label: ev.name })),
-                ]}
-                ariaLabel={t('tools.exp.filterByEvent')}
-                onChange={(v) => (expEvent = v)}
-              />
-            </div>
-            <button
-              class="btn btn-au btn-keycap"
-              onclick={runExport}
-              disabled={expRunning || !app.dbOpen}
-            >
-              {expRunning ? t('tools.exp.generating') : t('tools.exp.exportBtn')}
-            </button>
-            {#if !app.dbOpen}
-              <p class="td-hint td-warn" style="margin-top:.4rem">{t('tools.imp.openDbFirst')}</p>
-            {/if}
 
             <!-- ── SETTINGS ── -->
           {:else if app.toolsTab === 'settings'}
-            <!-- Interface Language -->
             <div class="settings-group">
               <div class="sg-title">{t('tools.set.languageTitle')}</div>
               <div class="dir-row" role="group" aria-label={t('tools.set.languageLabel')}>
@@ -954,17 +1026,19 @@
             <!-- Meta field visibility -->
             <div class="settings-group">
               <div class="sg-title">{t('tools.set.visibleMeta')}</div>
-              {#each META_OPTS as opt}
-                <label class="ck-row">
-                  <input
-                    type="checkbox"
-                    class="ck"
-                    checked={app.prefs.visibleMeta.includes(opt.key)}
-                    onchange={() => toggleMetaField(opt.key)}
-                  />
-                  {t(opt.labelKey)}
-                </label>
-              {/each}
+              <div class="ck-grid">
+                {#each META_OPTS as opt}
+                  <label class="ck-row">
+                    <input
+                      type="checkbox"
+                      class="ck"
+                      checked={app.prefs.visibleMeta.includes(opt.key)}
+                      onchange={() => toggleMetaField(opt.key)}
+                    />
+                    {t(opt.labelKey)}
+                  </label>
+                {/each}
+              </div>
               {#if app.prefs.visibleMeta.length === 0}
                 <p class="td-hint td-warn" style="margin-top:.3rem">
                   {t('tools.set.noMetaSelected')}
@@ -975,44 +1049,47 @@
             <!-- Default expanded sections in word detail -->
             <div class="settings-group">
               <div class="sg-title">{t('tools.set.expandedSections')}</div>
-              <label class="ck-row">
-                <input
-                  type="checkbox"
-                  class="ck"
-                  checked={app.prefs.defOpenDefs}
-                  onchange={(e) => setPref('defOpenDefs', (e.target as HTMLInputElement).checked)}
-                />
-                {t('word.definitions')}
-              </label>
-              <label class="ck-row">
-                <input
-                  type="checkbox"
-                  class="ck"
-                  checked={app.prefs.defOpenUsedIn}
-                  onchange={(e) => setPref('defOpenUsedIn', (e.target as HTMLInputElement).checked)}
-                />
-                {t('word.usedIn')}
-              </label>
-              <label class="ck-row">
-                <input
-                  type="checkbox"
-                  class="ck"
-                  checked={app.prefs.defOpenParents}
-                  onchange={(e) =>
-                    setPref('defOpenParents', (e.target as HTMLInputElement).checked)}
-                />
-                {t('word.parents')}
-              </label>
-              <label class="ck-row">
-                <input
-                  type="checkbox"
-                  class="ck"
-                  checked={app.prefs.defOpenChildren}
-                  onchange={(e) =>
-                    setPref('defOpenChildren', (e.target as HTMLInputElement).checked)}
-                />
-                {t('word.children')}
-              </label>
+              <div class="ck-grid">
+                <label class="ck-row">
+                  <input
+                    type="checkbox"
+                    class="ck"
+                    checked={app.prefs.defOpenDefs}
+                    onchange={(e) => setPref('defOpenDefs', (e.target as HTMLInputElement).checked)}
+                  />
+                  {t('word.definitions')}
+                </label>
+                <label class="ck-row">
+                  <input
+                    type="checkbox"
+                    class="ck"
+                    checked={app.prefs.defOpenUsedIn}
+                    onchange={(e) =>
+                      setPref('defOpenUsedIn', (e.target as HTMLInputElement).checked)}
+                  />
+                  {t('word.usedIn')}
+                </label>
+                <label class="ck-row">
+                  <input
+                    type="checkbox"
+                    class="ck"
+                    checked={app.prefs.defOpenParents}
+                    onchange={(e) =>
+                      setPref('defOpenParents', (e.target as HTMLInputElement).checked)}
+                  />
+                  {t('word.parents')}
+                </label>
+                <label class="ck-row">
+                  <input
+                    type="checkbox"
+                    class="ck"
+                    checked={app.prefs.defOpenChildren}
+                    onchange={(e) =>
+                      setPref('defOpenChildren', (e.target as HTMLInputElement).checked)}
+                  />
+                  {t('word.children')}
+                </label>
+              </div>
             </div>
 
             <!-- Behavior -->
@@ -1108,9 +1185,8 @@
               </div>
             </div>
 
-            <!-- App version -->
             <div class="settings-group version-group">
-              <span class="version-label">LOD Manager v{appVersion}</span>
+              <span class="sg-title version-label">LOD Manager v{appVersion}</span>
               <div class="version-acts">
                 {#if isTauri && app.currentPlatform !== 'android' && app.currentPlatform !== 'ios'}
                   {#if app.updateAvailable}
@@ -1310,6 +1386,44 @@
     flex-direction: column;
     animation: td-in 180ms cubic-bezier(0.2, 0, 0, 1);
     overflow: visible;
+  }
+  .td.td-embedded {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    z-index: auto;
+    animation: none;
+  }
+  .td.td-embedded .td-body-wrap {
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+  }
+  .td.td-embedded .td-body-wrap::before {
+    display: none;
+  }
+  .td.td-embedded .td-body {
+    max-width: none;
+    padding: 0;
+    background: transparent;
+    container-type: inline-size;
+  }
+  @container (min-width: 780px) {
+    .td.td-embedded .td-pane {
+      display: block;
+      columns: 2;
+      column-gap: 1.25rem;
+    }
+    .td.td-embedded .td-pane > * {
+      break-inside: avoid;
+      margin-bottom: 1rem;
+    }
+    .td.td-embedded .td-pane > .td-hint {
+      column-span: all;
+    }
   }
   @keyframes td-in {
     from {
@@ -1588,22 +1702,8 @@
     align-items: center;
     gap: 0.45rem;
   }
-  .src-sec {
-    border-top: 1px solid var(--border);
-    padding-top: 0.9rem;
-    margin-top: 1rem;
-  }
   .db-sub {
     margin-top: 0.75rem;
-    margin-left: 0.25rem;
-    padding-left: 0.7rem;
-    border-left: 2px solid var(--border);
-  }
-  .sg-sub-title {
-    font-size: var(--fs-xs);
-    font-weight: 600;
-    color: var(--text2);
-    margin-bottom: 0.4rem;
   }
   .db-led.is-api {
     background: var(--teal);
@@ -1621,6 +1721,19 @@
     padding: 0.7rem 0.85rem;
     margin-bottom: 0.45rem;
     font-variant-numeric: tabular-nums;
+  }
+  .db-stat-grid.is-flashing {
+    animation: db-summary-flash 900ms cubic-bezier(0.04, 0.92, 0.12, 1);
+  }
+  @keyframes db-summary-flash {
+    0% {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--gold) 28%, transparent);
+    }
+    100% {
+      border-color: var(--border);
+      box-shadow: none;
+    }
   }
   .db-stat-grid::before {
     content: '';
@@ -1810,6 +1923,17 @@
     letter-spacing: 0.08em;
     margin-bottom: 0.42rem;
   }
+  .ck-grid {
+    display: flex;
+    flex-direction: column;
+  }
+  @media (min-width: 641px) {
+    .ck-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 1rem;
+    }
+  }
   .ck-row {
     display: flex;
     align-items: center;
@@ -1841,11 +1965,7 @@
 
   /* GitHub section */
   .github-section {
-    margin-bottom: 0.8rem;
-    padding: 0.6rem 0.7rem;
-    background: var(--surf2);
-    border: 1px solid var(--border);
-    border-radius: 6px;
+    margin-bottom: 0;
   }
 
   .github-input-group {
@@ -1931,21 +2051,19 @@
   }
 
   .version-group {
-    border-top: 1px solid var(--border);
-    padding-top: 0.6rem;
-    margin-top: 0.4rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
   }
   .version-acts {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    justify-content: center;
     gap: 0.35rem;
-    margin-top: 0.45rem;
+    margin-top: 0.2rem;
   }
   .version-label {
-    font-size: var(--fs-label);
-    color: var(--text3);
-    letter-spacing: 0.04em;
     text-align: center;
     display: block;
     width: 100%;
