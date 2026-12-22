@@ -60,7 +60,6 @@
 
   // ── Virtual scroll & Calendar Reticle ─────────────────────────────────────
   const rowH = 36;
-  const RETICLE_TOP = 4;
   let listEl = $state<HTMLElement | undefined>(undefined);
   let scrollTop = $state(0),
     clientH = $state(600),
@@ -74,7 +73,7 @@
   );
   const topPad = $derived(vStart * rowH);
   const botPad = $derived(Math.max(0, ((app.filteredWords?.length ?? 0) - vEnd) * rowH));
-  const tailPad = $derived(showReticle ? Math.max(0, clientH - RETICLE_TOP - rowH) : 0);
+  const tailPad = $derived(showReticle ? Math.max(0, clientH - rowH) : 0);
 
   let reticleIdx = $state(0);
   let isScrolling = $state(false);
@@ -1061,6 +1060,7 @@
     position: relative;
     z-index: 1;
     flex: 1;
+    margin-top: 4px;
     overflow-y: auto;
     scrollbar-gutter: stable;
     display: flex;
@@ -1091,10 +1091,6 @@
     flex: 1;
     display: flex;
     flex-direction: column;
-  }
-  .sb-list--reticle .sb-list-inner,
-  .sb-list-inner {
-    padding-top: 4px;
   }
   .sb-list-inner .empty {
     padding-top: calc(var(--kc-h) + 1.75rem);
@@ -1291,7 +1287,7 @@
   .ev-reticle-bg,
   .ev-reticle {
     position: absolute;
-    top: 4px;
+    top: 0;
     left: var(--pad-x);
     right: var(--pad-x);
     pointer-events: none;
@@ -1477,8 +1473,8 @@
       padding: 0;
     }
     .sb.mob-collapsed .sb-list.sb-list--reticle {
-      height: calc(var(--mob-row-h, 44px) + 8px);
-      max-height: calc(var(--mob-row-h, 44px) + 8px);
+      height: calc(var(--mob-row-h, 44px) + 4px);
+      max-height: calc(var(--mob-row-h, 44px) + 4px);
       overflow-y: hidden;
     }
     .sb.mob-collapsed .sb-list--reticle .si:not(.in-reticle) {
