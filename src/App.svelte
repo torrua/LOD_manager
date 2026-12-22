@@ -387,8 +387,12 @@
       const currentY = 'touches' in e2 ? e2.touches[0]?.clientY || 0 : e2.clientY;
       const deltaY = currentY - startY;
       const workspaceHeight = document.querySelector('.workspace')?.clientHeight || 400;
+      const sbFilterH =
+        document.querySelector<HTMLElement>('.sb-wrap .sb-filter')?.offsetHeight ?? 0;
+      const minPx = sbFilterH > 0 ? sbFilterH + 44 : 44;
+      const minHeightPct = (minPx / workspaceHeight) * 100;
       const newHeight = startHeight + (deltaY / workspaceHeight) * 100;
-      mobileSplitHeight = Math.max(20, Math.min(70, newHeight)); // 20% to 70%
+      mobileSplitHeight = Math.max(minHeightPct, Math.min(70, newHeight));
     };
 
     const end = () => {
@@ -2394,7 +2398,7 @@
     /* Split-pane for words/events tabs */
     .sb-wrap {
       flex-shrink: 0;
-      min-height: 170px;
+      min-height: 44px;
       max-height: 70%;
       width: 100%;
       transition: none; /* Disable transition for smooth resize */
