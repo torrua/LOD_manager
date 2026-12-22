@@ -480,11 +480,12 @@ function filterWordsList(qRaw: string, tf: string): WordListItem[] {
   let ws = app.words;
   if (q) {
     if (q.includes('*') || q.includes('?')) {
+      const endAnchor = q.includes('*') ? '$' : '';
       const pat = new RegExp(
         `^${q
           .replace(/[.+^${}()|[\]\\]/g, '\\$&')
           .replace(/\*/g, '.*')
-          .replace(/\?/g, '.')}$`,
+          .replace(/\?/g, '.')}${endAnchor}`,
         'i'
       );
       ws = ws.filter((w) => pat.test(w.name));

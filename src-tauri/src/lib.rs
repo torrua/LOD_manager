@@ -2118,4 +2118,70 @@ mod tests {
         assert!(all_html.contains("apple EN"));
         assert!(all_html.contains("яблоко RU"));
     }
+
+    #[test]
+    fn test_list_words_wildcard_prefix_for_question_mark() {
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        db::init_schema(&conn).unwrap();
+        let _ = db::save_type(
+            &conn,
+            None,
+            &models::SaveType {
+                name: "C-Prim".into(),
+                type_x: Some("Primitive".into()),
+                group_: Some("Prim".into()),
+                parentable: Some(true),
+                description: None,
+            },
+        )
+        .unwrap();
+        for name in ["purda", "purd", "puda", "mela"] {
+            let _ = db::save_word(
+                &conn,
+                None,
+                &models::SaveWord {
+                    name: name.into(),
+                    type_name: Some("C-Prim".into()),
+                    source: None,
+                    year: None,
+                    rank: None,
+                    match_: None,
+                    origin: None,
+                    origin_x: None,
+                    notes: None,
+                    event_start: None,
+                    event_end: None,
+                    affixes: vec![],
+                    spellings: vec![],
+                    id_old: None,
+                    event_start_id: None,
+                    event_end_id: None,
+                },
+            )
+            .unwrap();
+        }
+
+        // '?' without '*' matches as a prefix (pu?d -> purd, purda)
+        let q_prefix: Vec<String> = db::list_words(&conn, "pu?d", "", None)
+            .unwrap()
+            .into_iter()
+            .map(|w| w.name)
+            .collect();
+        assert_eq!(q_prefix, vec!["purd", "purda"]);
+
+        // '*' enforces exact glob matching (p*d -> only purd, *da -> puda & purda)
+        let star_exact: Vec<String> = db::list_words(&conn, "p*d", "", None)
+            .unwrap()
+            .into_iter()
+            .map(|w| w.name)
+            .collect();
+        assert_eq!(star_exact, vec!["purd"]);
+
+        let star_suffix: Vec<String> = db::list_words(&conn, "*da", "", None)
+            .unwrap()
+            .into_iter()
+            .map(|w| w.name)
+            .collect();
+        assert_eq!(star_suffix, vec!["puda", "purda"]);
+    }
 }

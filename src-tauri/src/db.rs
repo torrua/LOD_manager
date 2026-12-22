@@ -503,8 +503,10 @@ pub fn list_words(
     type_filter: &str,
     event_id: Option<i64>,
 ) -> rusqlite::Result<Vec<WordListItem>> {
-    let pattern = if q.contains('*') || q.contains('?') {
+    let pattern = if q.contains('*') {
         q.to_lowercase().replace('*', "%").replace('?', "_")
+    } else if q.contains('?') {
+        format!("{}%", q.to_lowercase().replace('?', "_"))
     } else if q.is_empty() {
         "%".to_string()
     } else {
