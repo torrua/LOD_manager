@@ -491,7 +491,15 @@ export class HttpAdapter implements DataAdapter {
 
   async checkAdminStatus(): Promise<boolean> {
     if (typeof window === 'undefined') return false;
-    return Boolean(window.Telegram?.WebApp?.initData || getApiToken());
+    if (!window.Telegram?.WebApp?.initData && !getApiToken()) {
+      return false;
+    }
+    try {
+      await this.request('/api/v2/changes?limit=1');
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   async saveEvent(id: number | null, data: object): Promise<EventItem> {
