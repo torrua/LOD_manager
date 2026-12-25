@@ -33,6 +33,7 @@ Manual anomaly log: `scripts/translation/en_anomalies_manual.md`.
 5. **Do NOT put extra `«...»` around helper verbs in explanations** (e.g. `«оркестровка», действие от глагола оркестровать.`, NOT `«оркестровать»`). Everything inside `«...»` is indexed into `def_kw_fts`.
 6. **Keep `--` as-is** when used as a headword placeholder (~48 cases). Do not invent a new marker.
 7. **No `@` character** in text or keys (breaks `@`-delimited `.txt` fallback).
+8. **Common-sense / anti-calque filter (mandatory)**: read every Russian definition out loud as a native speaker before accepting it. Never produce tautologies or mechanical calques (e.g. `торговля ... торговли`, `событие ведения банка`, `действие от глагола управлять машиной`). Replace English templates with idiomatic Russian equivalents (`банковская операция`, `торговая сделка`, `отклонение просьбы`, `способность впитывать`).
 
 ## Canonical Russian Templates
 
