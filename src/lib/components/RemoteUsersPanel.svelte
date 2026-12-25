@@ -198,7 +198,7 @@
         <input
           id="ru-display-name"
           type="text"
-          class="conv-dir-input ru-input"
+          class="ru-input"
           bind:value={nameInput}
         />
         <button
@@ -231,13 +231,13 @@
         <div class="ru-create">
           <input
             type="text"
-            class="conv-dir-input ru-input"
+            class="ru-input"
             placeholder={t('users.usernamePh')}
             bind:value={newUsername}
           />
           <input
             type="text"
-            class="conv-dir-input ru-input"
+            class="ru-input"
             placeholder={t('users.displayNamePh')}
             bind:value={newDisplayName}
           />
@@ -311,7 +311,7 @@
                     <div class="ru-row">
                       <input
                         type="text"
-                        class="conv-dir-input ru-input"
+                        class="ru-input"
                         placeholder={t('users.tokenLabelPh')}
                         bind:value={tokenLabel}
                       />
@@ -375,6 +375,33 @@
 {/if}
 
 <style>
+  .db-sub {
+    margin-top: 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .sg-title {
+    font-size: var(--fs-label);
+    font-weight: 700;
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 0.42rem;
+  }
+
+  .sg-label {
+    font-size: var(--fs-xs);
+    color: var(--text2);
+    display: block;
+  }
+
+  .td-hint {
+    font-size: var(--fs-xs);
+    color: var(--text3);
+    line-height: 1.5;
+  }
+
   .ru-wrap {
     display: flex;
     flex-direction: column;
@@ -390,30 +417,32 @@
 
   .ru-username {
     font-family: var(--font-mono);
-    font-size: 0.78rem;
-    color: var(--fg2);
+    font-size: var(--fs-base);
+    color: var(--text2);
   }
 
   .ru-role-badge,
   .ru-off-badge {
     font-family: var(--font-mono);
-    font-size: 0.68rem;
+    font-size: var(--fs-xs);
     padding: 0.1rem 0.4rem;
     border-radius: var(--r-sm);
-    border: 1px solid var(--border);
-    color: var(--fg2);
-    background: var(--bg2);
+    border: 1px solid var(--border2);
+    color: var(--text2);
+    background: var(--surf2);
   }
 
   .ru-role-badge.is-admin {
-    color: var(--au);
-    border-color: var(--au);
+    color: var(--gold);
+    border-color: var(--gold-d);
+    background: var(--gold-g);
   }
 
   .ru-off-badge {
     margin-left: 0.35rem;
     color: var(--red);
-    border-color: var(--red);
+    border-color: var(--red-d);
+    background: var(--red-g);
   }
 
   .ru-row {
@@ -425,6 +454,31 @@
   .ru-input {
     flex: 1;
     min-width: 0;
+    padding: 0.3rem 0.5rem;
+    font-size: var(--fs-sm);
+    background: var(--inp-bg);
+    border: 1px solid var(--inp-border);
+    border-radius: var(--r-md);
+    color: var(--text);
+    font-family: var(--font-mono);
+    transition:
+      border-color var(--tr-fast),
+      box-shadow var(--tr-fast);
+  }
+
+  .ru-input::placeholder {
+    color: var(--text3);
+  }
+
+  .ru-input:focus {
+    outline: none;
+    border-color: var(--gold);
+    box-shadow: 0 0 0 2px var(--gold-g);
+  }
+
+  .ru-input:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
   }
 
   .ru-admin {
@@ -475,7 +529,7 @@
     padding: 0.4rem 0.5rem;
     border: 1px solid var(--border);
     border-radius: var(--r-sm);
-    background: var(--bg1);
+    background: var(--surf);
   }
 
   .ru-item-top {
@@ -498,14 +552,14 @@
   }
 
   .ru-item-name {
-    font-size: 0.8rem;
-    color: var(--fg);
+    font-size: var(--fs-md);
+    color: var(--text);
   }
 
   .ru-item-sub {
     font-family: var(--font-mono);
-    font-size: 0.7rem;
-    color: var(--fg2);
+    font-size: var(--fs-xs);
+    color: var(--text2);
   }
 
   .ru-item-acts {
@@ -525,9 +579,9 @@
 
   .ru-token-once {
     padding: 0.4rem;
-    border: 1px solid var(--au);
+    border: 1px solid var(--gold-d);
     border-radius: var(--r-sm);
-    background: var(--bg2);
+    background: var(--surf2);
     display: flex;
     flex-direction: column;
     gap: 0.3rem;
@@ -537,8 +591,8 @@
     flex: 1;
     min-width: 0;
     font-family: var(--font-mono);
-    font-size: 0.72rem;
-    color: var(--fg);
+    font-size: var(--fs-sm);
+    color: var(--text);
     word-break: break-all;
   }
 
@@ -547,7 +601,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.4rem;
-    font-size: 0.76rem;
+    font-size: var(--fs-base);
   }
 
   .ru-token-meta {
