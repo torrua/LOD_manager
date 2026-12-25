@@ -8,6 +8,12 @@ pub struct WordListItem {
     pub def_count: i64,
 }
 
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct WordRef {
+    pub id: i64,
+    pub name: String,
+}
+
 #[derive(Serialize, Clone)]
 pub struct WordDetail {
     pub id: i64,
@@ -24,11 +30,19 @@ pub struct WordDetail {
     pub event_start_name: Option<String>,
     pub event_end_name: Option<String>,
     pub affixes: Vec<String>,
+    #[serde(default)]
+    pub affix_refs: Vec<WordRef>,
     pub spellings: Vec<String>,
     pub definitions: Vec<Definition>,
     pub used_in: Vec<String>,
+    #[serde(default)]
+    pub used_in_refs: Vec<WordRef>,
     pub parents: Vec<String>,
+    #[serde(default)]
+    pub parent_refs: Vec<WordRef>,
     pub children: Vec<String>,
+    #[serde(default)]
+    pub child_refs: Vec<WordRef>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]

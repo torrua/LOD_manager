@@ -143,6 +143,7 @@ function mapWordDetail(w: ApiWordDetailed): WordDetail {
     event_start_name: w.event_start?.name ?? null,
     event_end_name: w.event_end?.name ?? null,
     affixes: (w.djifoa ?? []).map((d) => d.name),
+    affix_refs: (w.djifoa ?? []).map((d) => ({ id: d.id, name: d.name })),
     spellings: [],
     definitions: (w.definitions ?? []).map((d) => ({
       id: d.id,
@@ -156,8 +157,11 @@ function mapWordDetail(w: ApiWordDetailed): WordDetail {
       language: d.language ?? null,
     })),
     used_in: (w.complexes ?? []).map((c) => c.name),
+    used_in_refs: (w.complexes ?? []).map((c) => ({ id: c.id, name: c.name })),
     parents: (w.parents ?? []).map((p) => p.name),
+    parent_refs: (w.parents ?? []).map((p) => ({ id: p.id, name: p.name })),
     children: (w.derivatives ?? []).map((c) => c.name),
+    child_refs: (w.derivatives ?? []).map((c) => ({ id: c.id, name: c.name })),
   };
 }
 

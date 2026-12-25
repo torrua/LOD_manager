@@ -6,6 +6,7 @@
     saveDef,
     deleteDef,
     requestDelete,
+    selectWord,
     selectWordByName,
     selectAffixByName,
   } from '../store.svelte';
@@ -83,7 +84,7 @@
   }
 
   import { renderBody } from '../text';
-  import type { WordDetail, Definition } from '../../types';
+  import type { WordDetail, Definition, WordRef } from '../../types';
 
   const { word, loading = false }: { word: WordDetail; loading?: boolean } = $props();
 
@@ -253,7 +254,19 @@
     }
   }
   function clickAffix(a: string) {
+    const ref = word.affix_refs?.find((r) => r.name === a || r.name.replace(/^-+|-+$/g, '') === a);
+    if (ref?.id) {
+      selectWord(ref.id);
+      return;
+    }
     selectAffixByName(a);
+  }
+  function clickRef(ref: { id: number | null; name: string }) {
+    if (ref.id) {
+      selectWord(ref.id);
+      return;
+    }
+    selectWordByName(ref.name);
   }
 
   // Build visible meta chips once per word change.
@@ -269,11 +282,41 @@
     ].filter((f) => app.prefs.visibleMeta.includes(f.key) && f.val)
   );
 
-  // Avoid duplicating words that are already shown in "Used In" section
-  const nonUsedChildren = $derived(word.children.filter((w) => !word.used_in.includes(w)));
+  interface NavRef {
+    id: number | null;
+    name: string;
+  }
 
-  function sortParentsByOrigin(parents: string[], origin: string | null): string[] {
-    if (parents.length <= 1 || !origin) return [...parents].sort();
+  function toNavRefs(names: string[], refs?: WordRef[]): NavRef[] {
+    if (refs && refs.length > 0) {
+      const covered = new Set(refs.map((r) => r.name));
+      const extras = names.filter((n) => !covered.has(n)).map((name) => ({ id: null, name }));
+      return [...refs, ...extras];
+    }
+    return names.map((name) => ({ id: null, name }));
+  }
+
+  const usedInRefs = $derived(toNavRefs(word.used_in, word.used_in_refs));
+  const parentRefs = $derived(toNavRefs(word.parents, word.parent_refs));
+  const childRefs = $derived(toNavRefs(word.children, word.child_refs));
+
+  // Avoid duplicating words that are already shown in "Used In" section
+  const nonUsedChildren = $derived.by(() => {
+    const usedIds = new Set(usedInRefs.map((r) => r.id).filter((id): id is number => id !== null));
+    const usedNames = new Set(usedInRefs.filter((r) => r.id === null).map((r) => r.name));
+    const usedAllNames = new Set(word.used_in);
+    return childRefs.filter((r) => {
+      if (r.id !== null) {
+        return !usedIds.has(r.id) && !usedNames.has(r.name);
+      }
+      return !usedAllNames.has(r.name);
+    });
+  });
+
+  function sortParentsByOrigin(parents: NavRef[], origin: string | null): NavRef[] {
+    if (parents.length <= 1 || !origin) {
+      return [...parents].sort((a, b) => a.name.localeCompare(b.name));
+    }
     const clean = origin.replace(/[()/+ ]/g, '').toLowerCase();
     const posOf = (p: string) => {
       const stem = p.replace(/^-+|-+$/g, '').toLowerCase();
@@ -290,10 +333,12 @@
       }
       return 999999;
     };
-    return [...parents].sort((a, b) => posOf(a) - posOf(b) || a.localeCompare(b));
+    return [...parents].sort(
+      (a, b) => posOf(a.name) - posOf(b.name) || a.name.localeCompare(b.name)
+    );
   }
 
-  const sortedParents = $derived(sortParentsByOrigin(word.parents, word.origin));
+  const sortedParents = $derived(sortParentsByOrigin(parentRefs, word.origin));
 </script>
 
 <article class="wd" class:wd-loading={loading}>
@@ -554,19 +599,19 @@
   {/if}
 
   <!-- ── USED IN ────────────────────────────────────────────────── -->
-  {#if word.used_in.length > 0}
+  {#if usedInRefs.length > 0}
     <div class="sec-row no-rule">
       <button class="sec-toggle" onclick={() => (usedInOpen = !usedInOpen)}>
         <span class="sec-title">{t('word.usedIn')}</span>
-        <span class="sec-cnt">{word.used_in.length}</span>
+        <span class="sec-cnt">{usedInRefs.length}</span>
         <span class="sec-arrow" class:open={usedInOpen}>›</span>
       </button>
     </div>
     {#if usedInOpen}
       <div class="used-in">
-        {#each word.used_in as w}
-          <button class="ui-word" onclick={() => selectWordByName(w)}>
-            {w}
+        {#each usedInRefs as w}
+          <button class="ui-word" onclick={() => clickRef(w)}>
+            {w.name}
           </button>
         {/each}
       </div>
@@ -585,8 +630,8 @@
     {#if parentsOpen}
       <div class="used-in">
         {#each sortedParents as w}
-          <button class="ui-word" onclick={() => selectWordByName(w)}>
-            {w}
+          <button class="ui-word" onclick={() => clickRef(w)}>
+            {w.name}
           </button>
         {/each}
       </div>
@@ -605,8 +650,8 @@
     {#if childrenOpen}
       <div class="used-in">
         {#each nonUsedChildren as w}
-          <button class="ui-word" onclick={() => selectWordByName(w)}>
-            {w}
+          <button class="ui-word" onclick={() => clickRef(w)}>
+            {w.name}
           </button>
         {/each}
       </div>

@@ -13,6 +13,10 @@ export interface Definition {
   tags: string | null;
   language?: string | null;
 }
+export interface WordRef {
+  id: number;
+  name: string;
+}
 export interface WordDetail {
   id: number;
   name: string;
@@ -28,11 +32,15 @@ export interface WordDetail {
   event_start_name: string | null;
   event_end_name: string | null;
   affixes: string[];
+  affix_refs?: WordRef[];
   spellings: string[];
   definitions: Definition[];
   used_in: string[];
+  used_in_refs?: WordRef[];
   parents: string[];
+  parent_refs?: WordRef[];
   children: string[];
+  child_refs?: WordRef[];
 }
 export interface EventItem {
   id: number;

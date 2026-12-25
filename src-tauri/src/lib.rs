@@ -2184,4 +2184,63 @@ mod tests {
             .collect();
         assert_eq!(star_suffix, vec!["puda", "purda"]);
     }
+
+    #[test]
+    fn test_get_word_preserves_homonym_ref_ids() {
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        db::init_schema(&conn).unwrap();
+
+        conn.execute(
+            "INSERT INTO types (id, type, type_x, \"group\") VALUES
+                (1, 'C-Prim', 'Predicate', 'Prim'),
+                (2, 'Afx', 'Affix', 'Little'),
+                (3, 'LW', 'Struct', 'Little'),
+                (4, '2-Cpx', 'Predicate', 'Cpx')",
+            [],
+        )
+        .unwrap();
+
+        conn.execute(
+            "INSERT INTO words (id, name, type) VALUES
+                (100, 'durzo', 1),
+                (200, 'duo', 3),
+                (201, 'duo', 2),
+                (300, 'duocli', 4)",
+            [],
+        )
+        .unwrap();
+
+        conn.execute(
+            "INSERT INTO connect_words (parent_id, child_id) VALUES
+                (100, 201),
+                (100, 300)",
+            [],
+        )
+        .unwrap();
+
+        let durzo = db::get_word(&conn, 100).unwrap();
+        assert_eq!(
+            durzo.affix_refs,
+            vec![models::WordRef {
+                id: 201,
+                name: "duo".to_string()
+            }]
+        );
+        assert_eq!(
+            durzo.used_in_refs,
+            vec![models::WordRef {
+                id: 300,
+                name: "duocli".to_string()
+            }]
+        );
+
+        let duo_afx = db::get_word(&conn, 201).unwrap();
+        assert_eq!(
+            duo_afx.parent_refs,
+            vec![models::WordRef {
+                id: 100,
+                name: "durzo".to_string()
+            }]
+        );
+    }
 }

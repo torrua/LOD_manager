@@ -633,11 +633,15 @@ pub fn get_word(conn: &Connection, id: i64) -> rusqlite::Result<WordDetail> {
             event_start_name: r.get(10)?,
             event_end_name: r.get(11)?,
             affixes: vec![],
+            affix_refs: vec![],
             spellings: vec![],
             definitions: vec![],
             used_in: vec![],
+            used_in_refs: vec![],
             parents: vec![],
+            parent_refs: vec![],
             children: vec![],
+            child_refs: vec![],
         })
     })?;
 
@@ -648,21 +652,29 @@ pub fn get_word(conn: &Connection, id: i64) -> rusqlite::Result<WordDetail> {
 
     // ── 2. Affixes ────────────────────────────────────────────────────────────
     let mut affixes: Vec<String> = Vec::new();
+    let mut affix_refs: Vec<WordRef> = Vec::new();
     if has_connect_words {
         let mut s = conn.prepare(
-            "SELECT DISTINCT REPLACE(w.name, '-', '')
+            "SELECT DISTINCT w.id, REPLACE(w.name, '-', '') AS afx_name
              FROM connect_words cw
              JOIN words w ON w.id = cw.child_id
              LEFT JOIN types t ON t.id = w.type
              WHERE cw.parent_id = ?1 AND (t.type_x = 'Affix' OR t.type = 'Afx')
-             ORDER BY 1",
+             ORDER BY afx_name, w.id",
         )?;
-        for a in s
-            .query_map(params![id], |r| r.get::<_, String>(0))?
+        for (wid, a) in s
+            .query_map(params![id], |r| {
+                Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
+            })?
             .filter_map(std::result::Result::ok)
         {
-            if !a.is_empty() && !affixes.contains(&a) {
-                affixes.push(a);
+            if !a.is_empty() {
+                if !affixes.contains(&a) {
+                    affixes.push(a.clone());
+                }
+                if !affix_refs.iter().any(|r| r.id == wid) {
+                    affix_refs.push(WordRef { id: wid, name: a });
+                }
             }
         }
     }
@@ -679,6 +691,7 @@ pub fn get_word(conn: &Connection, id: i64) -> rusqlite::Result<WordDetail> {
         }
     }
     word.affixes = affixes;
+    word.affix_refs = affix_refs;
 
     // ── 2b. Spellings ─────────────────────────────────────────────────────────
     let mut spellings: Vec<String> = Vec::new();
@@ -744,21 +757,29 @@ pub fn get_word(conn: &Connection, id: i64) -> rusqlite::Result<WordDetail> {
 
     // ── 4. Used-in (complexes in connect_words + word_usage) ──────────────────
     let mut used_in: Vec<String> = Vec::new();
+    let mut used_in_refs: Vec<WordRef> = Vec::new();
     if has_connect_words {
         let mut s = conn.prepare(
-            "SELECT DISTINCT w.name
+            "SELECT DISTINCT w.id, w.name
              FROM connect_words cw
              JOIN words w ON w.id = cw.child_id
              LEFT JOIN types t ON t.id = w.type
              WHERE cw.parent_id = ?1 AND t.\"group\" = 'Cpx'
-             ORDER BY w.name",
+             ORDER BY w.name, w.id",
         )?;
-        for u in s
-            .query_map(params![id], |r| r.get::<_, String>(0))?
+        for (wid, u) in s
+            .query_map(params![id], |r| {
+                Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
+            })?
             .filter_map(std::result::Result::ok)
         {
-            if !u.is_empty() && !used_in.contains(&u) {
-                used_in.push(u);
+            if !u.is_empty() {
+                if !used_in.contains(&u) {
+                    used_in.push(u.clone());
+                }
+                if !used_in_refs.iter().any(|r| r.id == wid) {
+                    used_in_refs.push(WordRef { id: wid, name: u });
+                }
             }
         }
     }
@@ -778,36 +799,71 @@ pub fn get_word(conn: &Connection, id: i64) -> rusqlite::Result<WordDetail> {
         }
     }
     word.used_in = used_in;
+    word.used_in_refs = used_in_refs;
 
     // ── 5. Parents & Children in connect_words ────────────────────────────────
     if has_connect_words {
         let mut s_parents = conn.prepare(
-            "SELECT DISTINCT w.name FROM connect_words cw
+            "SELECT DISTINCT w.id, w.name FROM connect_words cw
              JOIN words w ON w.id = cw.parent_id
              WHERE cw.child_id = ?1
-             ORDER BY 1",
+             ORDER BY w.name, w.id",
         )?;
-        let mut parents: Vec<String> = s_parents
-            .query_map(params![id], |r| r.get(0))?
+        let mut parent_refs: Vec<WordRef> = s_parents
+            .query_map(params![id], |r| {
+                Ok(WordRef {
+                    id: r.get(0)?,
+                    name: r.get(1)?,
+                })
+            })?
             .filter_map(std::result::Result::ok)
             .collect();
+        let mut parents: Vec<String> = Vec::new();
+        for pr in &parent_refs {
+            if !parents.contains(&pr.name) {
+                parents.push(pr.name.clone());
+            }
+        }
         sort_parents_by_origin(&mut parents, word.origin.as_deref());
+        parent_refs.sort_by_key(|pr| {
+            (
+                parents
+                    .iter()
+                    .position(|n| n == &pr.name)
+                    .unwrap_or(usize::MAX),
+                pr.id,
+            )
+        });
         word.parents = parents;
+        word.parent_refs = parent_refs;
 
         let mut s_children = conn.prepare(
-            "SELECT DISTINCT w.name FROM connect_words cw
+            "SELECT DISTINCT w.id, w.name FROM connect_words cw
              JOIN words w ON w.id = cw.child_id
              LEFT JOIN types t ON t.id = w.type
              WHERE cw.parent_id = ?1
                AND COALESCE(t.type_x, '') != 'Affix'
                AND COALESCE(t.type, '') != 'Afx'
                AND COALESCE(t.\"group\", '') != 'Cpx'
-             ORDER BY 1",
+             ORDER BY w.name, w.id",
         )?;
-        word.children = s_children
-            .query_map(params![id], |r| r.get(0))?
+        let child_refs: Vec<WordRef> = s_children
+            .query_map(params![id], |r| {
+                Ok(WordRef {
+                    id: r.get(0)?,
+                    name: r.get(1)?,
+                })
+            })?
             .filter_map(std::result::Result::ok)
             .collect();
+        let mut children: Vec<String> = Vec::new();
+        for cr in &child_refs {
+            if !children.contains(&cr.name) {
+                children.push(cr.name.clone());
+            }
+        }
+        word.children = children;
+        word.child_refs = child_refs;
     }
 
     Ok(word)
