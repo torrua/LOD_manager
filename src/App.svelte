@@ -2308,11 +2308,12 @@
       transform: translateY(0);
       clip-path: inset(0 -4px -2px -4px);
       color: var(--gold);
-      background: linear-gradient(var(--bg), var(--bg)) 1px 100% / calc(100% - 2px) 2px no-repeat;
+      background: linear-gradient(var(--surf), var(--surf)) 1px 100% / calc(100% - 2px) 2px
+        no-repeat;
     }
     .mtab.on::before {
       inset: 0 0 1px 0;
-      background: var(--bg);
+      background: var(--surf);
       background-clip: padding-box;
       border-color: var(--border3);
       border-top-color: transparent;
@@ -2333,7 +2334,7 @@
       clip-path: inset(0 0 calc(100% - 5.5px) 0 round 0 0 1.5px 1.5px);
     }
     .main-content {
-      background: var(--bg);
+      background: var(--surf);
       background-clip: padding-box;
       border: 1px solid var(--border2);
       border-radius: var(--r-lg) 0 var(--r-lg) var(--r-lg);
