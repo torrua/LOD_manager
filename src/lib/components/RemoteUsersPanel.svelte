@@ -195,12 +195,7 @@
     {:else}
       <label class="sg-label" for="ru-display-name">{t('users.displayName')}</label>
       <div class="ru-row">
-        <input
-          id="ru-display-name"
-          type="text"
-          class="ru-input"
-          bind:value={nameInput}
-        />
+        <input id="ru-display-name" type="text" class="ru-input" bind:value={nameInput} />
         <button
           type="button"
           class="btn btn-sm btn-keycap"
