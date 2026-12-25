@@ -2243,4 +2243,79 @@ mod tests {
             }]
         );
     }
+
+    #[test]
+    fn import_multilingual_definitions_and_keys() {
+        let mut conn = rusqlite::Connection::open_in_memory().unwrap();
+        db::init_schema(&conn).unwrap();
+        conn.execute(
+            "INSERT OR IGNORE INTO types (id, type, type_x, \"group\") VALUES (1, 'C-Prim', 'Primitive', 'Pred')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT OR IGNORE INTO events (id, event_id, name) VALUES (1, 1, 'Start')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO words (id, name, type, id_old, event_start) VALUES (10, 'kamla', 1, 7166, 1)",
+            [],
+        )
+        .unwrap();
+
+        let en_txt = "7166@1@po %@2v@K «run»s to D.@@K-D\n".to_string();
+        let ru_txt = "7166@1@po %@2v@K «бежит» к D.@@K-D@бежать; бег\n".to_string();
+        let ru_jsonl = r#"{"wid": 7166, "position": 2, "language": "ru", "usage": "pu %", "grammar": "2a", "body": "«бегущий» к D.", "case_tags": "K-D", "keys": ["бегущий"]}"#.to_string();
+
+        let res = import::import_contents(
+            &mut conn,
+            &[
+                ("WordDefinition.txt".to_string(), en_txt),
+                ("WordDefinition_ru.txt".to_string(), ru_txt),
+                ("WordDefinition_ru.jsonl".to_string(), ru_jsonl.clone()),
+            ],
+        )
+        .unwrap();
+        assert_eq!(res.definitions, 3);
+
+        let langs: Vec<(i64, String)> = {
+            let mut stmt = conn
+                .prepare("SELECT position, language FROM definitions WHERE word_id=10 ORDER BY position, language")
+                .unwrap();
+            stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+                .unwrap()
+                .map(Result::unwrap)
+                .collect()
+        };
+        assert_eq!(
+            langs,
+            vec![
+                (1, "en".to_string()),
+                (1, "ru".to_string()),
+                (2, "ru".to_string()),
+            ]
+        );
+
+        let ru_keys: Vec<String> = {
+            let mut stmt = conn
+                .prepare(
+                    "SELECT k.word FROM keys k JOIN connect_keys ck ON ck.\"KID\" = k.id JOIN definitions d ON d.id = ck.\"DID\" WHERE d.word_id=10 AND d.language='ru' ORDER BY k.word",
+                )
+                .unwrap();
+            stmt.query_map([], |r| r.get(0))
+                .unwrap()
+                .map(Result::unwrap)
+                .collect()
+        };
+        assert_eq!(ru_keys, vec!["бег", "бегущий", "бежать"]);
+
+        // Re-importing the same JSONL is idempotent
+        let res2 = import::import_contents(
+            &mut conn,
+            &[("WordDefinition_ru.jsonl".to_string(), ru_jsonl)],
+        )
+        .unwrap();
+        assert_eq!(res2.definitions, 0);
+    }
 }

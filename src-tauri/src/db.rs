@@ -348,8 +348,7 @@ pub fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
             language     TEXT,
             notes        TEXT,
             created      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            updated      DATETIME DEFAULT CURRENT_TIMESTAMP,
-            UNIQUE(word_id, position)
+            updated      DATETIME DEFAULT CURRENT_TIMESTAMP
         );
         CREATE INDEX IF NOT EXISTS idx_def_word_pos ON definitions(word_id, position);
         CREATE INDEX IF NOT EXISTS idx_def_language ON definitions(language);

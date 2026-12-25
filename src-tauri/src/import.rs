@@ -88,7 +88,7 @@ pub fn import_contents(
     let mut syllable_content: Option<&str> = None;
     let mut word_content: Option<&str> = None;
     let mut spell_content: Option<&str> = None;
-    let mut def_content: Option<&str> = None;
+    let mut def_files: Vec<(&str, &str)> = Vec::new();
     let mut settings_content: Option<&str> = None;
 
     for (name, content) in files {
@@ -109,7 +109,7 @@ pub fn import_contents(
                 spell_content = Some(content.as_str());
             }
             s if (s.contains("worddef") || s.contains("definition")) && !s.contains("word.txt") => {
-                def_content = Some(content.as_str());
+                def_files.push((name.as_str(), content.as_str()));
             }
             s if (s.contains("word") || s.contains("words"))
                 && !s.contains("def")
@@ -148,9 +148,22 @@ pub fn import_contents(
     // 5. Words + Spellings
     let old_id_to_db_ids = import_words_and_spells(&tx, word_content, spell_content, &mut result);
 
-    // 6. Definitions
-    if let Some(content) = def_content {
-        import_definitions(&tx, content, &old_id_to_db_ids, &mut result);
+    // 6. Definitions (supports multiple files, languages, @-TXT and JSONL)
+    if !def_files.is_empty() {
+        let mut seen_wid_pos_lang = std::collections::HashSet::<(i64, i64, String)>::new();
+        for (name, content) in def_files {
+            import_definitions(
+                &tx,
+                name,
+                content,
+                &old_id_to_db_ids,
+                &mut seen_wid_pos_lang,
+                &mut result,
+            );
+        }
+        result
+            .messages
+            .push(format!("Definitions: {}", result.definitions));
     }
 
     // 7. Settings
@@ -506,38 +519,212 @@ fn import_words_and_spells(
     old_id_to_db_ids
 }
 
-fn import_definitions(
-    tx: &Connection,
-    content: &str,
-    old_id_to_db_ids: &HashMap<String, Vec<i64>>,
-    result: &mut ImportResult,
-) {
-    let mut def_count = 0usize;
-    let mut seen_wid_pos = std::collections::HashSet::<(i64, i64)>::new();
+fn detect_def_language(filename: &str) -> String {
+    let stem = Path::new(filename)
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or(filename)
+        .to_lowercase();
+    for sep in ['_', '.', '-'] {
+        if let Some((_, suffix)) = stem.rsplit_once(sep)
+            && suffix.len() == 2
+            && suffix.bytes().all(|b| b.is_ascii_lowercase())
+        {
+            return suffix.to_string();
+        }
+    }
+    "en".to_string()
+}
 
-    for r in rows(content) {
-        if r.len() < 5 {
-            result.skipped_rows += 1;
+fn parse_keys_list(raw: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut seen = std::collections::HashSet::<String>::new();
+    for item in raw.split(';') {
+        let k = item.trim();
+        if !k.is_empty() && k.chars().count() <= 64 && seen.insert(k.to_string()) {
+            out.push(k.to_string());
+        }
+    }
+    out
+}
+
+fn link_definition_keys(tx: &Connection, def_id: i64, language: &str, keys: &[String]) {
+    if keys.is_empty() || !db::table_exists(tx, "keys") || !db::table_exists(tx, "connect_keys") {
+        return;
+    }
+    for key in keys {
+        let trimmed = key.trim();
+        if trimmed.is_empty() || trimmed.chars().count() > 64 {
             continue;
         }
-        let old_word_id = &r[0];
-        let position: i64 = r[1].parse().unwrap_or(0);
-        let usage = r.get(2).and_then(|s| opt(s));
-        let raw_grammar = r.get(3).and_then(|s| opt(s));
-        let (slots, grammar_code) = db::split_grammar(raw_grammar.as_deref());
-        let body = r.get(4).map_or("", String::as_str);
+        let _ = tx.execute(
+            "INSERT OR IGNORE INTO keys (word, language, created, updated) VALUES (?1, ?2, datetime('now'), datetime('now'))",
+            params![trimmed, language],
+        );
+        if let Ok(kid) = tx.query_row(
+            "SELECT id FROM keys WHERE word=?1 AND language=?2",
+            params![trimmed, language],
+            |row| row.get::<_, i64>(0),
+        ) {
+            let _ = tx.execute(
+                "INSERT OR IGNORE INTO connect_keys (\"KID\", \"DID\") VALUES (?1, ?2)",
+                params![kid, def_id],
+            );
+        }
+    }
+}
+
+struct ParsedDef {
+    old_word_id: String,
+    position: i64,
+    usage: Option<String>,
+    grammar: Option<String>,
+    body: String,
+    tags: Option<String>,
+    language: String,
+    keys: Vec<String>,
+}
+
+fn parse_def_jsonl(content: &str, default_lang: &str) -> (Vec<ParsedDef>, usize) {
+    let mut items = Vec::new();
+    let mut skipped = 0usize;
+    for line in content.lines() {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else {
+            skipped += 1;
+            continue;
+        };
+        let old_word_id = v.get("wid").and_then(|x| {
+            x.as_i64()
+                .map(|n| n.to_string())
+                .or_else(|| x.as_str().map(|s| s.trim().to_string()))
+        });
+        let Some(old_word_id) = old_word_id.filter(|s| !s.is_empty()) else {
+            skipped += 1;
+            continue;
+        };
+        let position = v
+            .get("position")
+            .and_then(serde_json::Value::as_i64)
+            .unwrap_or(0);
+        let body = v
+            .get("body")
+            .and_then(serde_json::Value::as_str)
+            .map_or("", str::trim)
+            .to_string();
         if body.is_empty() {
-            result.skipped_rows += 1;
+            skipped += 1;
+            continue;
+        }
+        let usage = v
+            .get("usage")
+            .and_then(serde_json::Value::as_str)
+            .and_then(opt);
+        let grammar = v
+            .get("grammar")
+            .and_then(serde_json::Value::as_str)
+            .and_then(opt);
+        let tags = v
+            .get("case_tags")
+            .and_then(serde_json::Value::as_str)
+            .and_then(opt);
+        let language = v
+            .get("language")
+            .and_then(serde_json::Value::as_str)
+            .and_then(opt)
+            .map_or_else(|| default_lang.to_string(), |s| s.to_lowercase());
+        let keys = v
+            .get("keys")
+            .and_then(serde_json::Value::as_array)
+            .map(|arr| {
+                let mut seen = std::collections::HashSet::<String>::new();
+                arr.iter()
+                    .filter_map(serde_json::Value::as_str)
+                    .map(str::trim)
+                    .filter(|s| {
+                        !s.is_empty() && s.chars().count() <= 64 && seen.insert((*s).to_string())
+                    })
+                    .map(str::to_string)
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        items.push(ParsedDef {
+            old_word_id,
+            position,
+            usage,
+            grammar,
+            body,
+            tags,
+            language,
+            keys,
+        });
+    }
+    (items, skipped)
+}
+
+fn parse_def_txt(content: &str, default_lang: &str) -> (Vec<ParsedDef>, usize) {
+    let mut items = Vec::new();
+    let mut skipped = 0usize;
+    for r in rows(content) {
+        if r.len() < 5 {
+            skipped += 1;
+            continue;
+        }
+        let body = r.get(4).map_or("", String::as_str).to_string();
+        if body.is_empty() {
+            skipped += 1;
             continue;
         }
         let tags = r
             .get(6)
             .and_then(|s| opt(s))
             .or_else(|| r.get(5).and_then(|s| opt(s)));
+        let keys = r.get(7).map(|s| parse_keys_list(s)).unwrap_or_default();
+        items.push(ParsedDef {
+            old_word_id: r[0].clone(),
+            position: r[1].parse().unwrap_or(0),
+            usage: r.get(2).and_then(|s| opt(s)),
+            grammar: r.get(3).and_then(|s| opt(s)),
+            body,
+            tags,
+            language: default_lang.to_string(),
+            keys,
+        });
+    }
+    (items, skipped)
+}
 
-        let target_wids: Vec<i64> = if let Some(wids) = old_id_to_db_ids.get(old_word_id) {
+fn import_definitions(
+    tx: &Connection,
+    filename: &str,
+    content: &str,
+    old_id_to_db_ids: &HashMap<String, Vec<i64>>,
+    seen_wid_pos_lang: &mut std::collections::HashSet<(i64, i64, String)>,
+    result: &mut ImportResult,
+) {
+    let default_lang = detect_def_language(filename);
+    let is_jsonl = filename.to_lowercase().ends_with(".jsonl")
+        || content
+            .lines()
+            .map(str::trim)
+            .find(|l| !l.is_empty())
+            .is_some_and(|l| l.starts_with('{'));
+
+    let (parsed, skipped) = if is_jsonl {
+        parse_def_jsonl(content, &default_lang)
+    } else {
+        parse_def_txt(content, &default_lang)
+    };
+    result.skipped_rows += skipped;
+
+    for def in parsed {
+        let (slots, grammar_code) = db::split_grammar(def.grammar.as_deref());
+        let target_wids: Vec<i64> = if let Some(wids) = old_id_to_db_ids.get(&def.old_word_id) {
             wids.clone()
-        } else if let Ok(id_old_num) = old_word_id.parse::<i64>()
+        } else if let Ok(id_old_num) = def.old_word_id.parse::<i64>()
             && let Ok(mut stmt) = tx.prepare("SELECT id FROM words WHERE id_old=?1 ORDER BY id")
             && let Ok(mapped) = stmt.query_map(params![id_old_num], |row| row.get::<_, i64>(0))
         {
@@ -552,26 +739,51 @@ fn import_definitions(
         }
 
         for wid in target_wids {
-            if !seen_wid_pos.insert((wid, position)) {
+            if !seen_wid_pos_lang.insert((wid, def.position, def.language.clone())) {
                 continue;
             }
+            let existing_id: Option<i64> = tx
+                .query_row(
+                    "SELECT id FROM definitions WHERE word_id=?1 AND position=?2 AND COALESCE(language, 'en')=?3 LIMIT 1",
+                    params![wid, def.position, def.language],
+                    |row| row.get(0),
+                )
+                .ok();
+            if let Some(def_id) = existing_id {
+                link_definition_keys(tx, def_id, &def.language, &def.keys);
+                continue;
+            }
+            let next_id: i64 = tx
+                .query_row(
+                    "SELECT COALESCE(MAX(id), 0) + 1 FROM definitions",
+                    [],
+                    |row| row.get(0),
+                )
+                .unwrap_or(1);
             if tx
                 .execute(
-                    "INSERT INTO definitions (word_id, position, body, usage, grammar_code, slots, case_tags, id, created, updated)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, (SELECT COALESCE(MAX(id), 0) + 1 FROM definitions), datetime('now'), datetime('now'))",
-                    params![wid, position, body, usage, grammar_code, slots, tags],
+                    "INSERT INTO definitions (word_id, position, body, usage, grammar_code, slots, case_tags, language, id, created, updated)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, datetime('now'), datetime('now'))",
+                    params![
+                        wid,
+                        def.position,
+                        def.body,
+                        def.usage,
+                        grammar_code,
+                        slots,
+                        def.tags,
+                        def.language,
+                        next_id
+                    ],
                 )
                 .is_ok()
                 && tx.changes() > 0
             {
-                def_count += 1;
+                link_definition_keys(tx, next_id, &def.language, &def.keys);
+                result.definitions += 1;
             }
         }
     }
-    result.definitions = def_count;
-    result
-        .messages
-        .push(format!("Definitions: {}", result.definitions));
 }
 
 fn import_settings_content(
