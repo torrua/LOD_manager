@@ -4,6 +4,21 @@ All notable changes to LOD Manager are documented here. See [conventional commit
 
 ---
 
+## [1.12.2](https://github.com/torrua/LOD_manager/releases/tag/v1.12.2) — 2026-12-25
+
+### Fixes
+
+- **Homonym Navigation**: Preserve exact word `id` (`affix_refs`, `used_in_refs`, `parent_refs`, `child_refs`) in `WordDetail` across SQLite and HTTP adapters so clicking related words (e.g., `durzo` → `duo`) opens the intended `Afx` entry instead of a homonymous `LW`.
+- **Mobile/TMA Search Scroll**: Reset and clamp sidebar virtual-list scroll position when search narrows results so matches stay visible instead of scrolling out of view above the viewport.
+- **TMA/Web Admin Check**: Verify admin rights directly against the API in TMA/Web mode.
+- **Loglan Search**: Match `?` wildcard queries as prefixes when no `*` is present.
+- **Mobile UI**:
+  - Allow raising the mobile detail pane up to a single list row.
+  - Clip scrolling sidebar rows below the top reticle gap.
+  - Use `--surf` background token for the active mobile tab and `.main-content`.
+
+---
+
 ## [1.12.1](https://github.com/torrua/LOD_manager/releases/tag/v1.12.1) — 2026-12-22
 
 ### Features & Improvements
