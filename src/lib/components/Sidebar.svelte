@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import {
     app,
     applyFilter,
@@ -271,16 +272,44 @@
     }, 260);
   }
 
+  function resetListScroll() {
+    clearTimeout(snapTimer);
+    clearTimeout(snapFinishTimer);
+    clearTimeout(scrollSelectTimer);
+    clearTimeout(suppressTimer);
+    suppressAutoSelect = false;
+    isFlyingToReticle = false;
+    reticleIdx = 0;
+    lastTickIdx = 0;
+    scrollTop = 0;
+    if (listEl) listEl.scrollTop = 0;
+  }
+
   $effect(() => {
-    // Keep reticle index in bounds when filteredWords changes
+    // Keep reticle index and scroll offset in bounds when filteredWords changes
     const len = app.filteredWords?.length ?? 0;
-    if (len === 0) {
-      reticleIdx = 0;
-      lastTickIdx = 0;
-    } else if (reticleIdx >= len) {
-      reticleIdx = 0;
-      lastTickIdx = 0;
-    }
+    untrack(() => {
+      if (len === 0) {
+        resetListScroll();
+        return;
+      }
+      const maxTop = Math.max(0, (len - 1) * rowH);
+      const curScroll = listEl ? listEl.scrollTop : scrollTop;
+      if (reticleIdx >= len || scrollTop > maxTop || curScroll > maxTop) {
+        const targetIdx = reticleIdx >= len ? 0 : reticleIdx;
+        const targetTop = Math.min(targetIdx * rowH, maxTop);
+        clearTimeout(snapTimer);
+        clearTimeout(snapFinishTimer);
+        clearTimeout(scrollSelectTimer);
+        clearTimeout(suppressTimer);
+        suppressAutoSelect = false;
+        isFlyingToReticle = false;
+        reticleIdx = targetIdx;
+        lastTickIdx = targetIdx;
+        scrollTop = targetTop;
+        if (listEl) listEl.scrollTop = targetTop;
+      }
+    });
   });
 
   $effect(() => {
@@ -551,6 +580,7 @@
     else {
       app.searchQ = v;
       applyFilter();
+      resetListScroll();
       autoCheckLoglanFallback(v);
       // Select exact match if present, otherwise first matching word under the filter
       const trimmed = v.trim().toLowerCase();
