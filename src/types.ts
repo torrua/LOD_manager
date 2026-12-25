@@ -125,6 +125,7 @@ export interface ChangeLogItem {
   entity_id: number;
   action: 'create' | 'update' | 'delete' | 'restore';
   actor: string;
+  actor_user_id?: number | null;
   source: string;
   created_at: string;
   before_json: string | null;
@@ -144,4 +145,67 @@ export interface PendingDelete {
   message: string;
   warning?: string;
   onConfirm: () => Promise<void> | void;
+}
+
+export type UserRole = 'viewer' | 'editor' | 'admin';
+
+export type UserPermission =
+  | 'words:write'
+  | 'words:delete'
+  | 'authors:write'
+  | 'meta:write'
+  | 'changes:read'
+  | 'changes:restore'
+  | 'sync:push'
+  | 'users:manage';
+
+export interface UserProfile {
+  id: number;
+  username: string;
+  display_name: string;
+  role: UserRole;
+  is_active: boolean;
+  permissions?: UserPermission[];
+  providers?: string[];
+  settings?: Record<string, unknown>;
+  created_at?: string | null;
+  last_seen_at?: string | null;
+}
+
+export interface UserAdminItem {
+  id: number;
+  username: string;
+  display_name: string;
+  role: UserRole;
+  is_active: boolean;
+  providers: string[];
+  created_at: string;
+  last_seen_at: string | null;
+}
+
+export interface CreateUserPayload {
+  username: string;
+  display_name: string;
+  role: UserRole;
+  is_active: boolean;
+}
+
+export interface UpdateUserPayload {
+  display_name?: string;
+  role?: UserRole;
+  is_active?: boolean;
+}
+
+export interface ApiTokenItem {
+  id: number;
+  token_prefix: string;
+  label: string;
+  expires_at: string | null;
+  revoked_at: string | null;
+  created_at: string;
+  last_used_at: string | null;
+}
+
+export interface CreatedApiToken extends ApiTokenItem {
+  token: string;
 }

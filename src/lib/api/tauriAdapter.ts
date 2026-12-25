@@ -9,6 +9,7 @@ import type {
   ELSearchParams,
   ChangeLogItem,
   RestoreResult,
+  UserProfile,
 } from '../../types';
 import type { DataAdapter, GetWordsParams } from './types';
 
@@ -128,5 +129,26 @@ export class TauriAdapter implements DataAdapter {
 
   async compactDb(): Promise<string> {
     return tauriInvoke('compact_db');
+  }
+
+  async getCurrentUser(): Promise<UserProfile> {
+    return {
+      id: 0,
+      username: 'local',
+      display_name: 'Local Admin',
+      role: 'admin',
+      is_active: true,
+      permissions: [
+        'words:write',
+        'words:delete',
+        'authors:write',
+        'meta:write',
+        'changes:read',
+        'changes:restore',
+        'sync:push',
+        'users:manage',
+      ],
+      providers: ['local'],
+    };
   }
 }

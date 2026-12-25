@@ -128,6 +128,12 @@ export function formatApiError(err: unknown): string {
     case 'forbidden':
       msg = t('api.forbidden');
       break;
+    case 'user-disabled':
+      msg = t('api.userDisabled');
+      break;
+    case 'cannot-demote-last-admin':
+      msg = t('api.cannotDemoteLastAdmin');
+      break;
     case 'sync-reset-required':
       msg = t('sync.resetRequired');
       break;

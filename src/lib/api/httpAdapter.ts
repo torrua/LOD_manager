@@ -9,6 +9,13 @@ import type {
   ELSearchParams,
   ChangeLogItem,
   RestoreResult,
+  UserProfile,
+  UserAdminItem,
+  UserRole,
+  CreateUserPayload,
+  UpdateUserPayload,
+  ApiTokenItem,
+  CreatedApiToken,
 } from '../../types';
 import type { DataAdapter, GetWordsParams } from './types';
 import { getCached, setCached } from './cache';
@@ -499,11 +506,97 @@ export class HttpAdapter implements DataAdapter {
       return false;
     }
     try {
-      await this.request('/api/v2/changes?limit=1');
-      return true;
+      const me = await this.getCurrentUser();
+      return Boolean(
+        me &&
+        me.is_active &&
+        (Array.isArray(me.permissions)
+          ? me.permissions.includes('words:write')
+          : me.role === 'admin' || me.role === 'editor')
+      );
     } catch {
       return false;
     }
+  }
+
+  async getCurrentUser(): Promise<UserProfile | null> {
+    if (typeof window === 'undefined') return null;
+    if (!window.Telegram?.WebApp?.initData && !getApiToken()) {
+      return null;
+    }
+    return this.request<UserProfile>('/api/v2/me');
+  }
+
+  async updateCurrentUser(patch: { display_name: string }): Promise<UserProfile> {
+    return this.request<UserProfile>('/api/v2/me', {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    });
+  }
+
+  async getUserSettings(): Promise<Record<string, unknown>> {
+    return this.request<Record<string, unknown>>('/api/v2/me/settings');
+  }
+
+  async saveUserSettings(patch: Record<string, unknown>): Promise<Record<string, unknown>> {
+    return this.request<Record<string, unknown>>('/api/v2/me/settings', {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    });
+  }
+
+  async listUsers(params?: {
+    q?: string;
+    role?: UserRole | '';
+    is_active?: boolean;
+    limit?: number;
+    offset?: number;
+  }): Promise<UserAdminItem[]> {
+    const qs = new URLSearchParams();
+    if (params?.q?.trim()) qs.set('q', params.q.trim());
+    if (params?.role) qs.set('role', params.role);
+    if (typeof params?.is_active === 'boolean') qs.set('is_active', String(params.is_active));
+    qs.set('limit', String(params?.limit ?? 100));
+    if (params?.offset) qs.set('offset', String(params.offset));
+    const page = await this.request<ApiPaginated<UserAdminItem>>(`/api/v2/users?${qs.toString()}`);
+    return page.data;
+  }
+
+  async createUser(data: CreateUserPayload): Promise<UserAdminItem> {
+    return this.request<UserAdminItem>('/api/v2/users', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async updateUser(userId: number, data: UpdateUserPayload): Promise<UserAdminItem> {
+    return this.request<UserAdminItem>(`/api/v2/users/${userId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async listUserTokens(userId: number): Promise<ApiTokenItem[]> {
+    const res = await this.request<ApiTokenItem[] | ApiPaginated<ApiTokenItem>>(
+      `/api/v2/users/${userId}/tokens`
+    );
+    return Array.isArray(res) ? res : res.data;
+  }
+
+  async createUserToken(
+    userId: number,
+    data: { label: string; expires_at?: string | null }
+  ): Promise<CreatedApiToken> {
+    return this.request<CreatedApiToken>(`/api/v2/users/${userId}/tokens`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async revokeUserToken(userId: number, tokenId: number): Promise<void> {
+    await this.request<void>(`/api/v2/users/${userId}/tokens/${tokenId}`, {
+      method: 'DELETE',
+    });
   }
 
   async saveEvent(id: number | null, data: object): Promise<EventItem> {
@@ -584,6 +677,7 @@ export class HttpAdapter implements DataAdapter {
       entity_id: row.entity_id,
       action: row.action,
       actor: row.actor,
+      actor_user_id: row.actor_user_id ?? null,
       source: row.source,
       created_at: row.created_at,
       before_json: row.before ? JSON.stringify(row.before) : null,

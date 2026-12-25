@@ -4,6 +4,7 @@
   import { getApiBase, getApiToken, setApiToken, setCustomApiBase } from '../api/httpAdapter';
   import Icon from './Icon.svelte';
   import CustomSelect from './CustomSelect.svelte';
+  import RemoteUsersPanel from './RemoteUsersPanel.svelte';
   import {
     app,
     openDb,
@@ -773,6 +774,9 @@
                   bind:value={apiTokenInput}
                 />
               </div>
+              {#if usingApi && app.dbOpen}
+                <RemoteUsersPanel />
+              {/if}
               {#if isTauri && app.dbOpen && !usingApi}
                 <div class="db-sub">
                   <div class="sg-title">{t('sync.title')}</div>

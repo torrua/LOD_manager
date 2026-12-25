@@ -1,5 +1,6 @@
 import { adapter, isRemoteApiMode, isTauri, setRemoteApiMode } from './api';
 import { HttpAdapter } from './api/httpAdapter';
+import { formatApiError } from './api/problem';
 import {
   getPlatform,
   readBinaryFile,
@@ -21,6 +22,8 @@ import type {
   Tab,
   ImportResult,
   PendingDelete,
+  UserPermission,
+  UserProfile,
 } from '../types';
 import { findAffixWord, findWordByName } from './text';
 import { t } from './i18n/index.svelte';
@@ -58,6 +61,8 @@ export const app = $state({
   wordCount: 0,
   theme: (localStorage.getItem('lod-theme') || 'dark') as 'dark' | 'light',
   isAdmin: isTauri as boolean,
+  currentUser: null as UserProfile | null,
+  userApiSupported: false,
   readonly: isTauri ? localStorage.getItem('lod-ro') === '1' : true,
   tab: 'words' as Tab,
   words: [] as WordListItem[],
@@ -159,16 +164,108 @@ export function expandMobileList() {
 }
 
 let _ftsUnlisten: (() => void) | null = null;
+let _settingsSyncTimer = 0;
+
+function scheduleUserSettingsSync() {
+  if (!app.userApiSupported || !app.currentUser || app.currentUser.id === 0) return;
+  if (!app.remoteApi && isTauri) return;
+  if (!adapter.saveUserSettings) return;
+  clearTimeout(_settingsSyncTimer);
+  _settingsSyncTimer = window.setTimeout(() => {
+    void adapter
+      .saveUserSettings?.({
+        theme: app.theme,
+        readonly: app.readonly,
+        prefs: app.prefs,
+      })
+      .catch(() => {});
+  }, 600);
+}
+
+export function can(perm: UserPermission): boolean {
+  if (isTauri && !app.remoteApi) return true;
+  const user = app.currentUser;
+  if (user) {
+    if (!user.is_active) return false;
+    if (Array.isArray(user.permissions)) return user.permissions.includes(perm);
+    return false;
+  }
+  return false;
+}
+
+export async function loadCurrentUser(): Promise<UserProfile | null> {
+  if (isTauri && !app.remoteApi) {
+    app.currentUser = null;
+    app.userApiSupported = false;
+    app.isAdmin = true;
+    return null;
+  }
+  if (!adapter.getCurrentUser) {
+    app.currentUser = null;
+    app.userApiSupported = false;
+    return null;
+  }
+  try {
+    const me = await adapter.getCurrentUser();
+    app.userApiSupported = true;
+    app.currentUser = me;
+    if (me) {
+      app.isAdmin =
+        me.is_active &&
+        (Array.isArray(me.permissions) ? me.permissions.includes('words:write') : false);
+      const s = me.settings;
+      if (s && typeof s === 'object') {
+        if (s.theme === 'dark' || s.theme === 'light') {
+          app.theme = s.theme;
+          document.documentElement.dataset.theme = s.theme;
+          localStorage.setItem('lod-theme', s.theme);
+        }
+        if (s.prefs && typeof s.prefs === 'object') {
+          Object.assign(app.prefs, s.prefs);
+          savePrefs();
+        }
+      }
+      return me;
+    }
+    app.isAdmin = false;
+    return null;
+  } catch (e) {
+    app.currentUser = null;
+    app.userApiSupported = false;
+    app.isAdmin = false;
+    const msg = formatApiError(e);
+    if (msg) toast(msg, 'err');
+    return null;
+  }
+}
+
+export async function updateDisplayName(displayName: string): Promise<boolean> {
+  const trimmed = displayName.trim();
+  if (!trimmed || !adapter.updateCurrentUser || !app.currentUser || app.currentUser.id === 0) {
+    return false;
+  }
+  try {
+    const updated = await adapter.updateCurrentUser({ display_name: trimmed });
+    app.currentUser = updated;
+    toast(t('users.profileSaved'), 'ok');
+    return true;
+  } catch (e) {
+    toast(formatApiError(e), 'err');
+    return false;
+  }
+}
 
 export function setPref<K extends keyof typeof app.prefs>(k: K, v: (typeof app.prefs)[K]) {
   app.prefs[k] = v;
   savePrefs();
+  scheduleUserSettingsSync();
 }
 export function toggleMetaField(field: string) {
   const idx = app.prefs.visibleMeta.indexOf(field);
   if (idx >= 0) app.prefs.visibleMeta = app.prefs.visibleMeta.filter((f) => f !== field);
   else app.prefs.visibleMeta = [...app.prefs.visibleMeta, field];
   savePrefs();
+  scheduleUserSettingsSync();
 }
 
 export function toggleDefLang(lang: string) {
@@ -180,11 +277,13 @@ export function toggleDefLang(lang: string) {
     app.prefs.defLangs = [...app.prefs.defLangs, norm];
   }
   savePrefs();
+  scheduleUserSettingsSync();
 }
 
 export function clearDefLangs() {
   app.prefs.defLangs = [];
   savePrefs();
+  scheduleUserSettingsSync();
 }
 
 export function toggleTheme() {
@@ -197,6 +296,7 @@ export function toggleTheme() {
   requestAnimationFrame(() => {
     root.classList.remove('theme-switching');
   });
+  scheduleUserSettingsSync();
 }
 export function toggleReadonly() {
   if (!app.isAdmin) {
@@ -245,6 +345,9 @@ export async function confirmPendingDelete() {
 }
 
 function getActor(): string | undefined {
+  if (app.remoteApi && app.currentUser?.display_name?.trim()) {
+    return app.currentUser.display_name.trim();
+  }
   const name = app.prefs.editorName.trim();
   return name || undefined;
 }
@@ -292,11 +395,7 @@ export async function initWebMode() {
     customUrl || envUrl || (typeof window !== 'undefined' ? window.location.origin : 'Remote API');
   try {
     // Editing in Web requires Telegram initData or an API token.
-    if (adapter.checkAdminStatus) {
-      app.isAdmin = await adapter.checkAdminStatus();
-    } else {
-      app.isAdmin = false;
-    }
+    await loadCurrentUser();
 
     // Web and TMA always start in safe read-only mode upon launch
     app.readonly = true;
@@ -321,6 +420,9 @@ export async function openDb(path: string) {
     return;
   }
   setRemoteApi(false);
+  app.currentUser = null;
+  app.userApiSupported = false;
+  app.isAdmin = true;
   // Android file picker returns content:// URIs which SQLite cannot open
   // directly. Copy the file into app_data_dir as lod.db (the canonical path)
   // so that it survives app restarts and updates.

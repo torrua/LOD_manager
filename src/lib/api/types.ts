@@ -9,6 +9,13 @@ import type {
   ELSearchParams,
   ChangeLogItem,
   RestoreResult,
+  UserProfile,
+  UserAdminItem,
+  UserRole,
+  CreateUserPayload,
+  UpdateUserPayload,
+  ApiTokenItem,
+  CreatedApiToken,
 } from '../../types';
 
 export interface GetWordsParams {
@@ -59,5 +66,24 @@ export interface DataAdapter {
   compactDb?(): Promise<string>;
   listChanges?(limit?: number, entityType?: string | null): Promise<ChangeLogItem[]>;
   restoreChange?(changeId: number, actor?: string): Promise<RestoreResult>;
+  getCurrentUser?(): Promise<UserProfile | null>;
+  updateCurrentUser?(patch: { display_name: string }): Promise<UserProfile>;
+  getUserSettings?(): Promise<Record<string, unknown>>;
+  saveUserSettings?(patch: Record<string, unknown>): Promise<Record<string, unknown>>;
+  listUsers?(params?: {
+    q?: string;
+    role?: UserRole | '';
+    is_active?: boolean;
+    limit?: number;
+    offset?: number;
+  }): Promise<UserAdminItem[]>;
+  createUser?(data: CreateUserPayload): Promise<UserAdminItem>;
+  updateUser?(userId: number, data: UpdateUserPayload): Promise<UserAdminItem>;
+  listUserTokens?(userId: number): Promise<ApiTokenItem[]>;
+  createUserToken?(
+    userId: number,
+    data: { label: string; expires_at?: string | null }
+  ): Promise<CreatedApiToken>;
+  revokeUserToken?(userId: number, tokenId: number): Promise<void>;
   onRevalidate?: ((key: string, data: unknown) => void) | undefined;
 }
