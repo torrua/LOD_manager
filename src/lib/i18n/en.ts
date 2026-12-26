@@ -390,6 +390,10 @@ export const en = {
   // Tools → Settings
   'tools.set.languageTitle': 'Interface Language',
   'tools.set.languageLabel': 'Language',
+  'tools.set.themeTitle': 'Theme',
+  'tools.set.themeSystem': 'System',
+  'tools.set.themeLight': 'Light',
+  'tools.set.themeDark': 'Dark',
   'tools.set.wordListFilter': 'Word List Filter',
   'tools.set.showActiveAt': 'Show words active at event',
   'tools.set.allWordsOpt': '— All words —',

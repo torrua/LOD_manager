@@ -1516,6 +1516,17 @@
     text-align: center;
   }
   @media (max-width: 640px) {
+    .sb-list {
+      scrollbar-gutter: auto;
+      scrollbar-width: none;
+    }
+    .sb-list::-webkit-scrollbar {
+      display: none;
+    }
+    .sb-list--reticle .si,
+    .ev-item {
+      margin: 0 var(--pad-x);
+    }
     .sb.mob-collapsed {
       height: auto;
     }

@@ -1,7 +1,13 @@
 <script lang="ts">
   import { openFilePicker, saveFileDialog, getAppVersion } from '../tauriBridge';
   import { adapter, isRemoteApiMode, isTauri } from '../api';
-  import { getApiBase, getApiToken, setApiToken, setCustomApiBase } from '../api/httpAdapter';
+  import {
+    getApiBase,
+    getApiToken,
+    normalizeApiBase,
+    setApiToken,
+    setCustomApiBase,
+  } from '../api/httpAdapter';
   import Icon from './Icon.svelte';
   import CustomSelect from './CustomSelect.svelte';
   import RemoteUsersPanel from './RemoteUsersPanel.svelte';
@@ -10,6 +16,8 @@
     openDb,
     createDb,
     closeDb,
+    getDefaultDbPath,
+    getLastDbPath,
     importFiles,
     convertTextFiles,
     exportHtmlContent,
@@ -20,6 +28,7 @@
     toast,
     loadDbStats,
     setPref,
+    setThemeMode,
     toggleMetaField,
     toggleDefLang,
     clearDefLangs,
@@ -110,11 +119,28 @@
   // ── Custom API base & token for web/TMA or Desktop remote mode ───────────
   let customApiInput = $state(getApiBase());
   let apiTokenInput = $state(getApiToken());
+  async function openLocalDb() {
+    setRemoteApi(false);
+    const localPath =
+      app.currentPlatform === 'android' ? await getDefaultDbPath() : getLastDbPath();
+    if (localPath) {
+      await openDb(localPath).catch((e) => toast(String(e), 'err'));
+    } else {
+      closeDb();
+    }
+  }
+
   async function saveCustomApi() {
-    setCustomApiBase(customApiInput);
+    const normalized = normalizeApiBase(customApiInput);
+    customApiInput = normalized;
+    setCustomApiBase(normalized);
     setApiToken(apiTokenInput);
     if (isTauri) {
-      setRemoteApi(Boolean(customApiInput.trim()));
+      if (!normalized) {
+        await openLocalDb();
+        return;
+      }
+      setRemoteApi(true);
     }
     toast(t('toast.apiUpdated'), 'ok');
     await openDb('');
@@ -674,14 +700,16 @@
 >
   {#if !embedded}
     <nav class="td-tabs">
-      {#each toolsTabs as tab}
-        <button
-          class={['td-tab', { on: app.toolsTab === tab }]}
-          onclick={() => (app.toolsTab = tab)}
-        >
-          {t(`tools.tab.${tab}` as TranslationKey)}
-        </button>
-      {/each}
+      <div class="td-tabs-scroll">
+        {#each toolsTabs as tab}
+          <button
+            class={['td-tab', { on: app.toolsTab === tab }]}
+            onclick={() => (app.toolsTab = tab)}
+          >
+            {t(`tools.tab.${tab}` as TranslationKey)}
+          </button>
+        {/each}
+      </div>
       <button
         class="td-tab td-tab-close"
         onclick={() => (app.toolsOpen = false)}
@@ -711,6 +739,16 @@
                 {#if app.currentPlatform === 'android'}
                   {#if !app.dbOpen}
                     <p class="td-hint">{t('app.dbLoading')}</p>
+                  {:else if usingApi}
+                    <div class="td-acts">
+                      <button
+                        class="btn btn-au btn-sm btn-keycap"
+                        onclick={() => void openLocalDb()}
+                      >
+                        <Icon name="database" size={15} />
+                        {t('tools.db.openDb')}
+                      </button>
+                    </div>
                   {/if}
                 {:else}
                   <div class="td-acts">
@@ -774,11 +812,11 @@
                 {t('tools.db.apiHint')}
               </p>
               <div style="display:flex;flex-direction:column;gap:.35rem">
-                <div style="display:flex;gap:.35rem">
+                <div style="display:flex;flex-wrap:wrap;gap:.35rem">
                   <input
                     type="text"
                     class="conv-dir-input"
-                    style="flex:1"
+                    style="flex:1;min-width:180px"
                     placeholder="https://api.logli.rutma.top"
                     bind:value={customApiInput}
                   />
@@ -1247,6 +1285,36 @@
                     {loc.nativeName}
                   </button>
                 {/each}
+              </div>
+            </div>
+
+            <div class="settings-group">
+              <div class="sg-title">{t('tools.set.themeTitle')}</div>
+              <div class="dir-row" role="group" aria-label={t('tools.set.themeTitle')}>
+                <button
+                  type="button"
+                  class={['dir-btn btn-keycap', { 'btn-active': app.themeMode === 'system' }]}
+                  onclick={() => setThemeMode('system')}
+                >
+                  <Icon name="theme" size={14} />
+                  {t('tools.set.themeSystem')}
+                </button>
+                <button
+                  type="button"
+                  class={['dir-btn btn-keycap', { 'btn-active': app.themeMode === 'light' }]}
+                  onclick={() => setThemeMode('light')}
+                >
+                  <Icon name="sun" size={14} />
+                  {t('tools.set.themeLight')}
+                </button>
+                <button
+                  type="button"
+                  class={['dir-btn btn-keycap', { 'btn-active': app.themeMode === 'dark' }]}
+                  onclick={() => setThemeMode('dark')}
+                >
+                  <Icon name="moon" size={14} />
+                  {t('tools.set.themeDark')}
+                </button>
               </div>
             </div>
 
@@ -1808,8 +1876,8 @@
       box-shadow: none;
       height: 85vh;
       height: 85dvh;
-      max-height: calc(100vh - 32px);
-      max-height: calc(100dvh - 32px);
+      max-height: calc(100vh - env(safe-area-inset-top, 0px) - 32px);
+      max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 32px);
       min-height: 50vh;
       min-height: 50dvh;
       overflow: hidden;
@@ -1835,6 +1903,20 @@
     padding: 8px 0 0 14px;
     background: transparent;
     flex-shrink: 0;
+  }
+  .td-tabs-scroll {
+    display: flex;
+    align-items: flex-end;
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    padding-top: 2px;
+    padding-right: 12px;
+  }
+  .td-tabs-scroll::-webkit-scrollbar {
+    display: none;
   }
   .td-tabs::after {
     display: none;
@@ -1929,11 +2011,12 @@
   }
   .td-tab.td-tab-close {
     flex: 0 0 82px;
-    margin-left: auto;
+    margin-left: -10px;
     margin-right: -46px;
     padding: 4px 46px 0 4px;
     background: transparent;
     color: var(--red);
+    z-index: calc(var(--z-base) + 5);
   }
   .td-tab.td-tab-close::before {
     background: var(--surf);
@@ -1967,7 +2050,13 @@
   @media (max-width: 640px) {
     .td-tabs {
       background: transparent;
-      padding: 6px 0 0 14px;
+      padding: 6px 0 0 8px;
+    }
+    .td-tabs-scroll .td-tab {
+      padding-left: 10px;
+      padding-right: 10px;
+      font-size: var(--fs-label);
+      letter-spacing: 0.03em;
     }
     .td-tab.td-tab-close {
       padding: 4px 46px 0 4px;

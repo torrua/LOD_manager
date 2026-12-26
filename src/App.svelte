@@ -6,6 +6,8 @@
   import type { TranslationKey } from './lib/i18n/index.svelte';
   import {
     app,
+    applyThemeToDocument,
+    resolveTheme,
     toggleTheme,
     toggleReadonly,
     toast,
@@ -195,8 +197,18 @@
     checkMobile();
     window.addEventListener('resize', checkMobile);
 
+    // Follow OS theme changes live when themeMode === 'system'
+    const darkMq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onSchemeChange = () => {
+      if (app.themeMode === 'system') {
+        app.theme = resolveTheme('system');
+        applyThemeToDocument(app.theme, 'system');
+      }
+    };
+    darkMq.addEventListener('change', onSchemeChange);
+
     (async () => {
-      document.documentElement.dataset.theme = app.theme;
+      applyThemeToDocument(app.theme, app.themeMode);
 
       // Initialize platform detection
       await initPlatform();
@@ -215,7 +227,7 @@
           if (tg.colorScheme) {
             app.theme = tg.colorScheme === 'light' ? 'light' : 'dark';
             localStorage.setItem('lod-theme', app.theme);
-            document.documentElement.dataset.theme = app.theme;
+            applyThemeToDocument(app.theme);
           }
         };
         syncTgTheme();
@@ -332,6 +344,7 @@
       document.removeEventListener('keydown', handler);
       document.removeEventListener('mouseup', mouseHandler);
       window.removeEventListener('resize', checkMobile);
+      darkMq.removeEventListener('change', onSchemeChange);
       if (isTelegram && typeof window !== 'undefined' && window.Telegram?.WebApp) {
         window.Telegram.WebApp.BackButton.offClick(handleTgBack);
       }
@@ -944,11 +957,18 @@
             </button>
             <button
               type="button"
-              class="btn btn-ic btn-keycap"
+              class={['btn btn-ic btn-keycap', { 'btn-active': app.themeMode === 'system' }]}
               onclick={toggleTheme}
               title={t('nav.toggleTheme')}
             >
-              <Icon name="theme" size={18} />
+              <Icon
+                name={app.themeMode === 'light'
+                  ? 'sun'
+                  : app.themeMode === 'dark'
+                    ? 'moon'
+                    : 'theme'}
+                size={18}
+              />
             </button>
             <button
               type="button"
@@ -1087,8 +1107,15 @@
           >
             <Icon name="help" size={18} />
           </button>
-          <button class="mb-btn btn-keycap" onclick={toggleTheme} title={t('nav.theme')}>
-            <Icon name="theme" size={18} />
+          <button
+            class={['mb-btn btn-keycap', { 'btn-active': app.themeMode === 'system' }]}
+            onclick={toggleTheme}
+            title={t('nav.theme')}
+          >
+            <Icon
+              name={app.themeMode === 'light' ? 'sun' : app.themeMode === 'dark' ? 'moon' : 'theme'}
+              size={18}
+            />
           </button>
           <button
             class={['mb-btn btn-keycap', { 'btn-active': app.toolsOpen }]}
@@ -1604,7 +1631,7 @@
     gap: var(--gap-sm);
     margin-top: 0.65rem;
     padding-top: 0.65rem;
-    padding-bottom: calc(var(--mob-bar-h, 56px) + 0.5rem);
+    padding-bottom: calc(var(--mob-bar-h, 56px) + env(safe-area-inset-bottom, 0px) + 0.5rem);
     border-top: 1px solid var(--border);
   }
   @media (min-width: 641px) {
@@ -1863,7 +1890,7 @@
     /* Workspace: normal layout (no auto-hide) */
     .workspace {
       flex: 1;
-      padding-bottom: var(--mob-bar-h, 56px);
+      padding-bottom: calc(var(--mob-bar-h, 56px) + env(safe-area-inset-bottom, 0px));
     }
   }
 
@@ -2388,7 +2415,7 @@
       flex: 1;
       flex-direction: column;
       padding-top: 0;
-      padding-bottom: var(--mob-bar-h, 56px);
+      padding-bottom: calc(var(--mob-bar-h, 56px) + env(safe-area-inset-bottom, 0px));
     }
     /* Header mobile styles */
     .top-bar {
@@ -2593,7 +2620,8 @@
     bottom: 0;
     left: 0;
     right: 0;
-    height: 180px;
+    height: calc(180px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
     background: var(--surf);
     border-top: 1px solid var(--gold-d);
     z-index: var(--z-toast);
