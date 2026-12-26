@@ -12,6 +12,8 @@
 
   type SectionId = 'structure' | 'el' | 'types' | 'usages' | 'grammar' | 'cases' | 'abbrevs';
 
+  const ORIGIN_SEP = ' | ';
+
   let filterQ = $state('');
   const open = $state<Record<SectionId, boolean>>({
     structure: true,
@@ -103,7 +105,9 @@
     <section id="sec-structure" class="hp-acc">
       <button class="hp-acc-head" onclick={() => toggleSection('structure')}>
         <span class="hp-acc-title">
-          {isRu ? 'Логлан → Английский: структура статьи' : 'Loglan to English: Parts of the Entry'}
+          {isRu
+            ? 'Логлан → Вернакулярный: структура статьи'
+            : 'Loglan to Vernacular: Parts of the Entry'}
         </span>
         <span class="hp-acc-chev" class:open={open.structure}>▾</span>
       </button>
@@ -148,20 +152,42 @@
             </div>
 
             <div class="origin-box">
-              <div class="sec-title">{t('word.origins')}</div>
+              <div class="mc-lbl">{t('word.origins')}</div>
               <div class="origin-text">
-                4/4E clear; 4/5J kirei; 3/4S clar o; 3/4F clair; 3/4G klar; 3/5R liegk ioi
+                <span class="origin-segs">
+                  <span class="origin-seg origin-seg-active">4/4E clear</span>
+                  <span class="origin-sep">{ORIGIN_SEP}</span>
+                  <span class="origin-seg">4/5J kirei</span>
+                  <span class="origin-sep">{ORIGIN_SEP}</span>
+                  <span class="origin-seg">3/4S clar o</span>
+                  <span class="origin-sep">{ORIGIN_SEP}</span>
+                  <span class="origin-seg">3/4F clair</span>
+                  <span class="origin-sep">{ORIGIN_SEP}</span>
+                  <span class="origin-seg">3/4G klar</span>
+                  <span class="origin-sep">{ORIGIN_SEP}</span>
+                  <span class="origin-seg origin-seg-active">3/5R liegk ioi</span>
+                </span>
               </div>
             </div>
 
-            <div class="sec-row">
-              <span class="sec-title">{t('word.definitions')}</span>
+            <div class="sec-row no-rule sec-row-defs">
+              <span class="sec-toggle">
+                <span class="sec-title">{t('word.definitions')}</span>
+              </span>
+              <span class="def-lang-bar">
+                <span class="def-lang-btn on">EN</span>
+                <span class="def-lang-btn on">RU</span>
+              </span>
+              <span class="sec-tail">
+                <span class="sec-cnt">6</span>
+                <span class="sec-arrow open">›</span>
+              </span>
             </div>
 
+            <div class="def-lang-hdr">EN</div>
             <ol class="def-list">
               <li class="def-item">
                 <div class="def-head">
-                  <span class="def-lang">en</span>
                   <span class="def-grammar">(2a)</span>
                   <span class="def-tags">[G-J]</span>
                 </div>
@@ -174,7 +200,6 @@
               </li>
               <li class="def-item">
                 <div class="def-head">
-                  <span class="def-lang">en</span>
                   <span class="def-grammar">(av)</span>
                 </div>
                 <div class="def-body">
@@ -184,7 +209,6 @@
               </li>
               <li class="def-item">
                 <div class="def-head">
-                  <span class="def-lang">en</span>
                   <span class="def-usage">pu kliri</span>
                   <span class="def-grammar">(n)</span>
                 </div>
@@ -195,8 +219,49 @@
               </li>
             </ol>
 
+            <div class="def-lang-hdr">RU</div>
+            <ol class="def-list">
+              <li class="def-item">
+                <div class="def-head">
+                  <span class="def-grammar">(2a)</span>
+                  <span class="def-tags">[G-J]</span>
+                </div>
+                <div class="def-body">
+                  <!-- eslint-disable-next-line svelte/no-at-html-tags -->
+                  {@html renderBody(
+                    'G «очевиднее»/«яснее»/«чётче»/«прозрачнее», чем J, перен. понятнее.'
+                  )}
+                </div>
+              </li>
+              <li class="def-item">
+                <div class="def-head">
+                  <span class="def-grammar">(av)</span>
+                </div>
+                <div class="def-body">
+                  <!-- eslint-disable-next-line svelte/no-at-html-tags -->
+                  {@html renderBody('«ясно»/«отчётливо», как модификатор предиката.')}
+                </div>
+              </li>
+              <li class="def-item">
+                <div class="def-head">
+                  <span class="def-usage">pu kliri</span>
+                  <span class="def-grammar">(n)</span>
+                </div>
+                <div class="def-body">
+                  <!-- eslint-disable-next-line svelte/no-at-html-tags -->
+                  {@html renderBody('«ясность»/«прозрачность»/«чёткость», частное свойство.')}
+                </div>
+              </li>
+            </ol>
+
             <div class="hp-rel">
-              <span class="sec-title">{t('word.usedIn')}</span>
+              <div class="sec-row no-rule">
+                <span class="sec-toggle">
+                  <span class="sec-title">{t('word.usedIn')}</span>
+                  <span class="sec-cnt">5</span>
+                  <span class="sec-arrow open">›</span>
+                </span>
+              </div>
               <div class="hp-rel-chips">
                 <span class="hp-rel-chip">bliklimao</span>
                 <span class="hp-rel-chip">klicea</span>
@@ -281,7 +346,7 @@
 
     <section id="sec-el" class="hp-acc">
       <button class="hp-acc-head" onclick={() => toggleSection('el')}>
-        <span class="hp-acc-title">{isRu ? 'Английский → Логлан' : 'English to Loglan'}</span>
+        <span class="hp-acc-title">{isRu ? 'Вернакулярный → Логлан' : 'Vernacular to Loglan'}</span>
         <span class="hp-acc-chev" class:open={open.el}>▾</span>
       </button>
       {#if open.el}
@@ -506,9 +571,9 @@
     color: var(--text);
   }
   .hp-header {
-    padding: 0.25rem 0 0.5rem;
+    padding: 0.25rem 0 0.6rem;
     border-bottom: 1px solid var(--border);
-    margin-bottom: 0.7rem;
+    margin-bottom: 0;
   }
   .hp-title-row {
     display: flex;
@@ -533,11 +598,17 @@
     align-items: center;
     gap: 0.4rem;
     flex-wrap: wrap;
+    flex: 1 1 260px;
+    justify-content: flex-end;
+    min-width: 0;
   }
   .hp-filter {
     position: relative;
     display: flex;
     align-items: center;
+    width: 100%;
+    max-width: 340px;
+    min-width: 0;
   }
   .hp-filter-input {
     font-family: inherit;
@@ -545,9 +616,10 @@
     border: 1px solid var(--border);
     border-radius: var(--r-md);
     color: var(--text);
-    padding: 0.24rem 1.4rem 0.24rem 0.5rem;
+    padding: 0.28rem 1.5rem 0.28rem 0.55rem;
     font-size: var(--fs-base);
-    width: 248px;
+    width: 100%;
+    min-width: 0;
   }
   .hp-filter-input:focus-visible {
     outline: none;
@@ -566,13 +638,13 @@
     line-height: 1;
   }
 
-  /* ── Compact Accordions ── */
+  /* ── Flat Hairline Accordions ── */
   .hp-acc {
-    border: 1px solid var(--border);
-    border-radius: var(--r-md);
-    background: var(--surf);
-    margin-bottom: 0.4rem;
-    overflow: hidden;
+    border: none;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    background: transparent;
+    margin-bottom: 0;
   }
   .hp-acc-head {
     font-family: inherit;
@@ -581,9 +653,10 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
-    padding: 0.42rem 0.65rem;
-    background: var(--surf2);
+    padding: 0.6rem 0.25rem;
+    background: transparent;
     border: none;
+    border-radius: var(--r-sm);
     color: var(--gold);
     font-size: var(--fs-md);
     font-weight: 600;
@@ -592,7 +665,7 @@
     transition: background 0.14s;
   }
   .hp-acc-head:hover {
-    background: var(--surf3);
+    background: var(--surf2);
   }
   .hp-acc-title {
     display: inline-flex;
@@ -622,8 +695,8 @@
     transform: rotate(0deg);
   }
   .hp-acc-body {
-    padding: 0.55rem 0.7rem;
-    border-top: 1px solid var(--border);
+    padding: 0.25rem 0.25rem 0.85rem;
+    border-top: none;
   }
 
   .hp-lead {
@@ -635,11 +708,11 @@
 
   /* ── Real Word Card Preview (mirrors WordDetail.svelte) ── */
   .hp-word-card {
-    background: var(--bg);
-    border: 1px solid var(--border2);
+    background: var(--surf);
+    border: 1px solid var(--border);
     border-radius: var(--r-md);
-    padding: 0.65rem 0.8rem;
-    margin-bottom: 0.65rem;
+    padding: 0.75rem 0.85rem;
+    margin-bottom: 0.8rem;
   }
   .hp-word-card .wd-head {
     display: flex;
@@ -652,7 +725,6 @@
     font-size: var(--fs-xl);
     font-weight: 700;
     color: var(--text);
-    font-style: italic;
     line-height: 1.2;
   }
   .hp-word-card .wd-badges {
@@ -676,19 +748,32 @@
   .hp-word-card .meta-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.25rem;
-    margin-bottom: 0.45rem;
+    gap: var(--sp-2);
+    margin-bottom: var(--sp-2);
   }
   .hp-word-card .meta-chip {
     display: inline-flex;
     flex-direction: column;
-    gap: 0.06rem;
+    gap: 0.14rem;
     background: var(--surf2);
     border: 1px solid var(--border);
     border-radius: var(--r-md);
-    padding: 0.22rem 0.48rem;
+    padding: 0.36rem 0.68rem;
+    min-width: 4.5rem;
+    max-width: 100%;
+  }
+  @media (max-width: 640px) {
+    .hp-word-card .meta-chip {
+      display: flex;
+      flex: 1 1 auto;
+      min-width: 0;
+      padding: 0.34rem 0.55rem;
+    }
   }
   .hp-word-card .origin-box {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-xs);
     background: var(--surf2);
     border: 1px solid var(--border);
     border-left: 2px solid var(--border3);
@@ -696,14 +781,113 @@
     padding: 0.4rem 0.7rem;
     margin-bottom: 0.55rem;
   }
-  .hp-word-card .origin-box .sec-title {
-    margin-bottom: 0.15rem;
-  }
   .hp-word-card .origin-text {
     font-size: var(--fs-sm);
     color: var(--text2);
     font-style: italic;
     line-height: 1.45;
+  }
+  .hp-word-card .origin-segs {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+  }
+  .hp-word-card .origin-seg {
+    color: var(--text2);
+  }
+  .hp-word-card .origin-seg-active {
+    color: var(--gold);
+  }
+  .hp-word-card .origin-sep {
+    color: var(--text3);
+    font-style: normal;
+    white-space: pre;
+  }
+  .hp-word-card .sec-row.no-rule {
+    border-bottom: none;
+  }
+  .hp-word-card .sec-row-defs {
+    gap: var(--sp-2);
+  }
+  .hp-word-card .sec-toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-sm);
+    flex: 1;
+    min-width: 0;
+  }
+  .hp-word-card .sec-toggle::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+    order: 1;
+  }
+  .hp-word-card .sec-tail {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--gap-sm);
+    flex-shrink: 0;
+  }
+  .hp-word-card .def-lang-bar {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-1);
+    flex-shrink: 0;
+  }
+  .hp-word-card .def-lang-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 20px;
+    font-family: inherit;
+    font-size: var(--fs-label);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    padding: 0 6px;
+    border-radius: var(--r-sm);
+    line-height: 1;
+    color: var(--gold);
+    background: var(--gold-g);
+    border: 1px solid var(--gold-d);
+  }
+  .hp-word-card .sec-cnt {
+    order: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 20px;
+    min-width: 20px;
+    font-size: var(--fs-label);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    padding: 0 6px;
+    border-radius: var(--r-sm);
+    background: var(--surf2);
+    color: var(--text2);
+    border: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .hp-word-card .sec-arrow {
+    order: 3;
+    font-size: var(--fs-md);
+    color: var(--text3);
+    flex-shrink: 0;
+    transform: rotate(90deg);
+    display: inline-block;
+    line-height: 1;
+  }
+  .hp-word-card .sec-arrow.open {
+    transform: rotate(-90deg);
+  }
+  .hp-word-card .def-lang-hdr {
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text3);
+    margin: 0.45rem 0 0.1rem;
   }
   .hp-word-card .def-list {
     list-style: decimal;
@@ -725,16 +909,6 @@
     margin-bottom: 0.1rem;
     min-height: 20px;
   }
-  .hp-word-card .def-lang {
-    font-size: var(--fs-xs);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--text3);
-    border: 1px solid var(--border);
-    border-radius: var(--r-sm);
-    padding: 0 0.22rem;
-    line-height: 1.35;
-  }
   .hp-word-card .def-usage {
     font-size: var(--fs-sm);
     color: var(--gold);
@@ -754,12 +928,10 @@
     color: var(--text);
   }
   .hp-rel {
-    margin-top: 0.5rem;
-    padding-top: 0.45rem;
-    border-top: 1px solid var(--border);
+    margin-top: 0.35rem;
     display: flex;
     flex-direction: column;
-    gap: 0.3rem;
+    gap: 0.25rem;
   }
   .hp-rel-chips {
     display: flex;
@@ -779,13 +951,13 @@
   .hp-grid-2 {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    gap: 0.5rem;
+    gap: 0.75rem 1.25rem;
   }
   .hp-card {
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: var(--r-md);
-    padding: 0.55rem 0.7rem;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 0.2rem 0;
     font-size: var(--fs-base);
     line-height: 1.5;
   }
