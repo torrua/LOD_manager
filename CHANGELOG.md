@@ -4,6 +4,18 @@ All notable changes to LOD Manager are documented here. See [conventional commit
 
 ---
 
+## [1.14.0](https://github.com/torrua/LOD_manager/releases/tag/v1.14.0) — 2026-12-26
+
+### Features
+
+- **Database Summary Breakdown**:
+  - Show `Languages` (`2 (EN, RU)`), per-language `Definitions` counts, and total + per-language `Keywords` (`keys`) in the **Summary** box across both local SQLite and remote API modes.
+  - Backwards-compatible optional fields (`definitions_by_language`, `key_count`, `keys_by_language`) for older API servers.
+- **Multilingual Vernacular Search**:
+  - Support filtering vernacular (`E→L`) search by one or more languages with normalized `NULL` language handling across SQLite and `loglan_api` v2 (`/api/v2/languages` and `/api/v2/search`).
+
+---
+
 ## [1.13.1](https://github.com/torrua/LOD_manager/releases/tag/v1.13.1) — 2026-12-26
 
 ### Fixes & Improvements
