@@ -4,6 +4,27 @@ All notable changes to LOD Manager are documented here. See [conventional commit
 
 ---
 
+## [1.13.0](https://github.com/torrua/LOD_manager/releases/tag/v1.13.0) — 2026-12-26
+
+### Features
+
+- **Multilingual Definition Import & Export**:
+  - Support importing multilingual definitions from `.jsonl` and `.txt` files with lemma `keys` (local picker and GitHub download).
+  - Export SQLite databases filtered by selected definition languages with atomic `VACUUM INTO`, orphaned key cleanup, and FTS5 index rebuild.
+  - Harden import/export: deduplicate `words` on `(id_old, name, event_start)`, strip UTF-8 BOM, warn when importing `Words.txt` without `WordSpell.txt`, and prevent overwriting the active database.
+- **`loglan_api` v2 Integration**: Integrate v2 users, roles, settings, and token management.
+- **Origin Language Highlighting & Keyboard Reticle Sync**:
+  - Highlight active-language origin segments in gold italic with `|` separators.
+  - Sync sidebar search reticle word during keyboard arrow navigation.
+  - Update `.jsonl` file placeholder text.
+
+### Fixes & UI
+
+- **Help Page Redesign**: Flatten nested section borders, fix clipped filter input and top spacing, sync the `kliri` preview card with `WordDetail` (metadata chip `min-width`, aligned section rules, language/count badges, EN/RU grouping, active origins), rename direction headings to _Vernacular_ / _Вернакулярный_, and deduplicate definition abbreviations.
+- **Remote Users Panel**: Style inputs and headings with design tokens.
+
+---
+
 ## [1.12.2](https://github.com/torrua/LOD_manager/releases/tag/v1.12.2) — 2026-12-25
 
 ### Fixes
