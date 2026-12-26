@@ -30,7 +30,7 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
-      - run: npm install
+      - run: npm ci
       - name: Sync version from tag
         shell: bash
         run: |
@@ -133,14 +133,6 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Install system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            build-essential pkg-config libssl-dev \
-            libglib2.0-dev libgtk-3-dev libwebkit2gtk-4.1-dev \
-            libappindicator3-dev librsvg2-dev patchelf
-
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -148,7 +140,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android,i686-linux-android
+          targets: aarch64-linux-android
 
       - uses: swatinem/rust-cache@v2
         with:
@@ -159,6 +151,8 @@ jobs:
           java-version: '17'
           distribution: temurin
 
+      - uses: gradle/actions/setup-gradle@v4
+
       - name: Setup Android SDK and NDK
         run: |
           export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
@@ -168,8 +162,8 @@ jobs:
           echo "Using Android SDK: $ANDROID_HOME"
           echo "Using Android NDK: $ANDROID_HOME/ndk/$NDK_VER"
 
-      - run: cargo install cargo-ndk --locked
-      - run: npm install
+      - uses: taiki-e/install-action@cargo-ndk
+      - run: npm ci
 
       - name: Sync version from tag
         run: |
