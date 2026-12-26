@@ -1755,7 +1755,7 @@ dependencies = [
 
 [[package]]
 name = "lod-manager"
-version = "1.14.0"
+version = "1.14.1"
 dependencies = [
  "rusqlite",
  "serde",
