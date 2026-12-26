@@ -367,7 +367,9 @@ jobs:
           echo "Using Android SDK: $ANDROID_HOME"
           echo "Using Android NDK: $ANDROID_HOME/ndk/$NDK_VER"
 
-      - uses: taiki-e/install-action@cargo-ndk
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
       - run: npm ci
 
       - name: Sync version from tag
