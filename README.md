@@ -10,11 +10,19 @@ Built with [Tauri v2](https://tauri.app) · Svelte 5 · Rust · SQLite (FTS5)
 
 Pre-built binaries are on the [Releases](../../releases) page:
 
-| Platform          | File                              |
-| ----------------- | --------------------------------- |
-| Windows installer | `LOD.Manager_1.7.x_x64-setup.exe` |
-| Windows MSI       | `LOD.Manager_1.7.x_x64_en-US.msi` |
-| Android (ARM64)   | `LOD.Manager_1.7.x_aarch64.apk`   |
+| Platform              | File                               |
+| --------------------- | ---------------------------------- |
+| Windows installer     | `LOD.Manager_1.14.x_x64-setup.exe` |
+| Windows MSI           | `LOD.Manager_1.14.x_x64_en-US.msi` |
+| macOS (Apple Silicon) | `LOD.Manager_1.14.x_aarch64.dmg`   |
+| macOS (Intel)         | `LOD.Manager_1.14.x_x64.dmg`       |
+| Android (ARM64)       | `LOD.Manager_1.14.x_aarch64.apk`   |
+
+> **macOS note:** Release builds are currently not Apple-notarized. On first launch, right-click **LOD Manager.app** → **Open**, or run:
+>
+> ```bash
+> xattr -cr "/Applications/LOD Manager.app"
+> ```
 
 ---
 
@@ -22,9 +30,10 @@ Pre-built binaries are on the [Releases](../../releases) page:
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org) 20 LTS
+- [Node.js](https://nodejs.org) 24 LTS
 - [Rust](https://rustup.rs) stable (msvc toolchain on Windows)
 - **Windows only:** [Visual Studio Build Tools 2022](https://visualstudio.microsoft.com/downloads/) with "Desktop development with C++"
+- **macOS only:** Xcode Command Line Tools (`xcode-select --install`)
 - WebView2 (ships with Windows 11; installer available from Microsoft)
 
 ### Available commands
@@ -57,6 +66,20 @@ npm run tauri build
 #         src-tauri/target/release/bundle/nsis/
 ```
 
+### Build for macOS
+
+```bash
+# Apple Silicon (M1–M4)
+rustup target add aarch64-apple-darwin
+npm run tauri build -- --target aarch64-apple-darwin
+
+# Intel
+rustup target add x86_64-apple-darwin
+npm run tauri build -- --target x86_64-apple-darwin
+# Output: src-tauri/target/<target>/release/bundle/dmg/
+#         src-tauri/target/<target>/release/bundle/macos/
+```
+
 ### Build for Android (local)
 
 ```bash
@@ -80,18 +103,18 @@ npm run tauri android build --debug
    - `package.json` → `"version"`
    - `src-tauri/tauri.conf.json` → `"version"`
    - `src-tauri/Cargo.toml` → `version`
-     (current: `1.7.2`)
+     (current: `1.14.2`)
 
 2. Commit and push a tag:
 
 ```bash
 git add package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml
-git commit -m "chore: bump version to 1.7.2"
-git tag v1.7.2
+git commit -m "chore(release): v1.14.2"
+git tag v1.14.2
 git push && git push --tags
 ```
 
-GitHub Actions builds Windows MSI + signed APK and attaches them to a new GitHub Release automatically.
+GitHub Actions creates the release once (`prepare-release`), builds Windows (NSIS + MSI), macOS (Apple Silicon `aarch64` + Intel `x86_64`), and signed Android APK, merges updater metadata into `latest.json`, and attaches everything to the GitHub Release automatically.
 
 ---
 

@@ -4,6 +4,23 @@ All notable changes to LOD Manager are documented here. See [conventional commit
 
 ---
 
+## [1.14.2](https://github.com/torrua/LOD_manager/releases/tag/v1.14.2) — 2026-12-26
+
+### CI & Release
+
+- **macOS Builds (`aarch64` + `x86_64`)**:
+  - Add matrix `macos` build job on `macos-latest` producing `.dmg` installers and updater archives (`.app.tar.gz` + `.sig`) for both Apple Silicon (`darwin-aarch64`) and Intel (`darwin-x86_64`).
+  - Rename macOS updater archives with an architecture suffix (`LOD.Manager_<version>_<arch>.app.tar.gz`) to prevent filename collisions in GitHub Releases.
+  - Register `icons/icon.icns` in `src-tauri/tauri.conf.json`.
+- **Release Workflow Hardening**:
+  - Add a `prepare-release` job to create the GitHub Release once and eliminate parallel `gh release create` race conditions.
+  - Merge Windows and macOS updater metadata into a single `latest.json` via a dedicated `updater` job that runs whenever at least one desktop platform succeeds and warns on missing platforms.
+  - Fail loudly on empty upload lists, missing updater archives, or empty signatures; pass all shell variables to inline Node scripts via `env:` / `process.env`.
+  - Fix Android CI action resolution by switching `taiki-e/install-action@cargo-ndk` to `taiki-e/install-action@v2` with `tool: cargo-ndk`.
+  - Upgrade GitHub Actions to Node.js 24 native majors (`actions/upload-artifact@v7`, `actions/download-artifact@v8`, `gradle/actions/setup-gradle@v6`).
+
+---
+
 ## [1.14.1](https://github.com/torrua/LOD_manager/releases/tag/v1.14.1) — 2026-12-26
 
 ### Fixes & Improvements
