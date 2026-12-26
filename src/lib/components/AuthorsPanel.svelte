@@ -130,8 +130,7 @@
       <div class="fg">
         <label for="ap-initials">{t('authors.initials')}</label><input
           id="ap-initials"
-          class="fi"
-          class:dirty={form.initials !== initial.initials}
+          class={['fi', { dirty: form.initials !== initial.initials }]}
           bind:value={form.initials}
           placeholder="JCB"
           autocomplete="off"
@@ -140,8 +139,7 @@
       <div class="fg">
         <label for="ap-fname">{t('authors.fullName')}</label><input
           id="ap-fname"
-          class="fi"
-          class:dirty={form.full_name !== initial.full_name}
+          class={['fi', { dirty: form.full_name !== initial.full_name }]}
           bind:value={form.full_name}
           placeholder="James Cooke Brown"
           autocomplete="off"
@@ -152,8 +150,7 @@
       <label for="ap-notes">{t('authors.notes')}</label>
       <textarea
         id="ap-notes"
-        class="fta"
-        class:dirty={form.notes !== initial.notes}
+        class={['fta', { dirty: form.notes !== initial.notes }]}
         bind:value={form.notes}
         rows="2"
         placeholder={t('authors.notesPh')}></textarea>

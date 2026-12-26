@@ -130,8 +130,7 @@
       <div class="fg">
         <label for="tp-name">{tr('types.name')}</label><input
           id="tp-name"
-          class="fi"
-          class:dirty={form.name !== initial.name}
+          class={['fi', { dirty: form.name !== initial.name }]}
           bind:value={form.name}
           placeholder="C-Prim"
           autocomplete="off"
@@ -140,8 +139,7 @@
       <div class="fg">
         <label for="tp-abbr">{tr('types.abbreviation')}</label><input
           id="tp-abbr"
-          class="fi"
-          class:dirty={form.type_x !== initial.type_x}
+          class={['fi', { dirty: form.type_x !== initial.type_x }]}
           bind:value={form.type_x}
           placeholder="CP"
           autocomplete="off"
@@ -150,8 +148,7 @@
       <div class="fg">
         <label for="tp-group">{tr('types.group')}</label><input
           id="tp-group"
-          class="fi"
-          class:dirty={form.group_ !== initial.group_}
+          class={['fi', { dirty: form.group_ !== initial.group_ }]}
           bind:value={form.group_}
           placeholder="Primitive"
           autocomplete="off"

@@ -154,11 +154,15 @@
     <div class="type-picker">
       <button
         type="button"
-        class="btn btn-keycap type-icon-btn"
-        class:btn-ic={!app.typeFilter}
-        class:has-filter={!!app.typeFilter}
-        class:open={typeMenuOpen}
-        class:btn-active={!!app.typeFilter}
+        class={[
+          'btn btn-keycap type-icon-btn',
+          {
+            'btn-ic': !app.typeFilter,
+            'has-filter': !!app.typeFilter,
+            open: typeMenuOpen,
+            'btn-active': !!app.typeFilter,
+          },
+        ]}
         aria-pressed={!!app.typeFilter}
         title={app.typeFilter ? typeLabel : t('sidebar.allTypes')}
         aria-label={t('sidebar.allTypes')}
@@ -192,8 +196,7 @@
         >
           <button
             type="button"
-            class="type-opt"
-            class:on={app.typeFilter === ''}
+            class={['type-opt', { on: app.typeFilter === '' }]}
             role="option"
             aria-selected={app.typeFilter === ''}
             onclick={() => selectTypeFilter('')}
@@ -201,12 +204,11 @@
             {t('sidebar.allTypes')}
           </button>
           {#each groups as g}
-            {@const groupVal = `__g__${g}`}
-            {@const groupTitle = g === 'Other' ? t('sidebar.otherGroup') : g}
+            {const groupVal = $derived(`__g__${g}`)}
+            {const groupTitle = $derived(g === 'Other' ? t('sidebar.otherGroup') : g)}
             <button
               type="button"
-              class="type-opt type-group"
-              class:on={app.typeFilter === groupVal}
+              class={['type-opt type-group', { on: app.typeFilter === groupVal }]}
               role="option"
               aria-selected={app.typeFilter === groupVal}
               onclick={() => selectTypeFilter(groupVal)}
@@ -218,8 +220,7 @@
               {#each app.types.filter((tp) => (tp.group_ || 'Other') === g) as tp}
                 <button
                   type="button"
-                  class="type-opt type-item"
-                  class:on={app.typeFilter === tp.name}
+                  class={['type-opt type-item', { on: app.typeFilter === tp.name }]}
                   role="option"
                   aria-selected={app.typeFilter === tp.name}
                   onclick={() => selectTypeFilter(tp.name)}
@@ -236,9 +237,10 @@
     <div class="type-picker">
       <button
         type="button"
-        class="btn btn-keycap type-icon-btn has-filter"
-        class:open={elMenuOpen}
-        class:btn-active={elKind !== 'fts'}
+        class={[
+          'btn btn-keycap type-icon-btn has-filter',
+          { open: elMenuOpen, 'btn-active': elKind !== 'fts' },
+        ]}
         aria-pressed={elKind !== 'fts'}
         title={elKindTitle}
         aria-label={elKindTitle}
@@ -264,8 +266,7 @@
         >
           <button
             type="button"
-            class="type-opt"
-            class:on={elKind === 'fts'}
+            class={['type-opt', { on: elKind === 'fts' }]}
             role="option"
             aria-selected={elKind === 'fts'}
             title={t('sidebar.ftsTitle')}
@@ -275,8 +276,7 @@
           </button>
           <button
             type="button"
-            class="type-opt"
-            class:on={elKind === 'like'}
+            class={['type-opt', { on: elKind === 'like' }]}
             role="option"
             aria-selected={elKind === 'like'}
             title={t('sidebar.likeTitle')}
@@ -286,8 +286,7 @@
           </button>
           <button
             type="button"
-            class="type-opt"
-            class:on={elKind === 'keywords'}
+            class={['type-opt', { on: elKind === 'keywords' }]}
             role="option"
             aria-selected={elKind === 'keywords'}
             title={t('sidebar.keywordsTitle')}
@@ -301,9 +300,10 @@
   {/if}
   <button
     type="button"
-    class="btn btn-ic btn-keycap mode-btn"
-    class:el={elMode}
-    class:btn-active={app.prefs.autoSearchLang}
+    class={[
+      'btn btn-ic btn-keycap mode-btn',
+      { el: elMode, 'btn-active': app.prefs.autoSearchLang },
+    ]}
     aria-pressed={app.prefs.autoSearchLang}
     title={modeTitle}
     onpointerdown={onModePointerDown}

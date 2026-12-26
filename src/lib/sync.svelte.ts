@@ -9,6 +9,7 @@ import {
   loadTypes,
   loadAuthors,
   loadDbStats,
+  logDebug,
   toast,
 } from './store.svelte';
 import { t } from './i18n/index.svelte';
@@ -214,6 +215,7 @@ export async function checkSyncStatus(): Promise<SyncStatusResponse | null> {
     if (!res.ok) throw await parseApiError(res);
     const data = (await res.json()) as SyncStatusResponse;
     syncState.serverLatestId = data.latest_change_id;
+    logDebug(`[SYNC] status ok (latest=${data.latest_change_id})`);
     const st = loadSyncState();
     if (typeof data.min_available_change_id === 'number') {
       st.minAvailableChangeId = data.min_available_change_id;
@@ -224,6 +226,7 @@ export async function checkSyncStatus(): Promise<SyncStatusResponse | null> {
     return data;
   } catch (e) {
     syncState.lastError = formatApiError(e);
+    logDebug(`[SYNC] status error: ${syncState.lastError}`);
     return null;
   } finally {
     syncState.checking = false;
@@ -254,6 +257,7 @@ export async function runTwoWaySync(opts?: {
 
   syncState.syncing = true;
   syncState.lastError = '';
+  logDebug('[SYNC] start');
 
   const st = loadSyncState();
   const syncedSet = new Set(st.syncedOpIds);
@@ -411,6 +415,9 @@ export async function runTwoWaySync(opts?: {
 
     // 4. Refresh UI
     await Promise.all([loadWords(), loadEvents(), loadTypes(), loadAuthors(), loadDbStats()]);
+    logDebug(
+      `[SYNC] done (pushed=${pushedCount}, pulled=${pulledCount}, conflicts=${newConflicts.length}, reset=${pullResetHit})`
+    );
 
     if (newConflicts.length > 0) {
       toast(t('sync.conflictsFound', { count: newConflicts.length }), 'info');
@@ -444,6 +451,7 @@ export async function resetAndResync(): Promise<void> {
   }
   const initialPullCursor =
     typeof minAvailable === 'number' && minAvailable > 1 ? minAvailable - 1 : 0;
+  logDebug(`[SYNC] resetAndResync (cursor=${initialPullCursor})`);
 
   const ok = await runTwoWaySync({ silentDoneToast: true, initialPullCursor });
   if (ok) {

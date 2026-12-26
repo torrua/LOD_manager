@@ -609,16 +609,14 @@
 </script>
 
 <aside
-  class="sb"
-  class:mob-collapsed={app.mobileListCollapsed}
+  class={['sb', { 'mob-collapsed': app.mobileListCollapsed }]}
   style="width:{sbWidth}px;--sb-w:{sbWidth}px"
 >
   <!-- Integrated inline search row only for E→L mode -->
   {#if !app.toolsOpen && app.tab === 'words' && elMode}
     <div class="sb-filter">
       <div
-        class="search-row inline-search-row"
-        class:searching={elFocused || hasQuery}
+        class={['search-row inline-search-row', { searching: elFocused || hasQuery }]}
         style="height:{rowH}px"
       >
         <div class="reticle-input-wrap">
@@ -663,7 +661,7 @@
           />
         </div>
         {#if app.tab === 'words' && statusLine}
-          {@const activeEvent = getActiveEvent()}
+          {const activeEvent = $derived(getActiveEvent())}
           <span
             class="inline-count"
             title={activeEvent ? t('app.filteredTo', { name: activeEvent.name }) : statusLine}
@@ -699,7 +697,10 @@
   <div class="sb-list-wrap">
     {#if !app.toolsOpen && app.tab === 'words' && app.searchMode === 'le'}
       <div class="sb-reticle-bg" style="height:{rowH}px" aria-hidden="true"></div>
-      <div class="sb-reticle" class:searching={reticleFocused || hasQuery} style="height:{rowH}px">
+      <div
+        class={['sb-reticle', { searching: reticleFocused || hasQuery }]}
+        style="height:{rowH}px"
+      >
         <div class="reticle-input-wrap">
           {#if reticleFocused || hasQuery}
             <span class="reticle-ghost" aria-hidden="true">
@@ -725,8 +726,7 @@
           <input
             id="wsearch"
             type="text"
-            class="reticle-input"
-            class:active={reticleFocused || hasQuery}
+            class={['reticle-input', { active: reticleFocused || hasQuery }]}
             placeholder={!reticleFocused && !showReticle ? placeholder : ''}
             aria-label={t('sidebar.searchPrefix')}
             autocomplete="off"
@@ -788,11 +788,15 @@
     {/if}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
-      class="sb-list"
-      class:sb-list--reticle={showReticle}
-      class:sb-list--auto-open={app.prefs.autoOpenOnScroll}
-      class:sb-list--flying={isFlyingToReticle}
-      class:sb-list--scrolling={isScrolling}
+      class={[
+        'sb-list',
+        {
+          'sb-list--reticle': showReticle,
+          'sb-list--auto-open': app.prefs.autoOpenOnScroll,
+          'sb-list--flying': isFlyingToReticle,
+          'sb-list--scrolling': isScrolling,
+        },
+      ]}
       id="sb-list"
       bind:this={listEl}
       bind:clientHeight={clientH}
@@ -847,12 +851,16 @@
             <div style="height:{topPad}px;flex-shrink:0"></div>
             {#each app.filteredWords.slice(vStart, vEnd) as w, i (w.id)}
               <div
-                class="si"
+                class={[
+                  'si',
+                  {
+                    on: app.curWord?.id === w.id || app.loadingWordId === w.id,
+                    'in-reticle': showReticle && reticleIdx === vStart + i,
+                    loading: app.loadingWordId === w.id,
+                  },
+                ]}
                 data-idx={vStart + i}
                 style="height:{rowH}px"
-                class:on={app.curWord?.id === w.id || app.loadingWordId === w.id}
-                class:in-reticle={showReticle && reticleIdx === vStart + i}
-                class:loading={app.loadingWordId === w.id}
                 role="button"
                 tabindex="0"
                 onclick={(e) => {
@@ -889,7 +897,9 @@
             {/if}
           {/if}
         {:else if app.tab === 'events'}
-          {@const selectedEventIdx = filteredEvents.findIndex((e) => e.id === app.curEvent?.id)}
+          {const selectedEventIdx = $derived(
+            filteredEvents.findIndex((e) => e.id === app.curEvent?.id)
+          )}
           {#if selectedEventIdx >= 0}
             <div
               class="ev-reticle-bg"
@@ -904,10 +914,9 @@
           {/if}
           {#each filteredEvents as ev, i (ev.id)}
             <div
-              class="si ev-item"
+              class={['si ev-item', { on: app.curEvent?.id === ev.id }]}
               data-idx={i}
               style="height:{rowH}px"
-              class:on={app.curEvent?.id === ev.id}
               role="button"
               tabindex="0"
               onclick={(e) => {
@@ -935,8 +944,7 @@
   <!-- Resize handle — far right, doesn't touch scrollbar -->
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <div
-    class="sb-resize"
-    class:drag={dragging}
+    class={['sb-resize', { drag: dragging }]}
     style:--resize-y={resizeY !== null ? `${resizeY}px` : '50%'}
     onmousemove={(e) => updateResizeY(e.clientY, e.currentTarget)}
     onmousedown={dragStart}

@@ -306,11 +306,21 @@ export function toggleReadonly() {
   app.readonly = !app.readonly;
   localStorage.setItem('lod-ro', app.readonly ? '1' : '0');
 }
+export function logDebug(msg: string) {
+  const timestamp = new Date().toLocaleTimeString();
+  app.debugLog = [...app.debugLog.slice(-199), `[${timestamp}] ${msg}`];
+}
+
 export function toast(
   msg: string,
   kind: 'ok' | 'err' | 'info' = 'ok',
   opts?: { actionLabel?: string; onAction?: () => void; duration?: number }
 ) {
+  if (kind === 'err') {
+    logDebug(`[ERR] ${msg}`);
+  } else if (kind === 'info') {
+    logDebug(`[INFO] ${msg}`);
+  }
   clearTimeout(app.toastTimer);
   const next: NonNullable<typeof app.toast> = { msg, kind };
   if (opts?.actionLabel && opts.onAction) {
@@ -455,6 +465,7 @@ export async function openDb(path: string) {
   await loadAll();
   await autoSelectLatestEvent();
   app.panel = 'welcome';
+  logDebug(`[DB] Opened (${app.words.length} words)`);
   toast(t('toast.opened', { count: app.words.length.toLocaleString() }), 'ok');
   if (app.words.length === 0) app.suggestImport = true;
   checkFts().catch(() => {});
@@ -489,6 +500,7 @@ export async function createDb(path: string) {
   await loadAll();
   await autoSelectLatestEvent();
   app.panel = 'welcome';
+  logDebug('[DB] Created new database');
   toast(t('toast.newDbCreated'), 'ok');
   app.suggestImport = true;
 }
@@ -547,6 +559,10 @@ export async function loadWords() {
     app.wordCount = 0;
     applyFilter();
   }
+}
+
+if ('onLog' in adapter) {
+  adapter.onLog = (msg: string) => logDebug(`[API] ${msg}`);
 }
 
 if ('onRevalidate' in adapter) {
@@ -1257,10 +1273,7 @@ export async function initPlatform() {
 export async function checkForUpdate() {
   if (!isTauri || app.currentPlatform === 'android' || app.currentPlatform === 'ios') return;
 
-  const log = (msg: string) => {
-    const timestamp = new Date().toLocaleTimeString();
-    app.debugLog = [...app.debugLog.slice(-29), `[${timestamp}] ${msg}`];
-  };
+  const log = (msg: string) => logDebug(`[UPD] ${msg}`);
 
   log('Starting update check...');
   log(`Platform: ${app.currentPlatform}`);

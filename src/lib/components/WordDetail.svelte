@@ -382,7 +382,7 @@
   const sortedParents = $derived(sortParentsByOrigin(parentRefs, word.origin));
 </script>
 
-<article class="wd" class:wd-loading={loading}>
+<article class={['wd', { 'wd-loading': loading }]}>
   <!-- ── HEAD ────────────────────────────────────────────────────── -->
   <div class="wd-head">
     <div class="wd-name">{word.name}</div>
@@ -452,7 +452,9 @@
                   {#if i > 0}
                     <span class="origin-sep">{ORIGIN_SEP}</span>
                   {/if}
-                  <span class="origin-seg" class:origin-seg-active={seg.active}>{seg.text}</span>
+                  <span class={['origin-seg', { 'origin-seg-active': seg.active }]}>
+                    {seg.text}
+                  </span>
                 {/each}
               </span>
             {:else}
@@ -474,11 +476,12 @@
       {#if availableLangs.length <= 3}
         <div class="def-lang-bar" role="group" aria-label={t('tools.set.defLangs')}>
           {#each availableLangs as code}
-            {@const isOn = localDefLangs.length === 0 || langFilterState.effective.includes(code)}
+            {const isOn = $derived(
+              localDefLangs.length === 0 || langFilterState.effective.includes(code)
+            )}
             <button
               type="button"
-              class="def-lang-btn"
-              class:on={isOn}
+              class={['def-lang-btn', { on: isOn }]}
               aria-pressed={isOn}
               onclick={() => toggleLocalDefLang(code)}
             >
@@ -508,12 +511,12 @@
             ></button>
             <div class="def-lang-menu" role="group" aria-label={t('tools.set.defLangs')}>
               {#each availableLangs as code}
-                {@const isOn =
-                  localDefLangs.length === 0 || langFilterState.effective.includes(code)}
+                {const isOn = $derived(
+                  localDefLangs.length === 0 || langFilterState.effective.includes(code)
+                )}
                 <button
                   type="button"
-                  class="def-lang-opt"
-                  class:on={isOn}
+                  class={['def-lang-opt', { on: isOn }]}
                   aria-pressed={isOn}
                   onclick={() => toggleLocalDefLang(code)}
                 >
@@ -535,7 +538,7 @@
         : undefined}
     >
       <span class="sec-cnt">{visibleDefs.length}</span>
-      <span class="sec-arrow" class:open={defsOpen}>›</span>
+      <span class={['sec-arrow', { open: defsOpen }]}>›</span>
     </button>
     {#if !app.readonly}
       <button class="btn btn-g btn-sm btn-keycap def-add-btn" onclick={startNewDef}>
@@ -548,10 +551,9 @@
     <li class="def-item">
       <div class="def-head">
         {#if d.usage}
-          {@const tip = app.prefs.showTooltips ? usageTip(d.usage) : null}
+          {const tip = $derived(app.prefs.showTooltips ? usageTip(d.usage) : null)}
           <span
-            class="def-usage"
-            class:has-tip={!!tip}
+            class={['def-usage', { 'has-tip': !!tip }]}
             title={tip ?? undefined}
             role="button"
             tabindex="0"
@@ -562,10 +564,9 @@
           </span>
         {/if}
         {#if d.grammar}
-          {@const tip = app.prefs.showTooltips ? grammarTip(d.grammar) : null}
+          {const tip = $derived(app.prefs.showTooltips ? grammarTip(d.grammar) : null)}
           <span
-            class="def-grammar"
-            class:has-tip={!!tip}
+            class={['def-grammar', { 'has-tip': !!tip }]}
             title={tip ?? undefined}
             role="button"
             tabindex="0"
@@ -576,10 +577,9 @@
           </span>
         {/if}
         {#if d.tags}
-          {@const tip = app.prefs.showTooltips ? tagsTip(d.tags) : null}
+          {const tip = $derived(app.prefs.showTooltips ? tagsTip(d.tags) : null)}
           <span
-            class="def-tags"
-            class:has-tip={!!tip}
+            class={['def-tags', { 'has-tip': !!tip }]}
             title={tip ?? undefined}
             role="button"
             tabindex="0"
@@ -656,7 +656,7 @@
       <button class="sec-toggle" onclick={() => (usedInOpen = !usedInOpen)}>
         <span class="sec-title">{t('word.usedIn')}</span>
         <span class="sec-cnt">{usedInRefs.length}</span>
-        <span class="sec-arrow" class:open={usedInOpen}>›</span>
+        <span class={['sec-arrow', { open: usedInOpen }]}>›</span>
       </button>
     </div>
     {#if usedInOpen}
@@ -676,7 +676,7 @@
       <button class="sec-toggle" onclick={() => (parentsOpen = !parentsOpen)}>
         <span class="sec-title">{t('word.parents')}</span>
         <span class="sec-cnt">{sortedParents.length}</span>
-        <span class="sec-arrow" class:open={parentsOpen}>›</span>
+        <span class={['sec-arrow', { open: parentsOpen }]}>›</span>
       </button>
     </div>
     {#if parentsOpen}
@@ -696,7 +696,7 @@
       <button class="sec-toggle" onclick={() => (childrenOpen = !childrenOpen)}>
         <span class="sec-title">{t('word.children')}</span>
         <span class="sec-cnt">{nonUsedChildren.length}</span>
-        <span class="sec-arrow" class:open={childrenOpen}>›</span>
+        <span class={['sec-arrow', { open: childrenOpen }]}>›</span>
       </button>
     </div>
     {#if childrenOpen}
@@ -741,8 +741,7 @@
         <label for="def-grammar">{t('def.grammar')}</label>
         <input
           id="def-grammar"
-          class="fi"
-          class:dirty={defForm.grammar !== defInitial.grammar}
+          class={['fi', { dirty: defForm.grammar !== defInitial.grammar }]}
           bind:value={defForm.grammar}
           placeholder={t('def.grammarPh')}
           autocomplete="off"
@@ -752,8 +751,7 @@
         <label for="def-usage">{t('def.usage')}</label>
         <input
           id="def-usage"
-          class="fi"
-          class:dirty={defForm.usage !== defInitial.usage}
+          class={['fi', { dirty: defForm.usage !== defInitial.usage }]}
           bind:value={defForm.usage}
           placeholder={t('def.usagePh')}
           autocomplete="off"
@@ -763,8 +761,7 @@
         <label for="def-tags">{t('def.tags')}</label>
         <input
           id="def-tags"
-          class="fi"
-          class:dirty={defForm.tags !== defInitial.tags}
+          class={['fi', { dirty: defForm.tags !== defInitial.tags }]}
           bind:value={defForm.tags}
           placeholder={t('def.tagsPh')}
           autocomplete="off"
@@ -774,8 +771,7 @@
         <label for="def-lang">{t('def.lang')}</label>
         <input
           id="def-lang"
-          class="fi"
-          class:dirty={defForm.language !== defInitial.language}
+          class={['fi', { dirty: defForm.language !== defInitial.language }]}
           bind:value={defForm.language}
           placeholder={t('def.langPh')}
           autocomplete="off"
@@ -786,8 +782,7 @@
       <label for="def-body">{t('def.body')}</label>
       <textarea
         id="def-body"
-        class="fta"
-        class:dirty={defForm.body !== defInitial.body}
+        class={['fta', { dirty: defForm.body !== defInitial.body }]}
         bind:value={defForm.body}
         rows="3"></textarea>
     </div>

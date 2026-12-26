@@ -86,4 +86,5 @@ export interface DataAdapter {
   ): Promise<CreatedApiToken>;
   revokeUserToken?(userId: number, tokenId: number): Promise<void>;
   onRevalidate?: ((key: string, data: unknown) => void) | undefined;
+  onLog?: ((msg: string) => void) | undefined;
 }

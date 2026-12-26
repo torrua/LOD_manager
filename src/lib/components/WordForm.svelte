@@ -123,9 +123,7 @@
       <label for="wf-name">{tr('wordForm.word')}</label>
       <input
         id="wf-name"
-        class="fi"
-        class:dirty={form.name !== initial.name}
-        class:err={errors.name}
+        class={['fi', { dirty: form.name !== initial.name, err: errors.name }]}
         bind:value={form.name}
         placeholder={tr('wordForm.wordPh')}
         autocomplete="off"
@@ -151,8 +149,7 @@
       <label for="wf-source">{tr('wordForm.source')}</label>
       <input
         id="wf-source"
-        class="fi"
-        class:dirty={form.source !== initial.source}
+        class={['fi', { dirty: form.source !== initial.source }]}
         bind:value={form.source}
         placeholder={tr('wordForm.sourcePh')}
         autocomplete="off"
@@ -162,8 +159,7 @@
       <label for="wf-year">{tr('wordForm.year')}</label>
       <input
         id="wf-year"
-        class="fi"
-        class:dirty={form.year !== initial.year}
+        class={['fi', { dirty: form.year !== initial.year }]}
         bind:value={form.year}
         placeholder="'75"
         autocomplete="off"
@@ -173,8 +169,7 @@
       <label for="wf-rank">{tr('wordForm.rank')}</label>
       <input
         id="wf-rank"
-        class="fi"
-        class:dirty={form.rank !== initial.rank}
+        class={['fi', { dirty: form.rank !== initial.rank }]}
         bind:value={form.rank}
         placeholder="1.0"
         autocomplete="off"
@@ -184,8 +179,7 @@
       <label for="wf-match">{tr('wordForm.match')}</label>
       <input
         id="wf-match"
-        class="fi"
-        class:dirty={form.match_ !== initial.match_}
+        class={['fi', { dirty: form.match_ !== initial.match_ }]}
         bind:value={form.match_}
         placeholder="49%"
         autocomplete="off"
@@ -225,8 +219,7 @@
       <label for="wf-origin">{tr('wordForm.origin')}</label>
       <input
         id="wf-origin"
-        class="fi"
-        class:dirty={form.origin !== initial.origin}
+        class={['fi', { dirty: form.origin !== initial.origin }]}
         bind:value={form.origin}
         placeholder="3/4E clear | 4/5J kirei…"
         autocomplete="off"
@@ -236,8 +229,7 @@
       <label for="wf-originx">{tr('wordForm.originX')}</label>
       <input
         id="wf-originx"
-        class="fi"
-        class:dirty={form.origin_x !== initial.origin_x}
+        class={['fi', { dirty: form.origin_x !== initial.origin_x }]}
         bind:value={form.origin_x}
         autocomplete="off"
       />
@@ -249,7 +241,7 @@
     <!-- Affixes -->
     <div class="fg">
       <label for="wf-affix-inp">{tr('wordForm.affixes')}</label>
-      <div class="tag-field" class:dirty={!sameList(form.affixes, initial.affixes)}>
+      <div class={['tag-field', { dirty: !sameList(form.affixes, initial.affixes) }]}>
         {#each form.affixes as a}
           <span class="badge bd-afx">
             {a}
@@ -274,7 +266,7 @@
     <!-- Spellings -->
     <div class="fg">
       <label for="wf-spell-inp">{tr('wordForm.spellings')}</label>
-      <div class="tag-field" class:dirty={!sameList(form.spellings, initial.spellings)}>
+      <div class={['tag-field', { dirty: !sameList(form.spellings, initial.spellings) }]}>
         {#each form.spellings as s}
           <span class="badge bd-spell">
             {s}
@@ -303,8 +295,7 @@
     <label for="wf-notes">{tr('wordForm.notes')}</label>
     <textarea
       id="wf-notes"
-      class="fta"
-      class:dirty={form.notes !== initial.notes}
+      class={['fta', { dirty: form.notes !== initial.notes }]}
       bind:value={form.notes}
       rows="3"></textarea>
   </div>

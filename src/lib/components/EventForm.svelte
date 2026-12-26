@@ -51,8 +51,7 @@
       <label for="ef-name">{t('eventForm.name')}</label>
       <input
         id="ef-name"
-        class="fi"
-        class:dirty={form.name !== initial.name}
+        class={['fi', { dirty: form.name !== initial.name }]}
         bind:value={form.name}
         placeholder={t('eventForm.namePh')}
         autocomplete="off"
@@ -62,8 +61,7 @@
       <label for="ef-date">{t('eventForm.date')}</label>
       <input
         id="ef-date"
-        class="fi"
-        class:dirty={form.date !== initial.date}
+        class={['fi', { dirty: form.date !== initial.date }]}
         bind:value={form.date}
         placeholder="1/15/2016"
         autocomplete="off"
@@ -75,8 +73,7 @@
       <label for="ef-ann">{t('eventForm.annotation')}</label>
       <input
         id="ef-ann"
-        class="fi"
-        class:dirty={form.annotation !== initial.annotation}
+        class={['fi', { dirty: form.annotation !== initial.annotation }]}
         bind:value={form.annotation}
         placeholder="RDC"
         autocomplete="off"
@@ -86,8 +83,7 @@
       <label for="ef-suffix">{t('eventForm.suffix')}</label>
       <input
         id="ef-suffix"
-        class="fi"
-        class:dirty={form.suffix !== initial.suffix}
+        class={['fi', { dirty: form.suffix !== initial.suffix }]}
         bind:value={form.suffix}
         autocomplete="off"
       />
@@ -97,8 +93,7 @@
     <label for="ef-notes">{t('eventForm.notes')}</label>
     <textarea
       id="ef-notes"
-      class="fta"
-      class:dirty={form.notes !== initial.notes}
+      class={['fta', { dirty: form.notes !== initial.notes }]}
       bind:value={form.notes}
       rows="4"></textarea>
   </div>

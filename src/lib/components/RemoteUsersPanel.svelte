@@ -185,7 +185,7 @@
     <div class="sg-title">{t('users.profileTitle')}</div>
     <div class="ru-profile-meta">
       <span class="ru-username">@{app.currentUser.username}</span>
-      <span class="ru-role-badge" class:is-admin={app.currentUser.role === 'admin'}>
+      <span class={['ru-role-badge', { 'is-admin': app.currentUser.role === 'admin' }]}>
         {roleLabel(app.currentUser.role)}
       </span>
     </div>
@@ -261,7 +261,7 @@
         {:else}
           <div class="ru-list">
             {#each users as u (u.id)}
-              <div class="ru-item" class:is-disabled={!u.is_active}>
+              <div class={['ru-item', { 'is-disabled': !u.is_active }]}>
                 <div class="ru-item-top">
                   <div class="ru-item-info">
                     <span class="ru-item-name">{u.display_name}</span>
@@ -290,9 +290,10 @@
                     </button>
                     <button
                       type="button"
-                      class="btn btn-sm btn-keycap"
-                      class:btn-r={u.is_active}
-                      class:btn-g={!u.is_active}
+                      class={[
+                        'btn btn-sm btn-keycap',
+                        { 'btn-r': u.is_active, 'btn-g': !u.is_active },
+                      ]}
                       disabled={u.id === app.currentUser?.id && u.is_active}
                       onclick={() => void handleToggleActive(u)}
                     >
@@ -338,7 +339,7 @@
                     {/if}
 
                     {#each tokensByUser[u.id] ?? [] as tk (tk.id)}
-                      <div class="ru-token-item" class:is-disabled={Boolean(tk.revoked_at)}>
+                      <div class={['ru-token-item', { 'is-disabled': Boolean(tk.revoked_at) }]}>
                         <span class="ru-token-meta">
                           <strong>{tk.label}</strong>
                           <span class="ru-username">{tk.token_prefix}…</span>

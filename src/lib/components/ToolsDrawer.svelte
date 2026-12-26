@@ -525,41 +525,10 @@
     { key: 'origin', labelKey: 'tools.set.meta.origin' },
   ];
   // ── Settings event filter dropdown ────────────────────────────────────────
-  let evMenuOpen = $state(false);
-  let evTriggerEl = $state<HTMLButtonElement | undefined>(undefined);
-  let evMenuRect = $state({ top: 0, left: 0, width: 260 });
-  const evFilterLabel = $derived(
-    app.prefs.eventFilter
-      ? (app.events.find((e) => e.id === app.prefs.eventFilter)?.name ?? t('tools.set.allWordsOpt'))
-      : t('tools.set.allWordsOpt')
-  );
-  function toggleEvMenu() {
-    if (!evMenuOpen && evTriggerEl) {
-      const r = evTriggerEl.getBoundingClientRect();
-      evMenuRect = {
-        top: Math.round(r.bottom + 4),
-        left: Math.round(r.left),
-        width: Math.round(r.width),
-      };
-    }
-    evMenuOpen = !evMenuOpen;
-  }
   async function selectEventFilter(val: number | null) {
-    evMenuOpen = false;
     setPref('eventFilter', val);
     await loadWords();
   }
-  $effect(() => {
-    if (!evMenuOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        evMenuOpen = false;
-        e.stopPropagation();
-      }
-    };
-    document.addEventListener('keydown', onKey, true);
-    return () => document.removeEventListener('keydown', onKey, true);
-  });
 
   // ── Swipe down to close (mobile) ────────────────────────────────────────
   let _sy = 0,
@@ -696,8 +665,7 @@
 {/if}
 
 <div
-  class="td"
-  class:td-embedded={embedded}
+  class={['td', { 'td-embedded': embedded }]}
   ontouchstart={tdTouchStart}
   ontouchend={tdTouchEnd}
   role={embedded ? 'region' : 'dialog'}
@@ -707,7 +675,10 @@
   {#if !embedded}
     <nav class="td-tabs">
       {#each toolsTabs as tab}
-        <button class="td-tab" class:on={app.toolsTab === tab} onclick={() => (app.toolsTab = tab)}>
+        <button
+          class={['td-tab', { on: app.toolsTab === tab }]}
+          onclick={() => (app.toolsTab = tab)}
+        >
           {t(`tools.tab.${tab}` as TranslationKey)}
         </button>
       {/each}
@@ -728,7 +699,7 @@
         <div class="td-pane">
           <!-- ── DATABASE / SOURCE ── -->
           {#if app.toolsTab === 'database'}
-            {@const usingApi = !isTauri || app.remoteApi}
+            {const usingApi = $derived(!isTauri || app.remoteApi)}
             {#if isTauri && !isRemoteApiMode()}
               <div class="settings-group">
                 <div class="sg-title src-head">
@@ -812,9 +783,10 @@
                     bind:value={customApiInput}
                   />
                   <button
-                    class="btn btn-sm btn-keycap"
-                    class:btn-g={app.dbOpen && usingApi}
-                    class:btn-au={!app.dbOpen || !usingApi}
+                    class={[
+                      'btn btn-sm btn-keycap',
+                      { 'btn-g': app.dbOpen && usingApi, 'btn-au': !app.dbOpen || !usingApi },
+                    ]}
                     onclick={saveCustomApi}
                   >
                     <Icon name={app.dbOpen && usingApi ? 'zap' : 'zap-off'} size={15} />
@@ -918,8 +890,7 @@
                   {t('tools.db.summary')}
                 </div>
                 <div
-                  class="db-stat-grid"
-                  class:is-flashing={summaryFlash}
+                  class={['db-stat-grid', { 'is-flashing': summaryFlash }]}
                   onanimationend={() => (summaryFlash = false)}
                 >
                   <div class="ds-row">
@@ -1107,7 +1078,7 @@
             {/if}
 
             {#if impResult}
-              <div class="imp-res" class:err={impResult.errors > 0}>
+              <div class={['imp-res', { err: impResult.errors > 0 }]}>
                 <b>{impResult.errors ? '⚠' : '✓'}</b>
                 {t('tools.imp.resultSummary', {
                   words: impResult.words,
@@ -1119,7 +1090,7 @@
               </div>
             {/if}
             {#if convResult}
-              <div class="imp-res" class:err={convResult.errors > 0}>
+              <div class={['imp-res', { err: convResult.errors > 0 }]}>
                 <b>{convResult.errors ? '⚠' : '✓'}</b>
                 {t('tools.imp.convResultSummary', {
                   words: convResult.words,
@@ -1206,8 +1177,7 @@
                     {#each sqlLangs as lang}
                       <button
                         type="button"
-                        class="dir-btn btn-keycap"
-                        class:btn-active={sqlSelected.includes(lang)}
+                        class={['dir-btn btn-keycap', { 'btn-active': sqlSelected.includes(lang) }]}
                         aria-pressed={sqlSelected.includes(lang)}
                         onclick={() => toggleSqlLang(lang)}
                       >
@@ -1234,8 +1204,7 @@
               <div class="dir-row" role="group" aria-label={t('tools.set.languageLabel')}>
                 {#each LOCALES as loc}
                   <button
-                    class="dir-btn btn-keycap"
-                    class:btn-active={i18n.locale === loc.code}
+                    class={['dir-btn btn-keycap', { 'btn-active': i18n.locale === loc.code }]}
                     onclick={() => setLocale(loc.code)}
                   >
                     {loc.nativeName}
@@ -1248,56 +1217,17 @@
             <div class="settings-group">
               <div class="sg-title">{t('tools.set.wordListFilter')}</div>
               <label class="sg-label" for="td-ev-filter">{t('tools.set.showActiveAt')}</label>
-              <div class="ev-picker">
-                <button
-                  type="button"
+              <div class="ev-filter-wrap">
+                <CustomSelect
                   id="td-ev-filter"
-                  class="td-select ev-sel-btn"
-                  class:open={evMenuOpen}
-                  aria-haspopup="listbox"
-                  aria-expanded={evMenuOpen}
-                  bind:this={evTriggerEl}
-                  onclick={toggleEvMenu}
-                >
-                  <span class="ev-sel-text">{evFilterLabel}</span>
-                </button>
-                {#if evMenuOpen}
-                  <button
-                    type="button"
-                    class="ev-backdrop"
-                    aria-label={t('app.close')}
-                    onclick={() => (evMenuOpen = false)}
-                  ></button>
-                  <div
-                    class="ev-menu"
-                    role="listbox"
-                    aria-label={t('tools.set.showActiveAt')}
-                    style="top: {evMenuRect.top}px; left: {evMenuRect.left}px; width: {evMenuRect.width}px; max-height: calc(100vh - {evMenuRect.top}px - 0.75rem);"
-                  >
-                    <button
-                      type="button"
-                      class="ev-opt"
-                      class:on={app.prefs.eventFilter === null}
-                      role="option"
-                      aria-selected={app.prefs.eventFilter === null}
-                      onclick={() => selectEventFilter(null)}
-                    >
-                      {t('tools.set.allWordsOpt')}
-                    </button>
-                    {#each app.events as ev}
-                      <button
-                        type="button"
-                        class="ev-opt"
-                        class:on={app.prefs.eventFilter === ev.id}
-                        role="option"
-                        aria-selected={app.prefs.eventFilter === ev.id}
-                        onclick={() => selectEventFilter(ev.id)}
-                      >
-                        {ev.name}
-                      </button>
-                    {/each}
-                  </div>
-                {/if}
+                  value={app.prefs.eventFilter !== null ? String(app.prefs.eventFilter) : ''}
+                  options={[
+                    { value: '', label: t('tools.set.allWordsOpt') },
+                    ...app.events.map((ev) => ({ value: String(ev.id), label: ev.name })),
+                  ]}
+                  ariaLabel={t('tools.set.showActiveAt')}
+                  onChange={(v) => selectEventFilter(v ? Number(v) : null)}
+                />
               </div>
               <p class="td-hint" style="margin:.25rem 0 0">
                 {t('tools.set.eventFilterHint')}
@@ -1328,8 +1258,7 @@
                 <div class="def-lang-chips">
                   <button
                     type="button"
-                    class="def-lang-chip"
-                    class:on={app.prefs.defLangs.length === 0}
+                    class={['def-lang-chip', { on: app.prefs.defLangs.length === 0 }]}
                     aria-pressed={app.prefs.defLangs.length === 0}
                     onclick={clearDefLangs}
                   >
@@ -1338,8 +1267,7 @@
                   {#each ['en', 'ru'] as code}
                     <button
                       type="button"
-                      class="def-lang-chip"
-                      class:on={app.prefs.defLangs.includes(code)}
+                      class={['def-lang-chip', { on: app.prefs.defLangs.includes(code) }]}
                       aria-pressed={app.prefs.defLangs.includes(code)}
                       onclick={() => toggleDefLang(code)}
                     >
@@ -1489,7 +1417,7 @@
                 />
                 {t('tools.set.showDetails')}
               </label>
-              <div class="ck-indent" class:ck-disabled={!app.prefs.elShowDetails}>
+              <div class={['ck-indent', { 'ck-disabled': !app.prefs.elShowDetails }]}>
                 <label class="ck-row">
                   <input
                     type="checkbox"
@@ -1557,8 +1485,7 @@
                   </button>
                 {/if}
                 <button
-                  class="btn btn-ic btn-keycap"
-                  class:btn-active={app.debugVisible}
+                  class={['btn btn-ic btn-keycap', { 'btn-active': app.debugVisible }]}
                   aria-pressed={app.debugVisible}
                   onclick={() => (app.debugVisible = !app.debugVisible)}
                   title={app.debugVisible ? t('tools.set.hideDebug') : t('tools.set.showDebug')}
@@ -1570,7 +1497,7 @@
 
             <!-- ── HISTORY / TRASH ── -->
           {:else if app.toolsTab === 'history'}
-            <div class="settings-group">
+            <div class="settings-group hist-card">
               <div class="sg-title">{t('tools.set.editorTitle')}</div>
               <label class="sg-label" for="td-editor-name">{t('tools.set.editorLabel')}</label>
               <input
@@ -1608,16 +1535,14 @@
                 <div class="hist-filters">
                   <button
                     type="button"
-                    class="def-lang-chip"
-                    class:on={histFilter === 'all'}
+                    class={['def-lang-chip', { on: histFilter === 'all' }]}
                     onclick={() => (histFilter = 'all')}
                   >
                     {t('tools.hist.filterAll')} ({histItems.length})
                   </button>
                   <button
                     type="button"
-                    class="def-lang-chip"
-                    class:on={histFilter === 'trash'}
+                    class={['def-lang-chip', { on: histFilter === 'trash' }]}
                     onclick={() => (histFilter = 'trash')}
                   >
                     {t('tools.hist.filterTrash')} ({histItems.filter(
@@ -1626,16 +1551,14 @@
                   </button>
                   <button
                     type="button"
-                    class="def-lang-chip"
-                    class:on={histFilter === 'update'}
+                    class={['def-lang-chip', { on: histFilter === 'update' }]}
                     onclick={() => (histFilter = 'update')}
                   >
                     {t('tools.hist.filterUpdates')}
                   </button>
                   <button
                     type="button"
-                    class="def-lang-chip"
-                    class:on={histFilter === 'create'}
+                    class={['def-lang-chip', { on: histFilter === 'create' }]}
                     onclick={() => (histFilter = 'create')}
                   >
                     {t('tools.hist.filterCreates')}
@@ -1651,15 +1574,19 @@
                 {:else}
                   <div class="hist-list">
                     {#each filteredHistory as item (item.id)}
-                      <div class="hist-row" class:is-reverted={item.reverted_by !== null}>
+                      <div class={['hist-row', { 'is-reverted': item.reverted_by !== null }]}>
                         <div class="hist-main">
                           <div class="hist-top">
                             <span
-                              class="hist-badge"
-                              class:is-del={item.action === 'delete'}
-                              class:is-upd={item.action === 'update'}
-                              class:is-add={item.action === 'create'}
-                              class:is-res={item.action === 'restore'}
+                              class={[
+                                'hist-badge',
+                                {
+                                  'is-del': item.action === 'delete',
+                                  'is-upd': item.action === 'update',
+                                  'is-add': item.action === 'create',
+                                  'is-res': item.action === 'restore',
+                                },
+                              ]}
                             >
                               {historyActionName(item.action)}
                             </span>
@@ -1701,90 +1628,8 @@
 </div>
 
 <style>
-  .td-select {
-    width: 100%;
-    padding: 0.35rem 1.5rem 0.35rem 0.5rem;
-    font-size: var(--fs-sm);
-    background: var(--surf2);
-    border: 1px solid var(--border);
-    border-radius: var(--r-lg);
-    color: var(--text);
-    cursor: pointer;
+  .ev-filter-wrap {
     margin-top: 0.25rem;
-    font-family: inherit;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%238a7e6c'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 8px center;
-    background-size: 8px 5px;
-    transition: border-color 140ms;
-  }
-  .ev-picker {
-    position: relative;
-  }
-  .ev-sel-btn {
-    display: flex;
-    align-items: center;
-    text-align: left;
-  }
-  .ev-sel-btn:hover,
-  .ev-sel-btn.open {
-    border-color: var(--gold-d);
-  }
-  .ev-sel-text {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .ev-backdrop {
-    position: fixed;
-    inset: 0;
-    background: transparent;
-    border: none;
-    z-index: calc(var(--z-modal) + 5);
-    cursor: default;
-  }
-  .ev-menu {
-    position: fixed;
-    overflow-y: auto;
-    background: var(--surf);
-    border: 1px solid var(--border2);
-    border-radius: var(--r-md);
-    box-shadow: 0 8px 24px var(--shd-lg);
-    padding: 0.25rem;
-    z-index: calc(var(--z-modal) + 6);
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-  }
-  .ev-opt {
-    display: block;
-    width: 100%;
-    text-align: left;
-    background: transparent;
-    border: none;
-    border-radius: var(--r-sm);
-    padding: 0.36rem 0.5rem;
-    color: var(--text);
-    font-family: inherit;
-    font-size: var(--fs-sm);
-    cursor: pointer;
-    transition:
-      background 100ms,
-      color 100ms;
-  }
-  .ev-opt:hover {
-    background: var(--sb-hover);
-  }
-  .ev-opt.on {
-    background: var(--gold-g);
-    color: var(--gold);
-    font-weight: 600;
-  }
-  @media (max-width: 640px) {
-    .ev-opt {
-      padding: 0.48rem 0.55rem;
-      font-size: var(--fs-md);
-    }
   }
   .sg-label {
     font-size: var(--fs-xs);

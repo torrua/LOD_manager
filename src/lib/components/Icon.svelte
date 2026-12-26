@@ -2,9 +2,15 @@
      or explicit size prop. All icons from 24×24 viewBox.
      Usage: <Icon name="arrow-left" /> or <Icon name="delete" size={18} /> -->
 <script lang="ts">
-  export let name: string;
-  export let size: number | string = '1em';
-  export let strokeWidth: number = 2;
+  const {
+    name,
+    size = '1em',
+    strokeWidth = 2,
+  }: {
+    name: string;
+    size?: number | string;
+    strokeWidth?: number;
+  } = $props();
 </script>
 
 <svg

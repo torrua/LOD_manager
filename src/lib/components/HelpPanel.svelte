@@ -109,7 +109,7 @@
             ? 'Логлан → Вернакулярный: структура статьи'
             : 'Loglan to Vernacular: Parts of the Entry'}
         </span>
-        <span class="hp-acc-chev" class:open={open.structure}>▾</span>
+        <span class={['hp-acc-chev', { open: open.structure }]}>▾</span>
       </button>
       {#if open.structure}
         <div class="hp-acc-body">
@@ -347,7 +347,7 @@
     <section id="sec-el" class="hp-acc">
       <button class="hp-acc-head" onclick={() => toggleSection('el')}>
         <span class="hp-acc-title">{isRu ? 'Вернакулярный → Логлан' : 'Vernacular to Loglan'}</span>
-        <span class="hp-acc-chev" class:open={open.el}>▾</span>
+        <span class={['hp-acc-chev', { open: open.el }]}>▾</span>
       </button>
       {#if open.el}
         <div class="hp-acc-body">
@@ -407,7 +407,7 @@
         {isRu ? 'Типы слов' : 'Word Types'}
         <span class="hp-acc-cnt">{wordTypes.length}</span>
       </span>
-      <span class="hp-acc-chev" class:open={isOpen('types', wordTypes.length)}>▾</span>
+      <span class={['hp-acc-chev', { open: isOpen('types', wordTypes.length) }]}>▾</span>
     </button>
     {#if isOpen('types', wordTypes.length)}
       <div class="hp-acc-body">
@@ -437,7 +437,7 @@
         {isRu ? 'Частые употребления' : 'Some Common Usages'}
         <span class="hp-acc-cnt">{usages.length}</span>
       </span>
-      <span class="hp-acc-chev" class:open={isOpen('usages', usages.length)}>▾</span>
+      <span class={['hp-acc-chev', { open: isOpen('usages', usages.length) }]}>▾</span>
     </button>
     {#if isOpen('usages', usages.length)}
       <div class="hp-acc-body">
@@ -467,7 +467,7 @@
         {isRu ? 'Грамматические коды' : 'Grammar Codes'}
         <span class="hp-acc-cnt">{grammarCodes.length}</span>
       </span>
-      <span class="hp-acc-chev" class:open={isOpen('grammar', grammarCodes.length)}>▾</span>
+      <span class={['hp-acc-chev', { open: isOpen('grammar', grammarCodes.length) }]}>▾</span>
     </button>
     {#if isOpen('grammar', grammarCodes.length)}
       <div class="hp-acc-body">
@@ -497,7 +497,7 @@
         {isRu ? 'Падежные теги' : 'Case Tags (Table 4.1)'}
         <span class="hp-acc-cnt">{caseTags.length}</span>
       </span>
-      <span class="hp-acc-chev" class:open={isOpen('cases', caseTags.length)}>▾</span>
+      <span class={['hp-acc-chev', { open: isOpen('cases', caseTags.length) }]}>▾</span>
     </button>
     {#if isOpen('cases', caseTags.length)}
       <div class="hp-acc-body hp-table-wrap">
@@ -533,7 +533,7 @@
         {isRu ? 'Сокращения в определениях' : 'Abbreviations Used in Definitions'}
         <span class="hp-acc-cnt">{abbreviations.length}</span>
       </span>
-      <span class="hp-acc-chev" class:open={isOpen('abbrevs', abbreviations.length)}>▾</span>
+      <span class={['hp-acc-chev', { open: isOpen('abbrevs', abbreviations.length) }]}>▾</span>
     </button>
     {#if isOpen('abbrevs', abbreviations.length)}
       <div class="hp-acc-body">

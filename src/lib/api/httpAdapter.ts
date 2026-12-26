@@ -246,22 +246,36 @@ export class HttpAdapter implements DataAdapter {
     return `v2:${this.base || 'origin'}:${key}`;
   }
   onRevalidate?: ((key: string, data: unknown) => void) | undefined;
+  onLog?: ((msg: string) => void) | undefined;
 
   private async request<T>(path: string, options: RequestInit = {}): Promise<T> {
     const url = `${this.base}${path}`;
+    const method = (options.method ?? 'GET').toUpperCase();
+    const started = performance.now();
     const headers = {
       ...getAuthHeaders(),
       ...(options.headers as Record<string, string> | undefined),
     };
 
-    const res = await fetch(url, {
-      ...options,
-      headers,
-    });
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        ...options,
+        headers,
+      });
+    } catch (e) {
+      const ms = Math.round(performance.now() - started);
+      this.onLog?.(`${method} ${path} -> NETWORK ERROR (${ms}ms): ${String(e)}`);
+      throw e;
+    }
 
+    const ms = Math.round(performance.now() - started);
     if (!res.ok) {
+      this.onLog?.(`${method} ${path} -> ${res.status} (${ms}ms)`);
       throw await parseApiError(res);
     }
+
+    this.onLog?.(`${method} ${path} -> ${res.status} (${ms}ms)`);
 
     if (res.status === 204) {
       return undefined as T;

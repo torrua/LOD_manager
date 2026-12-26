@@ -119,7 +119,7 @@
         <button class="sec-hd" onclick={() => (addedOpen = !addedOpen)}>
           <span class="sec-title add">{t('event.wordsAdded')}</span>
           <span class="sec-cnt">{wordsAdded.length}</span>
-          <span class="sec-arrow" class:open={addedOpen}>›</span>
+          <span class={['sec-arrow', { open: addedOpen }]}>›</span>
         </button>
         {#if addedOpen}
           <div class="word-chips">
@@ -136,7 +136,7 @@
         <button class="sec-hd" onclick={() => (removedOpen = !removedOpen)}>
           <span class="sec-title rem">{t('event.wordsRemoved')}</span>
           <span class="sec-cnt">{wordsRemoved.length}</span>
-          <span class="sec-arrow" class:open={removedOpen}>›</span>
+          <span class={['sec-arrow', { open: removedOpen }]}>›</span>
         </button>
         {#if removedOpen}
           <div class="word-chips">

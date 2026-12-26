@@ -105,9 +105,7 @@
   <button
     type="button"
     {id}
-    class="csel-btn"
-    class:open
-    class:dirty
+    class={['csel-btn', { open, dirty }]}
     aria-haspopup="listbox"
     aria-expanded={open}
     aria-label={ariaLabel || undefined}
@@ -130,9 +128,7 @@
       {#each options as opt, i}
         <button
           type="button"
-          class="csel-opt"
-          class:on={opt.value === value}
-          class:active={i === activeIdx}
+          class={['csel-opt', { on: opt.value === value, active: i === activeIdx }]}
           role="option"
           aria-selected={opt.value === value}
           onmouseenter={() => (activeIdx = i)}

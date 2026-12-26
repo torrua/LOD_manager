@@ -4,11 +4,15 @@
 
 {#if app.toast}
   <div
-    class="toast"
-    class:ok={app.toast.kind === 'ok'}
-    class:err={app.toast.kind === 'err'}
-    class:info={app.toast.kind === 'info'}
-    class:has-action={Boolean(app.toast.actionLabel && app.toast.onAction)}
+    class={[
+      'toast',
+      {
+        ok: app.toast.kind === 'ok',
+        err: app.toast.kind === 'err',
+        info: app.toast.kind === 'info',
+        'has-action': Boolean(app.toast.actionLabel && app.toast.onAction),
+      },
+    ]}
     role="status"
     aria-live="polite"
   >

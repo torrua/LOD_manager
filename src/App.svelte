@@ -635,8 +635,7 @@
 </script>
 
 <div
-  class="app"
-  class:bars-hidden={barsHidden}
+  class={['app', { 'bars-hidden': barsHidden }]}
   data-theme={app.theme}
   ontouchstart={onTouchStart}
   ontouchend={onTouchEnd}
@@ -652,12 +651,13 @@
       <!-- Mobile keeps header tabs; desktop moves section tabs onto the main paper sheet -->
       {#if app.dbOpen}
         <div class="hdr-sep show-compact"></div>
-        <nav class="header-tabs show-compact" class:compact={tabsCompact} bind:this={tabsEl}>
+        <nav class={['header-tabs show-compact', { compact: tabsCompact }]} bind:this={tabsEl}>
           {#each TABS as [tabKey, icon, labelKey]}
             <button
-              class="htab btn-keycap"
-              class:on={app.tab === tabKey}
-              class:btn-active={app.tab === tabKey}
+              class={[
+                'htab btn-keycap',
+                { on: app.tab === tabKey, 'btn-active': app.tab === tabKey },
+              ]}
               onclick={() => setTab(tabKey)}
               title={t(labelKey)}
             >
@@ -772,9 +772,10 @@
         <div class="no-db-langs" role="group" aria-label={t('tools.set.languageLabel')}>
           {#each LOCALES as loc}
             <button
-              class="btn btn-sm btn-keycap"
-              class:btn-au={i18n.locale === loc.code}
-              class:btn-active={i18n.locale === loc.code}
+              class={[
+                'btn btn-sm btn-keycap',
+                { 'btn-au': i18n.locale === loc.code, 'btn-active': i18n.locale === loc.code },
+              ]}
               onclick={() => setLocale(loc.code)}
             >
               {loc.nativeName}
@@ -829,8 +830,7 @@
         {/if}
       </div>
       <nav
-        class="main-tabs"
-        class:compact={deskTabsCompact}
+        class={['main-tabs', { compact: deskTabsCompact }]}
         aria-label={t('app.title')}
         bind:this={mainTabsEl}
       >
@@ -839,8 +839,7 @@
             {#each TOOLS_TABS as [tabKey, icon, labelKey]}
               <button
                 type="button"
-                class="mtab"
-                class:on={app.toolsTab === tabKey}
+                class={['mtab', { on: app.toolsTab === tabKey }]}
                 onclick={() => (app.toolsTab = tabKey)}
                 title={t(labelKey)}
               >
@@ -857,8 +856,7 @@
             {#each TABS as [tabKey, icon, labelKey]}
               <button
                 type="button"
-                class="mtab"
-                class:on={app.tab === tabKey}
+                class={['mtab', { on: app.tab === tabKey }]}
                 onclick={() => {
                   app.toolsOpen = false;
                   setTab(tabKey);
@@ -877,20 +875,24 @@
     <!-- ── DESKTOP: side-by-side layout ────────────────────────────────────── -->
     <!-- ── MOBILE:  split-pane (list top / detail bottom) ──────────────────── -->
     <div
-      class="workspace"
-      class:tab-panel={app.tab === 'types' ||
-        app.tab === 'authors' ||
-        app.panel === 'help' ||
-        (app.toolsOpen && !isMobile) ||
-        (isMobile && app.editing)}
+      class={[
+        'workspace',
+        {
+          'tab-panel':
+            app.tab === 'types' ||
+            app.tab === 'authors' ||
+            app.panel === 'help' ||
+            (app.toolsOpen && !isMobile) ||
+            (isMobile && app.editing),
+        },
+      ]}
     >
       <!-- Desktop sidebar / Mobile top pane (word list) -->
       {#if isMobile && app.panel === 'help'}
         <!-- Mobile fullscreen panel: hide sidebar -->
       {:else}
         <div
-          class="sb-wrap"
-          class:mob-collapsed={isMobile && app.mobileListCollapsed}
+          class={['sb-wrap', { 'mob-collapsed': isMobile && app.mobileListCollapsed }]}
           style={isMobile && app.mobileListCollapsed
             ? 'height: auto; min-height: 0;'
             : isMobile
@@ -911,8 +913,7 @@
             {/if}
             {#if app.isAdmin}
               <button
-                class="btn btn-ic btn-keycap"
-                class:btn-active={!app.readonly}
+                class={['btn btn-ic btn-keycap', { 'btn-active': !app.readonly }]}
                 onclick={toggleReadonly}
                 title={app.readonly ? t('nav.readonlyMode') : t('nav.editMode')}
               >
@@ -924,8 +925,10 @@
             {/if}
             <button
               type="button"
-              class="btn btn-ic btn-keycap"
-              class:btn-active={!app.toolsOpen && app.panel === 'help'}
+              class={[
+                'btn btn-ic btn-keycap',
+                { 'btn-active': !app.toolsOpen && app.panel === 'help' },
+              ]}
               onclick={() => {
                 app.toolsOpen = false;
                 if (app.panel === 'help') {
@@ -949,8 +952,7 @@
             </button>
             <button
               type="button"
-              class="btn btn-ic btn-keycap"
-              class:btn-active={app.toolsOpen}
+              class={['btn btn-ic btn-keycap', { 'btn-active': app.toolsOpen }]}
               onclick={() => (app.toolsOpen = !app.toolsOpen)}
               title={t('nav.toolsSettings')}
             >
@@ -963,8 +965,7 @@
       <!-- Mobile split separator -->
       {#if app.panel !== 'help'}
         <button
-          class="mobile-split-sep show-compact"
-          class:drag={draggingSplit}
+          class={['mobile-split-sep show-compact', { drag: draggingSplit }]}
           type="button"
           onmousedown={mobileSplitStart}
           ontouchstart={mobileSplitStart}
@@ -975,11 +976,16 @@
       <!-- Desktop main / Mobile bottom pane (word detail) -->
       <div class="main-sheet">
         <main
-          class="main-content"
-          class:mob-detail-empty={!app.toolsOpen &&
-            !app.curWord &&
-            app.loadingWordId === null &&
-            app.panel === 'welcome'}
+          class={[
+            'main-content',
+            {
+              'mob-detail-empty':
+                !app.toolsOpen &&
+                !app.curWord &&
+                app.loadingWordId === null &&
+                app.panel === 'welcome',
+            },
+          ]}
         >
           {#if app.toolsOpen && !isMobile}
             <ToolsDrawer embedded={true} />
@@ -1057,8 +1063,7 @@
         <div class="mb-right">
           {#if app.isAdmin}
             <button
-              class="mb-btn btn-keycap"
-              class:btn-active={!app.readonly}
+              class={['mb-btn btn-keycap', { 'btn-active': !app.readonly }]}
               onclick={toggleReadonly}
               title={app.readonly ? t('nav.readonlyMode') : t('nav.editMode')}
             >
@@ -1069,8 +1074,7 @@
             </button>
           {/if}
           <button
-            class="mb-btn btn-keycap"
-            class:btn-active={app.panel === 'help'}
+            class={['mb-btn btn-keycap', { 'btn-active': app.panel === 'help' }]}
             onclick={() => {
               if (app.panel === 'help') {
                 closeHelp();
@@ -1087,8 +1091,7 @@
             <Icon name="theme" size={18} />
           </button>
           <button
-            class="mb-btn btn-keycap"
-            class:btn-active={app.toolsOpen}
+            class={['mb-btn btn-keycap', { 'btn-active': app.toolsOpen }]}
             onclick={() => (app.toolsOpen = !app.toolsOpen)}
             title={t('nav.tools')}
           >
@@ -1129,10 +1132,18 @@
     <div class="debug-panel">
       <div class="debug-header">
         <span class="debug-title">{t('debug.title')}</span>
-        <button class="debug-btn" onclick={() => (app.debugLog = [])}>{t('debug.clear')}</button>
-        <button class="debug-btn" onclick={() => (app.debugVisible = false)}>
-          {t('debug.hide')}
-        </button>
+        <div class="debug-acts">
+          <button type="button" class="btn btn-sm btn-keycap" onclick={() => (app.debugLog = [])}>
+            {t('debug.clear')}
+          </button>
+          <button
+            type="button"
+            class="btn btn-sm btn-keycap"
+            onclick={() => (app.debugVisible = false)}
+          >
+            {t('debug.hide')}
+          </button>
+        </div>
       </div>
       <div class="debug-content">
         {#if app.debugLog.length === 0 && !app.impResult}
@@ -2604,19 +2615,12 @@
     text-transform: uppercase;
     letter-spacing: 0.08em;
   }
-  .debug-btn {
-    font-size: var(--fs-label);
-    padding: 0.15rem 0.4rem;
-    border-radius: var(--r-sm);
-    border: 1px solid var(--border);
-    background: var(--surf);
-    color: var(--text2);
-    cursor: pointer;
+  .debug-acts {
     margin-left: auto;
-  }
-  .debug-btn:hover {
-    background: var(--surf3);
-    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: var(--gap-sm);
+    flex-shrink: 0;
   }
   .debug-content {
     flex: 1;

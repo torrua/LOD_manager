@@ -65,13 +65,12 @@
   {#if app.elSearching}
     <div class="el-status">{tr('el.searching')}</div>
   {:else if app.elQuery.trim() && results.length === 0}
-    {@const parts = tr('el.noResults', { query: '\u0000' }).split('\u0000')}
+    {const parts = $derived(tr('el.noResults', { query: '\u0000' }).split('\u0000'))}
     <div class="el-status empty">{parts[0]}<span>{app.elQuery}</span>{parts[1] ?? ''}</div>
   {:else if results.length > 0}
     {#each results as r (r.word_id)}
       <div
-        class="el-row"
-        class:on={app.curWord?.id === r.word_id}
+        class={['el-row', { on: app.curWord?.id === r.word_id }]}
         role="button"
         tabindex="0"
         onclick={() => handleSelect(r.word_id)}
