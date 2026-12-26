@@ -548,17 +548,30 @@
   const reticleMatch = $derived.by(() => {
     const trimmed = app.searchQ.trim().toLowerCase();
     if (!trimmed || app.filteredWords.length === 0) return null;
+    if (!reticleFocused) {
+      const curId = app.curWord?.id;
+      if (curId !== undefined) {
+        const curMatch = app.filteredWords.find((w) => w.id === curId);
+        if (curMatch) return curMatch;
+      }
+      if (reticleIdx >= 0 && reticleIdx < app.filteredWords.length) {
+        return app.filteredWords[reticleIdx] ?? null;
+      }
+    }
     return (
       app.filteredWords.find((w) => w.name.toLowerCase() === trimmed) ??
       app.filteredWords[0] ??
       null
     );
   });
+  const reticleStartsWithQuery = $derived.by(() => {
+    if (!reticleMatch || !app.searchQ) return false;
+    return reticleMatch.name.toLowerCase().startsWith(app.searchQ.toLowerCase());
+  });
   const reticleGhostSuffix = $derived.by(() => {
     if (!reticleMatch || !app.searchQ) return '';
-    const q = app.searchQ;
-    if (reticleMatch.name.toLowerCase().startsWith(q.toLowerCase())) {
-      return reticleMatch.name.slice(q.length);
+    if (reticleStartsWithQuery) {
+      return reticleMatch.name.slice(app.searchQ.length);
     }
     return '';
   });
@@ -690,19 +703,23 @@
         <div class="reticle-input-wrap">
           {#if reticleFocused || hasQuery}
             <span class="reticle-ghost" aria-hidden="true">
-              <span class="reticle-typed">
-                {app.searchQ}
-              </span>{#if reticleFocused}{#if !app.searchQ}<span class="reticle-cursor">
-                    {placeholder[0] || '\u00a0'}
-                  </span><span class="reticle-ghost-tail">{placeholder.slice(1)}</span>{:else}<span
-                    class="reticle-cursor"
-                  >
-                    {reticleGhostFirst || '\u00a0'}
-                  </span><span class="reticle-ghost-tail">{reticleGhostRest}</span>{/if}{:else}<span
-                  class="reticle-ghost-tail"
-                >
-                  {reticleGhostSuffix}
-                </span>{/if}
+              {#if !reticleFocused && reticleMatch && !reticleStartsWithQuery}
+                <span class="reticle-typed">{reticleMatch.name}</span>
+              {:else}
+                <span class="reticle-typed">
+                  {app.searchQ}
+                </span>{#if reticleFocused}{#if !app.searchQ}<span class="reticle-cursor">
+                      {placeholder[0] || '\u00a0'}
+                    </span><span class="reticle-ghost-tail">
+                      {placeholder.slice(1)}
+                    </span>{:else}<span class="reticle-cursor">
+                      {reticleGhostFirst || '\u00a0'}
+                    </span><span class="reticle-ghost-tail">
+                      {reticleGhostRest}
+                    </span>{/if}{:else}<span class="reticle-ghost-tail">
+                    {reticleGhostSuffix}
+                  </span>{/if}
+              {/if}
             </span>
           {/if}
           <input

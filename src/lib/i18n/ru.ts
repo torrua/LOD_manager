@@ -319,7 +319,7 @@ export const ru: TranslationDict = {
   'tools.imp.fromGitHub': 'GitHub',
   'tools.imp.githubHelp': 'Загрузить файлы LOD из репозитория GitHub',
   'tools.imp.filesHelp': 'Загрузить файлы LOD с вашего компьютера',
-  'tools.imp.filesPlaceholder': 'Выберите текстовые файлы (.txt)…',
+  'tools.imp.filesPlaceholder': 'Выберите файлы (.txt, .jsonl)…',
   'tools.imp.hint': 'Выберите текстовые файлы LOD: {files}.',
   'tools.imp.androidHint':
     'Нажмите «↓ С GitHub» выше для загрузки файлов словаря, затем выберите Импорт.',

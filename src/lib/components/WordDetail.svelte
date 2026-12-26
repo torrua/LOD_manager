@@ -338,6 +338,47 @@
     );
   }
 
+  const ORIGIN_SEP = ' | ';
+
+  const ORIGIN_LANG_MAP: Record<string, string> = {
+    E: 'en',
+    R: 'ru',
+    F: 'fr',
+    G: 'de',
+    S: 'es',
+    C: 'zh',
+    H: 'hi',
+    J: 'ja',
+  };
+
+  interface OriginSegment {
+    text: string;
+    active: boolean;
+  }
+
+  function parseOriginSegments(
+    origin: string | null,
+    activeLangs: Set<string>
+  ): OriginSegment[] | null {
+    if (!origin || !origin.includes('|')) return null;
+    const parts = origin.split('|').map((s) => s.trim());
+    let hasLangCode = false;
+    const segments = parts.map((text) => {
+      const m = /^\d+\/\d+([A-Z])\b/.exec(text);
+      const code = m?.[1];
+      if (!code) return { text, active: false };
+      hasLangCode = true;
+      const iso = ORIGIN_LANG_MAP[code];
+      return { text, active: Boolean(iso && activeLangs.has(iso)) };
+    });
+    return hasLangCode ? segments : null;
+  }
+
+  const activeDefLangs = $derived(
+    new Set((word.definitions ?? []).map((d) => (d.language || 'en').toLowerCase()))
+  );
+  const originSegments = $derived(parseOriginSegments(word.origin, activeDefLangs));
+
   const sortedParents = $derived(sortParentsByOrigin(parentRefs, word.origin));
 </script>
 
@@ -405,7 +446,18 @@
         <div class="origin-box">
           <div class="mc-lbl">{t('word.origins')}</div>
           <div class="origin-text">
-            {word.origin || ''}{word.origin_x ? ` = ${word.origin_x}` : ''}
+            {#if originSegments}
+              <span class="origin-segs">
+                {#each originSegments as seg, i}
+                  {#if i > 0}
+                    <span class="origin-sep">{ORIGIN_SEP}</span>
+                  {/if}
+                  <span class="origin-seg" class:origin-seg-active={seg.active}>{seg.text}</span>
+                {/each}
+              </span>
+            {:else}
+              {word.origin || ''}
+            {/if}{word.origin_x ? ` = ${word.origin_x}` : ''}
           </div>
         </div>
       {/if}
@@ -849,6 +901,22 @@
     color: var(--text);
     font-style: italic;
     line-height: 1.5;
+  }
+  .origin-segs {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+  }
+  .origin-seg {
+    color: var(--text2);
+  }
+  .origin-seg-active {
+    color: var(--gold);
+  }
+  .origin-sep {
+    color: var(--text3);
+    font-style: normal;
+    white-space: pre;
   }
 
   /* ── Definitions ── */

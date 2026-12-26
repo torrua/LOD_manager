@@ -315,7 +315,7 @@ export const en = {
   'tools.imp.fromGitHub': 'GitHub',
   'tools.imp.githubHelp': 'Download LOD files from a GitHub repository',
   'tools.imp.filesHelp': 'Load LOD files from your computer',
-  'tools.imp.filesPlaceholder': 'Select text files (.txt)…',
+  'tools.imp.filesPlaceholder': 'Select files (.txt, .jsonl)…',
   'tools.imp.hint': 'Select LOD text files: {files}.',
   'tools.imp.androidHint':
     'Use «↓ From GitHub» above to download dictionary files, then tap Import.',
