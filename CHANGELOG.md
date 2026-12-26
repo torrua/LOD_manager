@@ -4,6 +4,22 @@ All notable changes to LOD Manager are documented here. See [conventional commit
 
 ---
 
+## [1.13.1](https://github.com/torrua/LOD_manager/releases/tag/v1.13.1) — 2026-12-26
+
+### Fixes & Improvements
+
+- **ToolsDrawer UI**:
+  - Align the `EDITOR` card full-width above `CHANGE HISTORY & TRASH` on the **History** tab (`column-span: all`).
+  - Replace the custom event filter dropdown in **Settings** with the shared `CustomSelect` component for consistent styling across all tabs.
+- **Debug Log Panel**:
+  - Align **Clear** / **Hide** buttons to the right using design-system `.btn.btn-sm.btn-keycap` buttons.
+  - Expand logging (last 200 entries) to include `[API]` HTTP requests (method, path, status, duration — without headers/tokens/bodies), `[SYNC]` status/results/resets, `[DB]` open/create events, `[ERR]`/`[INFO]` toasts, and `[UPD]` update checks.
+- **Svelte 5.63 Migration & Dependency Updates**:
+  - Migrate all 129 `class:` directives to `class={{ ... }}` / `class={[...]}` syntax, all 11 `{@const}` tags to `{const ... = $derived(...)}`, and `Icon.svelte` from `export let` to `$props()`.
+  - Update 36 npm patch/minor packages (`svelte 5.63.0`, `vite 8.4.6`, `typescript-eslint 8.77.0`, `svelte-check 4.8.2`, etc.) and 38 Cargo crates (`tokio 1.55.0`, `zip 9.10.1`, `uuid 1.30.0`, `thiserror 2.0.24`, etc.).
+
+---
+
 ## [1.13.0](https://github.com/torrua/LOD_manager/releases/tag/v1.13.0) — 2026-12-26
 
 ### Features
