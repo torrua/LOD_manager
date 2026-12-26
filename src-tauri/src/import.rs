@@ -668,7 +668,7 @@ fn parse_def_jsonl(content: &str, default_lang: &str) -> (Vec<ParsedDef>, usize)
         let keys = v
             .get("keys")
             .and_then(serde_json::Value::as_array)
-            .map(|arr| {
+            .map_or_else(Vec::new, |arr| {
                 let mut seen = std::collections::HashSet::<String>::new();
                 arr.iter()
                     .filter_map(serde_json::Value::as_str)
@@ -678,8 +678,7 @@ fn parse_def_jsonl(content: &str, default_lang: &str) -> (Vec<ParsedDef>, usize)
                     })
                     .map(str::to_string)
                     .collect::<Vec<_>>()
-            })
-            .unwrap_or_default();
+            });
         items.push(ParsedDef {
             old_word_id,
             position,
@@ -711,7 +710,7 @@ fn parse_def_txt(content: &str, default_lang: &str) -> (Vec<ParsedDef>, usize) {
             .get(6)
             .and_then(|s| opt(s))
             .or_else(|| r.get(5).and_then(|s| opt(s)));
-        let keys = r.get(7).map(|s| parse_keys_list(s)).unwrap_or_default();
+        let keys = r.get(7).map_or_else(Vec::new, |s| parse_keys_list(s));
         items.push(ParsedDef {
             old_word_id: r[0].clone(),
             position: r[1].parse().unwrap_or(0),
