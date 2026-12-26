@@ -393,6 +393,10 @@ export const ru: TranslationDict = {
   // Tools → Settings
   'tools.set.languageTitle': 'Язык интерфейса',
   'tools.set.languageLabel': 'Язык',
+  'tools.set.themeTitle': 'Тема оформления',
+  'tools.set.themeSystem': 'Системная',
+  'tools.set.themeLight': 'Светлая',
+  'tools.set.themeDark': 'Тёмная',
   'tools.set.wordListFilter': 'Фильтр списка слов',
   'tools.set.showActiveAt': 'Показывать слова, активные на момент события',
   'tools.set.allWordsOpt': '— Все слова —',

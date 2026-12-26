@@ -186,19 +186,31 @@ function mapEvent(e: ApiEvent): EventItem {
   };
 }
 
+export function normalizeApiBase(raw: string): string {
+  const trimmed = raw.trim().replace(/\/+$/, '');
+  if (!trimmed) return '';
+  let url = trimmed;
+  if (!/^https?:\/\//i.test(url)) {
+    const isLocal = /^(localhost|127\.0\.0\.1|\[::1\]|10\.|192\.168\.)([:/]|$)/i.test(url);
+    url = `${isLocal ? 'http' : 'https'}://${url}`;
+  }
+  return url.replace(/\/api\/v2$/i, '').replace(/\/+$/, '');
+}
+
 export function getApiBase(): string {
   if (typeof window !== 'undefined') {
     const custom = localStorage.getItem('lod_api_url');
-    if (custom) return custom.replace(/\/+$/, '');
+    if (custom) return normalizeApiBase(custom);
   }
   const envUrl = (import.meta.env.VITE_API_URL as string | undefined) ?? '';
-  return envUrl ? envUrl.replace(/\/+$/, '') : '';
+  return envUrl ? normalizeApiBase(envUrl) : '';
 }
 
 export function setCustomApiBase(url: string) {
   if (typeof window !== 'undefined') {
-    if (url.trim()) {
-      localStorage.setItem('lod_api_url', url.trim().replace(/\/+$/, ''));
+    const normalized = normalizeApiBase(url);
+    if (normalized) {
+      localStorage.setItem('lod_api_url', normalized);
     } else {
       localStorage.removeItem('lod_api_url');
     }

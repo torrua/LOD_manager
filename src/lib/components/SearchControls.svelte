@@ -210,7 +210,7 @@
           class="type-menu"
           role="listbox"
           aria-label={t('sidebar.allTypes')}
-          style="top: {typeMenuTop}px; left: {typeMenuLeft}px; max-height: calc(100vh - {typeMenuTop}px - 0.75rem);"
+          style="top: {typeMenuTop}px; left: {typeMenuLeft}px; max-height: calc(100dvh - {typeMenuTop}px - 0.75rem);"
         >
           <button
             type="button"

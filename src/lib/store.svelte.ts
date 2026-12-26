@@ -1,5 +1,5 @@
 import { adapter, isRemoteApiMode, isTauri, setRemoteApiMode } from './api';
-import { HttpAdapter } from './api/httpAdapter';
+import { HttpAdapter, getApiBase } from './api/httpAdapter';
 import { formatApiError } from './api/problem';
 import {
   getPlatform,
@@ -54,12 +54,32 @@ if (!_savedPrefs.originMetaMigrated && !_initialMeta.includes('origin')) {
   _initialMeta.push('origin');
 }
 
+export type ThemeMode = 'system' | 'light' | 'dark';
+
+function loadThemeMode(): ThemeMode {
+  if (typeof window === 'undefined') return 'dark';
+  const saved = localStorage.getItem('lod-theme');
+  if (saved === 'light' || saved === 'dark' || saved === 'system') return saved;
+  return 'system';
+}
+
+export function resolveTheme(mode: ThemeMode): 'dark' | 'light' {
+  if (mode === 'light' || mode === 'dark') return mode;
+  if (typeof window !== 'undefined' && window.matchMedia) {
+    return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  }
+  return 'dark';
+}
+
+const _initialThemeMode = loadThemeMode();
+
 export const app = $state({
   dbOpen: false,
   dbPath: '',
   remoteApi: isRemoteApiMode(),
   wordCount: 0,
-  theme: (localStorage.getItem('lod-theme') || 'dark') as 'dark' | 'light',
+  themeMode: _initialThemeMode,
+  theme: resolveTheme(_initialThemeMode),
   isAdmin: isTauri as boolean,
   currentUser: null as UserProfile | null,
   userApiSupported: false,
@@ -216,10 +236,8 @@ export async function loadCurrentUser(): Promise<UserProfile | null> {
         (Array.isArray(me.permissions) ? me.permissions.includes('words:write') : false);
       const s = me.settings;
       if (s && typeof s === 'object') {
-        if (s.theme === 'dark' || s.theme === 'light') {
-          app.theme = s.theme;
-          document.documentElement.dataset.theme = s.theme;
-          localStorage.setItem('lod-theme', s.theme);
+        if (s.theme === 'dark' || s.theme === 'light' || s.theme === 'system') {
+          setThemeMode(s.theme, false);
         }
         if (s.prefs && typeof s.prefs === 'object') {
           Object.assign(app.prefs, s.prefs);
@@ -293,17 +311,35 @@ export function clearDefLangs() {
   }
 }
 
-export function toggleTheme() {
-  app.theme = app.theme === 'dark' ? 'light' : 'dark';
-  localStorage.setItem('lod-theme', app.theme);
+export function applyThemeToDocument(theme: 'dark' | 'light', mode: ThemeMode = app.themeMode) {
+  if (typeof document !== 'undefined') {
+    document.documentElement.dataset.theme = theme;
+  }
+  if (typeof window !== 'undefined') {
+    const bridge = (window as Window & { AndroidThemeBridge?: { setTheme?: (t: string) => void } })
+      .AndroidThemeBridge;
+    bridge?.setTheme?.(mode === 'system' ? 'system' : theme);
+  }
+}
+
+export function setThemeMode(mode: ThemeMode, syncServer = true) {
+  app.themeMode = mode;
+  app.theme = resolveTheme(mode);
+  localStorage.setItem('lod-theme', mode);
   const root = document.documentElement;
   root.classList.add('theme-switching');
-  root.dataset.theme = app.theme;
+  applyThemeToDocument(app.theme, mode);
   void root.offsetHeight;
   requestAnimationFrame(() => {
     root.classList.remove('theme-switching');
   });
-  scheduleUserSettingsSync();
+  if (syncServer) scheduleUserSettingsSync();
+}
+
+export function toggleTheme() {
+  const order: ThemeMode[] = ['system', 'light', 'dark'];
+  const next = order[(order.indexOf(app.themeMode) + 1) % order.length] ?? 'system';
+  setThemeMode(next);
 }
 export function toggleReadonly() {
   if (!app.isAdmin) {
@@ -406,10 +442,8 @@ export async function getDefaultDbPath(): Promise<string> {
 
 export async function initWebMode() {
   app.dbOpen = true;
-  const envUrl = (import.meta.env.VITE_API_URL as string | undefined) ?? '';
-  const customUrl = typeof window !== 'undefined' ? localStorage.getItem('lod_api_url') : null;
   app.dbPath =
-    customUrl || envUrl || (typeof window !== 'undefined' ? window.location.origin : 'Remote API');
+    getApiBase() || (typeof window !== 'undefined' ? window.location.origin : 'Remote API');
   try {
     // Editing in Web requires Telegram initData or an API token.
     await loadCurrentUser();

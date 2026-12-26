@@ -122,7 +122,7 @@
       right: auto;
       transform: translateX(-50%);
       text-align: center;
-      bottom: calc(var(--bb-h, 56px) + 1rem);
+      bottom: calc(var(--mob-bar-h, 56px) + env(safe-area-inset-bottom, 0px) + 1rem);
       max-width: 88vw;
       width: auto;
       word-wrap: break-word;

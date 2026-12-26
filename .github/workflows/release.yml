@@ -195,6 +195,10 @@ jobs:
         run: |
           cp -r src-tauri/icons/android/* src-tauri/gen/android/app/src/main/res/
 
+      - name: Copy custom MainActivity.kt to generated project
+        run: |
+          cp src-tauri/android/MainActivity.kt src-tauri/gen/android/app/src/main/java/com/lod/manager/MainActivity.kt
+
       - name: Decode keystore
         run: |
           echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > $HOME/release.jks
