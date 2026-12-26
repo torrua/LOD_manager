@@ -4,6 +4,24 @@ All notable changes to LOD Manager are documented here. See [conventional commit
 
 ---
 
+## [1.14.1](https://github.com/torrua/LOD_manager/releases/tag/v1.14.1) — 2026-12-26
+
+### Fixes & Improvements
+
+- **Android Mobile Layout & Safe Areas**:
+  - Fix search reticle badges (`type` / `def_count`) overflowing past the right border on Android overlay scrollbars when resizing the detail pane.
+  - Keep the **Tools / Settings** drawer close button pinned and always visible by putting tabs in a horizontally scrollable container with compact mobile padding.
+  - Respect `env(safe-area-inset-bottom)` / `env(safe-area-inset-top)` in `Toast`, `.workspace`, `.form-actions`, `.debug-panel`, and `ToolsDrawer`, and switch the type filter dropdown `max-height` from `100vh` to `100dvh`.
+  - Allow the API server URL input and connect button row to wrap cleanly on narrow screens.
+- **API Connection & Local DB Switch**:
+  - Normalize custom API URLs (auto-prepend `https://` / `http://` for local hosts and strip trailing `/api/v2`) in both `getApiBase()` and `setCustomApiBase()`.
+  - Add a button to switch back to the local database on Android when remote API mode is active, and avoid calling `openDb('')` when clearing the API URL.
+- **Theme Mode (`System` / `Light` / `Dark`) & Android System Bars**:
+  - Add a **System** theme mode alongside **Light** and **Dark** in Settings and cycle `system → light → dark` on the theme button with live `prefers-color-scheme` updates.
+  - Sync Android status bar and navigation bar icon appearance via a native `AndroidThemeBridge` in `MainActivity.kt` (persisted in `SharedPreferences` and copied into the generated Android project in CI).
+
+---
+
 ## [1.14.0](https://github.com/torrua/LOD_manager/releases/tag/v1.14.0) — 2026-12-26
 
 ### Features
