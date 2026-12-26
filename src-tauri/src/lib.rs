@@ -89,6 +89,8 @@ pub fn run() {
             commands::search::fts_is_ready,
             commands::export::export_html,
             commands::export::export_html_to_file,
+            commands::export::get_definition_languages,
+            commands::export::export_sqlite_to_file,
             commands::audit::list_changes,
             commands::audit::list_pending_changes,
             commands::audit::restore_change,
@@ -2317,5 +2319,75 @@ mod tests {
         )
         .unwrap();
         assert_eq!(res2.definitions, 0);
+    }
+
+    #[test]
+    fn export_sqlite_by_languages_filters_and_rebuilds_fts() {
+        let mut conn = rusqlite::Connection::open_in_memory().unwrap();
+        db::init_schema(&conn).unwrap();
+        db::init_fts(&conn).unwrap();
+        conn.execute(
+            "INSERT OR IGNORE INTO types (id, type, type_x, \"group\") VALUES (1, 'C-Prim', 'Primitive', 'Pred')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT OR IGNORE INTO events (id, event_id, name) VALUES (1, 1, 'Start')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO words (id, name, type, id_old, event_start) VALUES (10, 'prano', 1, 7166, 1)",
+            [],
+        )
+        .unwrap();
+        let en_txt = "7166@1@@2v@K «run» to D.@@K-D\n".to_string();
+        let ru_txt = "7166@1@@2v@K «бежит» к D.@@K-D@бежать\n".to_string();
+        let de_txt = "7166@1@@2v@K «läuft» zu D.@@K-D@laufen\n".to_string();
+        import::import_contents(
+            &mut conn,
+            &[
+                ("WordDefinition.txt".to_string(), en_txt),
+                ("WordDefinition_ru.txt".to_string(), ru_txt),
+                ("WordDefinition_de.txt".to_string(), de_txt),
+            ],
+        )
+        .unwrap();
+
+        let avail = db::get_definition_languages(&conn).unwrap();
+        assert_eq!(avail, vec!["de", "en", "ru"]);
+
+        let tmp = std::env::temp_dir().join("lod_manager_export_lang_test.db");
+        let tmp_str = tmp.to_string_lossy().into_owned();
+
+        // Single language (RU)
+        let count_ru =
+            db::export_sqlite_by_languages(&conn, &tmp_str, &["ru".to_string()]).unwrap();
+        assert_eq!(count_ru, 1);
+        let out_ru = rusqlite::Connection::open(&tmp).unwrap();
+        assert_eq!(db::get_definition_languages(&out_ru).unwrap(), vec!["ru"]);
+        let key_cnt: i64 = out_ru
+            .query_row("SELECT COUNT(*) FROM keys", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(key_cnt, 1);
+        assert!(db::fts_is_ready(&out_ru));
+        drop(out_ru);
+
+        // Multiple languages (EN + RU)
+        let count_multi =
+            db::export_sqlite_by_languages(&conn, &tmp_str, &["ru".to_string(), "en".to_string()])
+                .unwrap();
+        assert_eq!(count_multi, 2);
+        let out_multi = rusqlite::Connection::open(&tmp).unwrap();
+        assert_eq!(
+            db::get_definition_languages(&out_multi).unwrap(),
+            vec!["en", "ru"]
+        );
+        drop(out_multi);
+
+        // Empty language list fails
+        assert!(db::export_sqlite_by_languages(&conn, &tmp_str, &[]).is_err());
+
+        let _ = std::fs::remove_file(&tmp);
     }
 }

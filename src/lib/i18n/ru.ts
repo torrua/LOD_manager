@@ -378,6 +378,14 @@ export const ru: TranslationDict = {
   'tools.exp.exportBtn': '⬇ Экспорт в HTML…',
   'tools.exp.saveTitle': 'Сохранить HTML-словарь',
   'tools.exp.exportedToast': 'Экспортировано → {file}',
+  'tools.exp.sqliteTitle': 'База данных SQLite',
+  'tools.exp.sqliteHint': 'Создать отдельную SQLite-базу только с выбранными языками определений',
+  'tools.exp.sqliteLangs': 'Языки для включения',
+  'tools.exp.sqliteBtn': '⬇ Экспорт в SQLite (.db)…',
+  'tools.exp.sqliteSaveTitle': 'Сохранить SQLite-базу',
+  'tools.exp.sqliteNoLangs': 'В базе не найдено языков определений',
+  'tools.exp.sqliteSelectOne': 'Выберите хотя бы один язык',
+  'tools.exp.sqliteExportedToast': 'Сохранено {count} определений → {file}',
 
   // Tools → Settings
   'tools.set.languageTitle': 'Язык интерфейса',

@@ -374,6 +374,15 @@ export const en = {
   'tools.exp.exportBtn': '⬇ Export HTML…',
   'tools.exp.saveTitle': 'Save HTML Dictionary',
   'tools.exp.exportedToast': 'Exported → {file}',
+  'tools.exp.sqliteTitle': 'SQLite Database',
+  'tools.exp.sqliteHint':
+    'Generate a standalone SQLite database with selected definition languages',
+  'tools.exp.sqliteLangs': 'Languages to include',
+  'tools.exp.sqliteBtn': '⬇ Export SQLite (.db)…',
+  'tools.exp.sqliteSaveTitle': 'Save SQLite Dictionary',
+  'tools.exp.sqliteNoLangs': 'No languages found in database',
+  'tools.exp.sqliteSelectOne': 'Select at least one language',
+  'tools.exp.sqliteExportedToast': 'Saved {count} definitions → {file}',
 
   // Tools → Settings
   'tools.set.languageTitle': 'Interface Language',

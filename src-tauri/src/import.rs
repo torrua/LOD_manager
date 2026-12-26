@@ -32,8 +32,12 @@ struct WordStaging {
     tid_old: Option<i64>,
 }
 
+fn strip_bom(s: &str) -> &str {
+    s.strip_prefix('\u{feff}').unwrap_or(s)
+}
+
 fn rows(content: &str) -> Vec<Vec<String>> {
-    content
+    strip_bom(content)
         .lines()
         .filter(|l| !l.trim().is_empty())
         .map(|l| l.split(SEP).map(|c| c.trim().to_string()).collect())
@@ -146,6 +150,12 @@ pub fn import_contents(
     }
 
     // 5. Words + Spellings
+    if word_content.is_some() && spell_content.is_none() {
+        result.messages.push(
+            "Words file provided without WordSpell file: word records were not inserted"
+                .to_string(),
+        );
+    }
     let old_id_to_db_ids = import_words_and_spells(&tx, word_content, spell_content, &mut result);
 
     // 6. Definitions (supports multiple files, languages, @-TXT and JSONL)
@@ -442,6 +452,25 @@ fn import_words_and_spells(
                 None,
             );
 
+            let existing_wid: Option<i64> = if id_old_num > 0 {
+                tx.query_row(
+                    "SELECT id FROM words WHERE id_old=?1 AND name=?2 AND event_start=?3 LIMIT 1",
+                    params![id_old_num, name, ev_start],
+                    |row| row.get(0),
+                )
+                .ok()
+            } else {
+                None
+            };
+
+            if let Some(wid) = existing_wid {
+                old_id_to_db_ids
+                    .entry(old_id.clone())
+                    .or_default()
+                    .push(wid);
+                continue;
+            }
+
             if tx
                 .execute(
                     "INSERT INTO words (name, type, \"match\", rank, year, origin, origin_x, notes, id_old, \"TID_old\", event_start, event_end, id, created, updated)
@@ -588,7 +617,7 @@ struct ParsedDef {
 fn parse_def_jsonl(content: &str, default_lang: &str) -> (Vec<ParsedDef>, usize) {
     let mut items = Vec::new();
     let mut skipped = 0usize;
-    for line in content.lines() {
+    for line in strip_bom(content).lines() {
         let line = line.trim();
         if line.is_empty() {
             continue;
@@ -707,7 +736,7 @@ fn import_definitions(
 ) {
     let default_lang = detect_def_language(filename);
     let is_jsonl = filename.to_lowercase().ends_with(".jsonl")
-        || content
+        || strip_bom(content)
             .lines()
             .map(str::trim)
             .find(|l| !l.is_empty())

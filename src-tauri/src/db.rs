@@ -1620,6 +1620,104 @@ pub fn rebuild_fts(conn: &Connection) -> rusqlite::Result<()> {
     Ok(())
 }
 
+/// Return all distinct definition language codes present in the database, sorted.
+pub fn get_definition_languages(conn: &Connection) -> rusqlite::Result<Vec<String>> {
+    let mut stmt = conn.prepare(
+        "SELECT DISTINCT language FROM definitions WHERE TRIM(language) != '' ORDER BY language",
+    )?;
+    let rows = stmt.query_map([], |r| r.get::<_, String>(0))?;
+    rows.collect()
+}
+
+/// Export a standalone `SQLite` database containing only definitions for the selected `languages`.
+/// Orphaned `connect_keys` and `keys` are pruned, `FTS5` indexes are rebuilt, and the file is vacuumed.
+/// Returns the number of definitions written to `dest_path`.
+pub fn export_sqlite_by_languages(
+    src_conn: &Connection,
+    dest_path: &str,
+    languages: &[String],
+) -> rusqlite::Result<usize> {
+    let mut langs: Vec<String> = languages
+        .iter()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect();
+    langs.sort();
+    langs.dedup();
+    if langs.is_empty() {
+        return Err(rusqlite::Error::InvalidParameterName(
+            "At least one language must be selected".to_string(),
+        ));
+    }
+
+    let tmp_path = format!("{dest_path}.export.tmp");
+    let _ = std::fs::remove_file(&tmp_path);
+    let _ = std::fs::remove_file(format!("{tmp_path}-wal"));
+    let _ = std::fs::remove_file(format!("{tmp_path}-shm"));
+
+    if let Err(e) = src_conn.execute("VACUUM INTO ?1", params![&tmp_path]) {
+        let _ = std::fs::remove_file(&tmp_path);
+        return Err(e);
+    }
+
+    let result: rusqlite::Result<usize> = (|| {
+        let mut dest_conn = Connection::open(&tmp_path)?;
+        dest_conn.execute_batch("PRAGMA foreign_keys=ON;")?;
+
+        let placeholders = std::iter::repeat_n("?", langs.len())
+            .collect::<Vec<_>>()
+            .join(", ");
+        let del_sql = format!(
+            "DELETE FROM definitions WHERE language IS NULL OR language NOT IN ({placeholders})"
+        );
+
+        let remaining: i64 = {
+            let tx = dest_conn.transaction()?;
+            tx.execute(&del_sql, rusqlite::params_from_iter(langs.iter()))?;
+            if table_exists(&tx, "connect_keys") {
+                tx.execute(
+                    "DELETE FROM connect_keys WHERE \"DID\" NOT IN (SELECT id FROM definitions)",
+                    [],
+                )?;
+            }
+            if table_exists(&tx, "keys") && table_exists(&tx, "connect_keys") {
+                tx.execute(
+                    "DELETE FROM keys WHERE id NOT IN (SELECT \"KID\" FROM connect_keys)",
+                    [],
+                )?;
+            }
+            let count: i64 = tx.query_row("SELECT COUNT(*) FROM definitions", [], |r| r.get(0))?;
+            tx.commit()?;
+            count
+        };
+
+        rebuild_fts(&dest_conn)?;
+        vacuum_db(&dest_conn)?;
+        Ok(remaining.try_into().unwrap_or(0))
+    })();
+
+    let remaining = match result {
+        Ok(n) => n,
+        Err(e) => {
+            let _ = std::fs::remove_file(&tmp_path);
+            let _ = std::fs::remove_file(format!("{tmp_path}-wal"));
+            let _ = std::fs::remove_file(format!("{tmp_path}-shm"));
+            return Err(e);
+        }
+    };
+
+    let _ = std::fs::remove_file(format!("{dest_path}-wal"));
+    let _ = std::fs::remove_file(format!("{dest_path}-shm"));
+    if let Err(e) = std::fs::rename(&tmp_path, dest_path) {
+        let _ = std::fs::remove_file(&tmp_path);
+        return Err(rusqlite::Error::SqliteFailure(
+            rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_CANTOPEN),
+            Some(format!("Failed to finalize export file: {e}")),
+        ));
+    }
+    Ok(remaining)
+}
+
 /// Compact the database by running VACUUM.
 pub fn vacuum_db(conn: &Connection) -> rusqlite::Result<()> {
     conn.execute_batch("VACUUM")

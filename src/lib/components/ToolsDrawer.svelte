@@ -1,6 +1,6 @@
 <script lang="ts">
   import { openFilePicker, saveFileDialog, getAppVersion } from '../tauriBridge';
-  import { adapter, isTauri } from '../api';
+  import { adapter, isRemoteApiMode, isTauri } from '../api';
   import { getApiBase, getApiToken, setApiToken, setCustomApiBase } from '../api/httpAdapter';
   import Icon from './Icon.svelte';
   import CustomSelect from './CustomSelect.svelte';
@@ -14,6 +14,8 @@
     convertTextFiles,
     exportHtmlContent,
     exportHtmlToFile,
+    getDefinitionLanguages,
+    exportSqliteToFile,
     getLatestEvent,
     toast,
     loadDbStats,
@@ -122,11 +124,11 @@
     const sel = await openFilePicker({
       multiple: true,
       title: t('tools.imp.pickTitle'),
-      filters: [{ name: 'Text', extensions: ['txt'] }],
+      filters: [{ name: 'LOD (txt, jsonl)', extensions: ['txt', 'jsonl'] }],
     });
     if (sel) {
       impPaths = Array.isArray(sel) ? sel : [sel];
-      impNames = impPaths.map((p) => bn(p).replace(/\.txt$/, ''));
+      impNames = impPaths.map((p) => bn(p));
       impResult = null;
       convDir = '';
     }
@@ -169,7 +171,7 @@
       }
       const txtFiles = files.filter(
         (file: { type: string; name: string; download_url: string }) =>
-          file.type === 'file' && file.name.endsWith('.txt')
+          file.type === 'file' && (file.name.endsWith('.txt') || file.name.endsWith('.jsonl'))
       );
       if (txtFiles.length === 0) {
         throw new Error(t('tools.imp.noTxtFiles'));
@@ -215,7 +217,7 @@
   function updateName(idx: number, newName: string) {
     if (!newName) return;
     impNames[idx] = newName;
-    if (!impNames[idx].endsWith('.txt')) {
+    if (!impNames[idx].endsWith('.txt') && !impNames[idx].endsWith('.jsonl')) {
       impNames[idx] = `${impNames[idx]}.txt`;
     }
   }
@@ -404,6 +406,58 @@
       toast(String(e), 'err');
     } finally {
       expRunning = false;
+    }
+  }
+
+  // ── SQLite Export (one or multiple languages) ────────────────────────────
+  let sqlLangs = $state<string[]>([]);
+  let sqlSelected = $state<string[]>([]);
+  let sqlRunning = $state(false);
+
+  $effect(() => {
+    const dbKey = app.dbPath;
+    if (app.toolsOpen && app.toolsTab === 'export' && app.dbOpen && isTauri && !isRemoteApiMode()) {
+      void dbKey;
+      getDefinitionLanguages()
+        .then((langs) => {
+          sqlLangs = langs;
+          const kept = sqlSelected.filter((l) => langs.includes(l));
+          sqlSelected = kept.length > 0 ? kept : [...langs];
+        })
+        .catch(() => {
+          sqlLangs = [];
+          sqlSelected = [];
+        });
+    }
+  });
+
+  function toggleSqlLang(lang: string) {
+    sqlSelected = sqlSelected.includes(lang)
+      ? sqlSelected.filter((l) => l !== lang)
+      : [...sqlSelected, lang];
+  }
+
+  async function runSqliteExport() {
+    if (sqlRunning) return;
+    if (sqlSelected.length === 0) {
+      toast(t('tools.exp.sqliteSelectOne'), 'err');
+      return;
+    }
+    const suffix = [...sqlSelected].sort().join('_');
+    const dest = await saveFileDialog({
+      title: t('tools.exp.sqliteSaveTitle'),
+      defaultPath: `lod_${suffix}.db`,
+      filters: [{ name: 'SQLite', extensions: ['db', 'sqlite'] }],
+    });
+    if (!dest) return;
+    sqlRunning = true;
+    try {
+      const count = await exportSqliteToFile(dest, [...sqlSelected]);
+      toast(t('tools.exp.sqliteExportedToast', { count, file: bn(dest) }), 'ok');
+    } catch (e) {
+      toast(String(e), 'err');
+    } finally {
+      sqlRunning = false;
     }
   }
 
@@ -675,7 +729,7 @@
           <!-- ── DATABASE / SOURCE ── -->
           {#if app.toolsTab === 'database'}
             {@const usingApi = !isTauri || app.remoteApi}
-            {#if isTauri}
+            {#if isTauri && !isRemoteApiMode()}
               <div class="settings-group">
                 <div class="sg-title src-head">
                   {#if app.dbOpen && !usingApi}
@@ -987,7 +1041,9 @@
                     class="github-url-input"
                     placeholder={t('tools.imp.filesPlaceholder')}
                     value={impPaths.some((p) => !p.startsWith('github://'))
-                      ? impNames.map((n) => (n.endsWith('.txt') ? n : `${n}.txt`)).join(', ')
+                      ? impNames
+                          .map((n) => (n.endsWith('.txt') || n.endsWith('.jsonl') ? n : `${n}.txt`))
+                          .join(', ')
                       : ''}
                     readonly
                     onclick={pickImport}
@@ -1137,6 +1193,39 @@
                 <p class="td-hint td-warn" style="margin-top:.4rem">{t('tools.imp.openDbFirst')}</p>
               {/if}
             </div>
+
+            {#if isTauri && !isRemoteApiMode()}
+              <div class="settings-group">
+                <div class="sg-title">{t('tools.exp.sqliteTitle')}</div>
+                <p class="td-hint" style="margin-bottom:.6rem">{t('tools.exp.sqliteHint')}</p>
+                <p class="td-field-label" id="sql-langs-label">{t('tools.exp.sqliteLangs')}</p>
+                {#if sqlLangs.length === 0}
+                  <p class="td-hint" style="margin-bottom:.6rem">{t('tools.exp.sqliteNoLangs')}</p>
+                {:else}
+                  <div class="dir-row" role="group" aria-labelledby="sql-langs-label">
+                    {#each sqlLangs as lang}
+                      <button
+                        type="button"
+                        class="dir-btn btn-keycap"
+                        class:btn-active={sqlSelected.includes(lang)}
+                        aria-pressed={sqlSelected.includes(lang)}
+                        onclick={() => toggleSqlLang(lang)}
+                      >
+                        {lang.toUpperCase()}
+                      </button>
+                    {/each}
+                  </div>
+                {/if}
+                <button
+                  class="btn btn-keycap"
+                  style="margin-top:.6rem"
+                  onclick={runSqliteExport}
+                  disabled={sqlRunning || !app.dbOpen || sqlSelected.length === 0}
+                >
+                  {sqlRunning ? t('tools.exp.generating') : t('tools.exp.sqliteBtn')}
+                </button>
+              </div>
+            {/if}
 
             <!-- ── SETTINGS ── -->
           {:else if app.toolsTab === 'settings'}

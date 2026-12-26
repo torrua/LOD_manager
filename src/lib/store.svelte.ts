@@ -1069,6 +1069,22 @@ export async function exportHtmlToFile(
   await invoke('export_html_to_file', { path, eventName, language });
 }
 
+export async function getDefinitionLanguages(): Promise<string[]> {
+  if (!isTauri || isRemoteApiMode()) {
+    return [];
+  }
+  const { invoke } = await import('@tauri-apps/api/core');
+  return (await invoke('get_definition_languages')) as string[];
+}
+
+export async function exportSqliteToFile(path: string, languages: string[]): Promise<number> {
+  if (!isTauri || isRemoteApiMode()) {
+    throw new Error(t('toast.exportDesktopOnly'));
+  }
+  const { invoke } = await import('@tauri-apps/api/core');
+  return (await invoke('export_sqlite_to_file', { path, languages })) as number;
+}
+
 // ─── E→L Search ──────────────────────────────────────────────────────────────
 
 let _elTimer = 0;
