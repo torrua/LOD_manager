@@ -14,8 +14,24 @@ permissions:
   contents: write
 
 jobs:
+  prepare-release:
+    name: Create GitHub Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ensure release exists
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          if ! gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$REPO" --title "$TAG" --generate-notes
+          fi
+
   windows:
     name: Windows Build
+    needs: prepare-release
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
@@ -57,9 +73,8 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
         run: |
-          TAG="${GITHUB_REF_NAME}"
-          gh release create "$TAG" --title "$TAG" --generate-notes 2>/dev/null || true
           shopt -s nullglob
           FILES=(
             src-tauri/target/release/bundle/msi/*.msi
@@ -67,67 +82,257 @@ jobs:
             src-tauri/target/release/bundle/nsis/*.exe
             src-tauri/target/release/bundle/nsis/*.sig
           )
+          if [ "${#FILES[@]}" -eq 0 ]; then
+            echo "No Windows installer artifacts found to upload" >&2
+            exit 1
+          fi
           gh release upload "$TAG" "${FILES[@]}" --clobber
 
-      - name: Generate latest.json for updater
+      - name: Prepare updater metadata fragment
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          export NSIS_EXE=$(find src-tauri/target/release/bundle/nsis -maxdepth 1 -name "*.exe" -not -name "*.sig" | head -1)
+          export NSIS_SIG=$(find src-tauri/target/release/bundle/nsis -maxdepth 1 -name "*.sig" | head -1)
+          export MSI_FILE=$(find src-tauri/target/release/bundle/msi -maxdepth 1 -name "*.msi" | head -1)
+          export MSI_SIG=$(find src-tauri/target/release/bundle/msi -maxdepth 1 -name "*.sig" | head -1)
+
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const base = `https://github.com/${process.env.REPO}/releases/download/${process.env.TAG}`;
+            const platforms = {};
+            const add = (key, file, sig) => {
+              if (!file || !fs.existsSync(file)) {
+                throw new Error(`Missing installer artifact for ${key}: ${file || "(empty)"}`);
+              }
+              if (!sig || !fs.existsSync(sig)) {
+                throw new Error(`Missing signature file for ${key}: ${sig || "(empty)"}`);
+              }
+              const signature = fs.readFileSync(sig, "utf8").trim();
+              if (!signature) {
+                throw new Error(`Empty signature file for ${key}: ${sig}`);
+              }
+              const name = path.basename(file).replace(/ /g, ".");
+              platforms[key] = { signature, url: `${base}/${name}` };
+            };
+            add("windows-x86_64", process.env.NSIS_EXE, process.env.NSIS_SIG);
+            add("windows-x86_64-msi", process.env.MSI_FILE, process.env.MSI_SIG);
+            fs.mkdirSync("updater-meta", { recursive: true });
+            fs.writeFileSync("updater-meta/windows.json", JSON.stringify(platforms, null, 2));
+            console.log("Windows updater fragment:", JSON.stringify(platforms, null, 2));
+          '
+
+      - name: Upload updater metadata fragment
+        uses: actions/upload-artifact@v4
+        with:
+          name: updater-windows
+          path: updater-meta/windows.json
+          retention-days: 1
+
+  macos:
+    name: macOS Build (${{ matrix.arch }})
+    needs: prepare-release
+    runs-on: macos-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            arch: aarch64
+            platform: darwin-aarch64
+          - target: x86_64-apple-darwin
+            arch: x86_64
+            platform: darwin-x86_64
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: macos-${{ matrix.arch }}
+      - run: npm ci
+      - name: Sync version from tag
         shell: bash
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          TAG="${GITHUB_REF_NAME}"
-          RELEASE_URL="https://github.com/${{ github.repository }}/releases"
+          node -e "
+            const fs=require('fs'), p='src-tauri/tauri.conf.json';
+            const c=JSON.parse(fs.readFileSync(p,'utf8'));
+            c.version='$VERSION';
+            fs.writeFileSync(p,JSON.stringify(c,null,2));
+            const cargoPath='src-tauri/Cargo.toml';
+            let cargo=fs.readFileSync(cargoPath,'utf8');
+            cargo=cargo.replace(/^version\s*=\s*\"[^\"]+\"/m, 'version = \"' + '$VERSION' + '\"');
+            fs.writeFileSync(cargoPath, cargo);
+          "
+          npm version "$VERSION" --no-git-tag-version --allow-same-version
+      - name: Build Tauri app
+        run: npx tauri build --target ${{ matrix.target }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
 
-          # Collect Windows assets
-          NSIS_EXE=$(find src-tauri/target/release/bundle/nsis -name "*.exe" -not -name "*.sig" | head -1)
-          NSIS_SIG=$(find src-tauri/target/release/bundle/nsis -name "*.sig" | head -1)
-          MSI_FILE=$(find src-tauri/target/release/bundle/msi -name "*.msi" | head -1)
-          MSI_SIG=$(find src-tauri/target/release/bundle/msi -name "*.sig" | head -1)
-
-          # Read signatures (raw content of .sig files)
-          NSIS_SIG_CONTENT=""
-          MSI_SIG_CONTENT=""
-          [ -n "$NSIS_SIG" ] && NSIS_SIG_CONTENT=$(cat "$NSIS_SIG")
-          [ -n "$MSI_SIG" ] && MSI_SIG_CONTENT=$(cat "$MSI_SIG")
-
-          # Build platforms JSON
-          PLATFORMS="{"
-
-          if [ -n "$NSIS_EXE" ]; then
-            NSIS_BASENAME=$(basename "$NSIS_EXE" | tr ' ' '.')
-            PLATFORMS="$PLATFORMS\"windows-x86_64\":{\"signature\":\"$NSIS_SIG_CONTENT\",\"url\":\"$RELEASE_URL/download/$TAG/$NSIS_BASENAME\"},"
+      - name: Rename macOS updater archive with architecture
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          BUNDLE_DIR="src-tauri/target/${TARGET}/release/bundle/macos"
+          ARCHIVE=$(find "$BUNDLE_DIR" -maxdepth 1 -name "*.app.tar.gz" | head -1)
+          SIG=$(find "$BUNDLE_DIR" -maxdepth 1 -name "*.app.tar.gz.sig" | head -1)
+          if [ -z "$ARCHIVE" ] || [ -z "$SIG" ]; then
+            echo "Missing macOS updater archive or signature in $BUNDLE_DIR" >&2
+            ls -la "$BUNDLE_DIR" >&2 || true
+            exit 1
           fi
+          mv "$ARCHIVE" "$BUNDLE_DIR/LOD.Manager_${VERSION}_${ARCH}.app.tar.gz"
+          mv "$SIG" "$BUNDLE_DIR/LOD.Manager_${VERSION}_${ARCH}.app.tar.gz.sig"
+          ls -la "$BUNDLE_DIR"
 
-          if [ -n "$MSI_FILE" ]; then
-            MSI_BASENAME=$(basename "$MSI_FILE" | tr ' ' '.')
-            PLATFORMS="${PLATFORMS}\"windows-x86_64-msi\":{\"signature\":\"$MSI_SIG_CONTENT\",\"url\":\"$RELEASE_URL/download/$TAG/$MSI_BASENAME\"},"
-          fi
-
-          # Close platforms object (remove trailing comma)
-          PLATFORMS="${PLATFORMS%,}}"
-
-          # Create latest.json
-          cat > latest.json <<EOF
-          {
-            "version": "$VERSION",
-            "notes": "See https://github.com/${{ github.repository }}/releases/tag/$TAG",
-            "pub_date": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
-            "platforms": $PLATFORMS
-          }
-          EOF
-
-          echo "latest.json created:"
-          cat latest.json
-
-      - name: Upload latest.json
+      - name: Upload macOS installers to release
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          TARGET: ${{ matrix.target }}
         run: |
-          TAG="${GITHUB_REF_NAME}"
-          gh release create "$TAG" --title "$TAG" --generate-notes 2>/dev/null || true
-          gh release upload "$TAG" latest.json --clobber
+          shopt -s nullglob
+          BUNDLE_ROOT="src-tauri/target/${TARGET}/release/bundle"
+          FILES=(
+            "$BUNDLE_ROOT/dmg"/*.dmg
+            "$BUNDLE_ROOT/macos"/*.app.tar.gz
+            "$BUNDLE_ROOT/macos"/*.app.tar.gz.sig
+          )
+          if [ "${#FILES[@]}" -eq 0 ]; then
+            echo "No macOS installer artifacts found to upload" >&2
+            exit 1
+          fi
+          gh release upload "$TAG" "${FILES[@]}" --clobber
+
+      - name: Prepare updater metadata fragment
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+          TARGET: ${{ matrix.target }}
+          ARCH: ${{ matrix.arch }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          BUNDLE_DIR="src-tauri/target/${TARGET}/release/bundle/macos"
+          export ARCHIVE="$BUNDLE_DIR/LOD.Manager_${VERSION}_${ARCH}.app.tar.gz"
+          export SIG="$BUNDLE_DIR/LOD.Manager_${VERSION}_${ARCH}.app.tar.gz.sig"
+
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const { ARCHIVE, SIG, PLATFORM, REPO, TAG } = process.env;
+            if (!fs.existsSync(ARCHIVE)) {
+              throw new Error(`Missing macOS updater archive: ${ARCHIVE}`);
+            }
+            if (!fs.existsSync(SIG)) {
+              throw new Error(`Missing macOS updater signature: ${SIG}`);
+            }
+            const signature = fs.readFileSync(SIG, "utf8").trim();
+            if (!signature) {
+              throw new Error(`Empty macOS updater signature: ${SIG}`);
+            }
+            const name = path.basename(ARCHIVE);
+            const platforms = {
+              [PLATFORM]: {
+                signature,
+                url: `https://github.com/${REPO}/releases/download/${TAG}/${name}`,
+              },
+            };
+            fs.mkdirSync("updater-meta", { recursive: true });
+            fs.writeFileSync(`updater-meta/${PLATFORM}.json`, JSON.stringify(platforms, null, 2));
+            console.log("macOS updater fragment:", JSON.stringify(platforms, null, 2));
+          '
+
+      - name: Upload updater metadata fragment
+        uses: actions/upload-artifact@v4
+        with:
+          name: updater-${{ matrix.platform }}
+          path: updater-meta/${{ matrix.platform }}.json
+          retention-days: 1
+
+  updater:
+    name: Publish latest.json
+    needs: [prepare-release, windows, macos]
+    if: ${{ !cancelled() && (needs.windows.result == 'success' || needs.macos.result == 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download updater fragments
+        uses: actions/download-artifact@v4
+        with:
+          pattern: updater-*
+          path: updater-meta
+          merge-multiple: true
+
+      - name: Merge latest.json
+        env:
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          export VERSION="${TAG#v}"
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const dir = "updater-meta";
+            const platforms = {};
+            if (fs.existsSync(dir)) {
+              for (const f of fs.readdirSync(dir).sort()) {
+                if (!f.endsWith(".json")) continue;
+                Object.assign(platforms, JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")));
+              }
+            }
+            const keys = Object.keys(platforms);
+            if (keys.length === 0) {
+              throw new Error("No updater platform fragments found to publish in latest.json");
+            }
+            const expected = [
+              "windows-x86_64",
+              "windows-x86_64-msi",
+              "darwin-aarch64",
+              "darwin-x86_64",
+            ];
+            const missing = expected.filter((k) => !keys.includes(k));
+            if (missing.length > 0) {
+              console.log(`::warning::latest.json is missing platforms: ${missing.join(", ")}`);
+            }
+            const manifest = {
+              version: process.env.VERSION,
+              notes: `See https://github.com/${process.env.REPO}/releases/tag/${process.env.TAG}`,
+              pub_date: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
+              platforms,
+            };
+            fs.writeFileSync("latest.json", JSON.stringify(manifest, null, 2) + "\n");
+            console.log("latest.json created:\n" + fs.readFileSync("latest.json", "utf8"));
+          '
+
+      - name: Upload latest.json
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: gh release upload "$TAG" latest.json --clobber
 
   android:
     name: Android Build
+    needs: prepare-release
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -279,7 +484,5 @@ jobs:
       - name: Upload Android APK to release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          TAG="${GITHUB_REF_NAME}"
-          gh release create "$TAG" --title "$TAG" --generate-notes 2>/dev/null || true
-          gh release upload "$TAG" src-tauri/gen/android/LOD.Manager_*.apk --clobber
+          TAG: ${{ github.ref_name }}
+        run: gh release upload "$TAG" src-tauri/gen/android/LOD.Manager_*.apk --clobber
