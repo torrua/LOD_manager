@@ -328,7 +328,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
-        run: gh release upload "$TAG" latest.json --clobber
+          REPO: ${{ github.repository }}
+        run: gh release upload "$TAG" latest.json --repo "$REPO" --clobber
 
   android:
     name: Android Build
