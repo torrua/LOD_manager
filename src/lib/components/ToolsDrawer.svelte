@@ -700,7 +700,7 @@
           <!-- ── DATABASE / SOURCE ── -->
           {#if app.toolsTab === 'database'}
             {const usingApi = $derived(!isTauri || app.remoteApi)}
-            {#if isTauri && !isRemoteApiMode()}
+            {#if isTauri}
               <div class="settings-group">
                 <div class="sg-title src-head">
                   {#if app.dbOpen && !usingApi}
@@ -914,10 +914,47 @@
                       <span class="dsl">{t('tools.db.words')}</span>
                       <span class="dsv">{app.dbStats.word_count.toLocaleString()}</span>
                     </div>
+                    {const summaryLangs =
+                      app.dbStats.definitions_by_language &&
+                      Object.keys(app.dbStats.definitions_by_language).length > 0
+                        ? Object.keys(app.dbStats.definitions_by_language)
+                        : app.availableDefLangs}
+                    {#if summaryLangs.length > 0}
+                      <div class="ds-row">
+                        <span class="dsl">{t('tools.db.languages')}</span>
+                        <span class="dsv">
+                          {summaryLangs.length} ({summaryLangs
+                            .map((l) => l.toUpperCase())
+                            .join(', ')})
+                        </span>
+                      </div>
+                    {/if}
                     <div class="ds-row">
                       <span class="dsl">{t('tools.db.definitions')}</span>
                       <span class="dsv">{app.dbStats.definition_count.toLocaleString()}</span>
                     </div>
+                    {#if app.dbStats.definitions_by_language}
+                      {#each Object.entries(app.dbStats.definitions_by_language) as [lang, cnt]}
+                        <div class="ds-row">
+                          <span class="dsl dsl-sub">{lang.toUpperCase()}</span>
+                          <span class="dsv dsv-sub">{cnt.toLocaleString()}</span>
+                        </div>
+                      {/each}
+                    {/if}
+                    {#if app.dbStats.key_count !== undefined && app.dbStats.key_count > 0}
+                      <div class="ds-row">
+                        <span class="dsl">{t('tools.db.keys')}</span>
+                        <span class="dsv">{app.dbStats.key_count.toLocaleString()}</span>
+                      </div>
+                      {#if app.dbStats.keys_by_language}
+                        {#each Object.entries(app.dbStats.keys_by_language) as [lang, cnt]}
+                          <div class="ds-row">
+                            <span class="dsl dsl-sub">{lang.toUpperCase()}</span>
+                            <span class="dsv dsv-sub">{cnt.toLocaleString()}</span>
+                          </div>
+                        {/each}
+                      {/if}
+                    {/if}
                     <div class="ds-row">
                       <span class="dsl">{t('tools.db.events')}</span>
                       <span class="dsv">{app.dbStats.event_count}</span>
@@ -1264,7 +1301,7 @@
                   >
                     {t('tools.set.defLangsAll')}
                   </button>
-                  {#each ['en', 'ru'] as code}
+                  {#each app.availableDefLangs.length > 0 ? app.availableDefLangs : ['en', 'ru'] as code}
                     <button
                       type="button"
                       class={['def-lang-chip', { on: app.prefs.defLangs.includes(code) }]}

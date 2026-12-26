@@ -1,5 +1,13 @@
 <script lang="ts">
-  import { app, applyFilter, searchEnglishNow, setPref, setSearchMode } from '../store.svelte';
+  import {
+    app,
+    applyFilter,
+    clearDefLangs,
+    searchEnglishNow,
+    setPref,
+    setSearchMode,
+    toggleDefLang,
+  } from '../store.svelte';
   import Icon from './Icon.svelte';
   import { t } from '../i18n/index.svelte';
 
@@ -110,19 +118,29 @@
     return () => document.removeEventListener('keydown', onKey, true);
   });
 
-  // Search mode toggle ('L' / 'E', long-press toggles auto-switch)
+  // Search mode toggle ('L' / active def language code or 'ALL', long-press toggles auto-switch)
   let modePressTimer: ReturnType<typeof setTimeout> | undefined;
   let modeLongPressed = false;
 
-  const modeLabel = $derived(app.searchMode === 'le' ? 'L' : 'E');
+  const modeLabel = $derived.by(() => {
+    if (app.searchMode === 'le') return 'L';
+    if (app.prefs.defLangs.length === 1) return (app.prefs.defLangs[0] ?? 'ALL').toUpperCase();
+    return 'ALL';
+  });
+  const modeCompactWide = $derived(app.searchMode === 'el' && modeLabel.length > 1);
   const elMode = $derived(app.tab === 'words' && app.searchMode === 'el');
+  const activeDefLangLabel = $derived(
+    app.prefs.defLangs.length === 0
+      ? t('sidebar.allLangs')
+      : app.prefs.defLangs.map((l) => l.toUpperCase()).join('+')
+  );
   const modeTitle = $derived(
     app.prefs.autoSearchLang
       ? t('sidebar.modeAuto', {
-          dir: app.searchMode === 'le' ? t('sidebar.dirLE') : t('sidebar.dirEL'),
+          dir: app.searchMode === 'le' ? t('sidebar.dirLE') : `${activeDefLangLabel} → L`,
         })
       : t('sidebar.modeCurrent', {
-          dir: app.searchMode === 'le' ? t('sidebar.dirLE') : t('sidebar.dirEL'),
+          dir: app.searchMode === 'le' ? t('sidebar.dirLE') : `${activeDefLangLabel} → L`,
         })
   );
 
@@ -294,6 +312,32 @@
           >
             {t('sidebar.keywords')}
           </button>
+          {#if app.availableDefLangs.length > 1}
+            <div class="el-menu-sep" role="separator"></div>
+            <button
+              type="button"
+              class={['type-opt', { on: app.prefs.defLangs.length === 0 }]}
+              role="option"
+              aria-selected={app.prefs.defLangs.length === 0}
+              onclick={() => {
+                clearDefLangs();
+                elMenuOpen = false;
+              }}
+            >
+              {t('sidebar.allLangs')}
+            </button>
+            {#each app.availableDefLangs as code}
+              <button
+                type="button"
+                class={['type-opt', { on: app.prefs.defLangs.includes(code) }]}
+                role="option"
+                aria-selected={app.prefs.defLangs.includes(code)}
+                onclick={() => toggleDefLang(code)}
+              >
+                {code.toUpperCase()}
+              </button>
+            {/each}
+          {/if}
         </div>
       {/if}
     </div>
@@ -302,7 +346,12 @@
     type="button"
     class={[
       'btn btn-ic btn-keycap mode-btn',
-      { el: elMode, 'btn-active': app.prefs.autoSearchLang },
+      {
+        el: elMode,
+        wide: modeCompactWide,
+        'is-auto': app.prefs.autoSearchLang,
+        'btn-active': app.prefs.autoSearchLang,
+      },
     ]}
     aria-pressed={app.prefs.autoSearchLang}
     title={modeTitle}
@@ -312,11 +361,9 @@
     onpointerleave={onModePointerCancel}
     onclick={onModeClick}
   >
+    <span class="mode-main">{modeLabel}</span>
     {#if app.prefs.autoSearchLang}
-      <span>A</span>
-      <span class="mode-auto">{modeLabel}</span>
-    {:else}
-      <span>{modeLabel}</span>
+      <span class="mode-auto" aria-hidden="true">A</span>
     {/if}
   </button>
 </div>
@@ -435,9 +482,28 @@
   }
   .mode-btn {
     position: relative;
-    font-size: var(--fs-md);
+    font-size: var(--fs-xs);
     font-weight: 700;
     letter-spacing: 0.02em;
+  }
+  .mode-btn.wide {
+    width: auto;
+    min-width: var(--kc-hdr-w);
+    padding: 0 0.45rem;
+  }
+  .mode-btn.is-auto {
+    width: auto;
+    min-width: var(--kc-hdr-w);
+    padding-left: 0.45rem;
+    padding-right: 0.9rem;
+  }
+  .mode-main {
+    line-height: 1;
+  }
+  .el-menu-sep {
+    height: 1px;
+    background: var(--border);
+    margin: 0.25rem 0.1rem;
   }
   .mode-auto {
     position: absolute;

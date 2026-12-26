@@ -88,6 +88,9 @@ export interface DbStats {
   author_count: number;
   affix_count: number;
   spelling_count: number;
+  definitions_by_language?: Record<string, number> | undefined;
+  key_count?: number | undefined;
+  keys_by_language?: Record<string, number> | undefined;
   settings: SettingItem[];
 }
 export interface AppInfo {
@@ -102,6 +105,7 @@ export interface ELResult {
   word_name: string;
   type_name: string | null;
   grammar: string | null;
+  language?: string;
   snippet: string;
   match_count: number;
 }
@@ -112,6 +116,8 @@ export interface ELSearchParams {
   /** When true, search only within «keyword» markers in definitions. */
   use_keywords_only: boolean;
   limit: number;
+  /** Optional normalized language codes to filter by; empty/omitted searches all languages. */
+  languages?: string[];
 }
 
 export type SearchMode = 'le' | 'el';

@@ -102,6 +102,9 @@ interface ApiStats {
   author_count: number;
   affix_count: number;
   spelling_count: number;
+  definitions_by_language?: Record<string, number> | undefined;
+  key_count?: number | undefined;
+  keys_by_language?: Record<string, number> | undefined;
   settings: {
     db_version: number;
     db_release: string;
@@ -418,6 +421,25 @@ export class HttpAdapter implements DataAdapter {
     }
   }
 
+  async getDefinitionLanguages(): Promise<string[]> {
+    const cacheKey = 'def_languages';
+    try {
+      const langs = await this.request<string[]>('/api/v2/languages');
+      if (Array.isArray(langs)) {
+        const normalized = langs
+          .map((l) => String(l).trim().toLowerCase())
+          .filter((l, i, arr) => l.length > 0 && arr.indexOf(l) === i)
+          .sort();
+        setCached(cacheKey, normalized).catch(() => {});
+        return normalized;
+      }
+      return [];
+    } catch {
+      const cached = await getCached<string[]>(cacheKey);
+      return Array.isArray(cached) ? cached : [];
+    }
+  }
+
   async searchEnglish(params: ELSearchParams): Promise<ELResult[]> {
     const query = new URLSearchParams({
       query: params.query,
@@ -425,6 +447,12 @@ export class HttpAdapter implements DataAdapter {
       use_keywords: String(params.use_keywords_only),
       limit: String(params.limit || 300),
     });
+    if (Array.isArray(params.languages)) {
+      for (const raw of params.languages) {
+        const lang = raw.trim().toLowerCase();
+        if (lang) query.append('language', lang);
+      }
+    }
     const page = await this.request<ApiPaginated<ELResult>>(`/api/v2/search?${query.toString()}`);
     return page.data ?? [];
   }
@@ -493,6 +521,11 @@ export class HttpAdapter implements DataAdapter {
         author_count: s.author_count ?? 0,
         affix_count: s.affix_count ?? 0,
         spelling_count: s.spelling_count ?? 0,
+        ...(s.definitions_by_language !== undefined
+          ? { definitions_by_language: s.definitions_by_language }
+          : {}),
+        ...(s.key_count !== undefined ? { key_count: s.key_count } : {}),
+        ...(s.keys_by_language !== undefined ? { keys_by_language: s.keys_by_language } : {}),
         settings,
       };
       await setCached(cacheKey, stats);

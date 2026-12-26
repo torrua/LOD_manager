@@ -257,7 +257,7 @@ mod tests {
 
         assert!(db::fts_is_ready(&conn), "FTS should be ready after rebuild");
 
-        let results = db::search_english_fts(&conn, "test", 10).unwrap();
+        let results = db::search_english_fts(&conn, "test", 10, &[]).unwrap();
         assert!(!results.is_empty(), "Should find 'testword' by 'test'");
 
         db::fts_update(
@@ -267,7 +267,7 @@ mod tests {
         )
         .ok();
 
-        let results = db::search_english_fts(&conn, "updated", 10).unwrap();
+        let results = db::search_english_fts(&conn, "updated", 10, &[]).unwrap();
         assert!(
             !results.is_empty(),
             "New term 'updated' should match after FTS update"
@@ -340,7 +340,7 @@ mod tests {
 
         db::rebuild_fts(&conn).unwrap();
 
-        let results = db::search_english_fts(&conn, "desire", 10).unwrap();
+        let results = db::search_english_fts(&conn, "desire", 10, &[]).unwrap();
         assert!(!results.is_empty());
     }
 
@@ -657,11 +657,11 @@ mod tests {
 
         // Verify FTS and LIKE searches and HTML export also return combined "2a"
         db::rebuild_fts(&conn).unwrap();
-        let fts_res = db::search_english_fts(&conn, "act", 10).unwrap();
+        let fts_res = db::search_english_fts(&conn, "act", 10, &[]).unwrap();
         assert_eq!(fts_res[0].grammar.as_deref(), Some("2a"));
-        let kw_res = db::search_english_keywords_fts(&conn, "act", 10).unwrap();
+        let kw_res = db::search_english_keywords_fts(&conn, "act", 10, &[]).unwrap();
         assert_eq!(kw_res[0].grammar.as_deref(), Some("2a"));
-        let like_res = db::search_english_like(&conn, "act", 10).unwrap();
+        let like_res = db::search_english_like(&conn, "act", 10, &[]).unwrap();
         assert_eq!(like_res[0].grammar.as_deref(), Some("2a"));
         let html = crate::export::generate_html(&conn, None, None).unwrap();
         assert!(html.contains("(2a)"));
@@ -1040,11 +1040,11 @@ mod tests {
 
         assert!(db::fts_is_ready(&conn), "FTS should be ready after rebuild");
 
-        let results = db::search_english_fts(&conn, "test", 10).unwrap();
+        let results = db::search_english_fts(&conn, "test", 10, &[]).unwrap();
         assert!(!results.is_empty(), "Should find 'testword' by 'test'");
         assert_eq!(results[0].word_name, "testword");
 
-        let results = db::search_english_like(&conn, "definition", 10).unwrap();
+        let results = db::search_english_like(&conn, "definition", 10, &[]).unwrap();
         assert!(
             !results.is_empty(),
             "LIKE fallback should find 'definition'"
@@ -1087,7 +1087,7 @@ mod tests {
 
         db::fts_update(&conn, def_id, "updated text with newterm").unwrap();
 
-        let results = db::search_english_fts(&conn, "newterm", 10).unwrap();
+        let results = db::search_english_fts(&conn, "newterm", 10, &[]).unwrap();
         assert!(
             !results.is_empty(),
             "Should find updated definition by 'newterm'"
@@ -1116,8 +1116,58 @@ mod tests {
 
         db::rebuild_fts(&conn).unwrap();
 
-        let results = db::search_english_fts(&conn, "keyword", 10).unwrap();
+        let results = db::search_english_fts(&conn, "keyword", 10, &[]).unwrap();
         assert!(!results.is_empty(), "Should find keyword in definition");
+    }
+
+    #[test]
+    fn test_multilingual_search_and_null_normalization() {
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        db::init_schema(&conn).unwrap();
+        db::init_fts(&conn).unwrap();
+
+        conn.execute("INSERT INTO types (type) VALUES ('2-Pred')", [])
+            .unwrap();
+        let type_id: i64 = conn.last_insert_rowid();
+        conn.execute(
+            "INSERT INTO words (name, type, id_old, event_start) VALUES ('kanji', ?1, 1, 1)",
+            [type_id],
+        )
+        .unwrap();
+        let word_id: i64 = conn.last_insert_rowid();
+        // NULL language should normalize to "en"
+        conn.execute(
+            "INSERT INTO definitions (word_id, position, body, language) VALUES (?1, 0, 'house \u{AB}home\u{BB}', NULL)",
+            [word_id],
+        )
+        .unwrap();
+        // Russian definition
+        conn.execute(
+            "INSERT INTO definitions (word_id, position, body, language) VALUES (?1, 1, 'теплый \u{AB}дом\u{BB}', ' RU ')",
+            [word_id],
+        )
+        .unwrap();
+
+        db::rebuild_fts(&conn).unwrap();
+
+        let langs = db::get_definition_languages(&conn).unwrap();
+        assert_eq!(langs, vec!["en", "ru"]);
+
+        let en_only = db::search_english_fts(&conn, "house", 10, &["en".to_string()]).unwrap();
+        assert_eq!(en_only.len(), 1);
+        assert_eq!(en_only[0].language, "en");
+
+        let ru_miss = db::search_english_fts(&conn, "house", 10, &["ru".to_string()]).unwrap();
+        assert!(ru_miss.is_empty());
+
+        let ru_only =
+            db::search_english_keywords_like(&conn, "дом", 10, &["ru".to_string()]).unwrap();
+        assert_eq!(ru_only.len(), 1);
+        assert_eq!(ru_only[0].language, "ru");
+
+        let all_res = db::search_english_like(&conn, "house", 10, &[]).unwrap();
+        assert_eq!(all_res.len(), 1);
+        assert_eq!(all_res[0].language, "en");
     }
 
     #[test]

@@ -91,7 +91,8 @@ export const app = $state({
     onAction?: () => void;
   } | null,
   pendingDelete: null as PendingDelete | null,
-  searchMode: 'le' as SearchMode, // L→E or E→L
+  searchMode: 'le' as SearchMode, // Loglan headword or definition search
+  availableDefLangs: [] as string[],
   elQuery: '',
   elResults: [] as ELResult[],
   elSearching: false,
@@ -278,12 +279,18 @@ export function toggleDefLang(lang: string) {
   }
   savePrefs();
   scheduleUserSettingsSync();
+  if (app.searchMode === 'el' && app.elQuery.trim()) {
+    searchEnglishNow(app.elQuery);
+  }
 }
 
 export function clearDefLangs() {
   app.prefs.defLangs = [];
   savePrefs();
   scheduleUserSettingsSync();
+  if (app.searchMode === 'el' && app.elQuery.trim()) {
+    searchEnglishNow(app.elQuery);
+  }
 }
 
 export function toggleTheme() {
@@ -494,6 +501,10 @@ export async function createDb(path: string) {
   if (!isTauri) return;
   const { invoke } = await import('@tauri-apps/api/core');
   const info: AppInfo = await invoke('create_database', { path });
+  setRemoteApi(false);
+  app.currentUser = null;
+  app.userApiSupported = false;
+  app.isAdmin = true;
   app.dbOpen = true;
   app.dbPath = info.db_path;
   localStorage.setItem('lod-last-db', path);
@@ -528,6 +539,7 @@ export function closeDb() {
   app.history = [];
   app.historyIdx = -1;
   app.dbStats = null;
+  app.availableDefLangs = [];
   localStorage.removeItem('lod-last-db');
 }
 
@@ -535,9 +547,28 @@ export async function loadDbStats() {
   app.dbStats = await adapter.getDbStats();
 }
 
+export async function loadDefinitionLanguages() {
+  if (!app.dbOpen || !adapter.getDefinitionLanguages) {
+    app.availableDefLangs = [];
+    return;
+  }
+  try {
+    const langs = await adapter.getDefinitionLanguages();
+    app.availableDefLangs = Array.isArray(langs) ? langs : [];
+  } catch {
+    app.availableDefLangs = [];
+  }
+}
+
 async function loadAll() {
   try {
-    await Promise.allSettled([loadWords(), loadTypes(), loadEvents(), loadAuthors()]);
+    await Promise.allSettled([
+      loadWords(),
+      loadTypes(),
+      loadEvents(),
+      loadAuthors(),
+      loadDefinitionLanguages(),
+    ]);
   } catch (e) {
     console.error('loadAll:', e);
   }
@@ -1086,11 +1117,8 @@ export async function exportHtmlToFile(
 }
 
 export async function getDefinitionLanguages(): Promise<string[]> {
-  if (!isTauri || isRemoteApiMode()) {
-    return [];
-  }
-  const { invoke } = await import('@tauri-apps/api/core');
-  return (await invoke('get_definition_languages')) as string[];
+  if (!adapter.getDefinitionLanguages) return [];
+  return adapter.getDefinitionLanguages();
 }
 
 export async function exportSqliteToFile(path: string, languages: string[]): Promise<number> {
@@ -1104,6 +1132,7 @@ export async function exportSqliteToFile(path: string, languages: string[]): Pro
 // ─── E→L Search ──────────────────────────────────────────────────────────────
 
 let _elTimer = 0;
+let _elReqSeq = 0;
 export function setSearchMode(mode: SearchMode) {
   app.searchMode = mode;
   app.elResults = [];
@@ -1167,6 +1196,7 @@ export function autoCheckLoglanFallback(q: string) {
         use_like: app.prefs.elUseLike,
         use_keywords_only: app.prefs.elUseKeywords,
         limit: 300,
+        languages: app.prefs.defLangs,
       });
       if (app.searchMode === 'le' && app.searchQ.trim() === trimmed && res.length > 0) {
         app.searchMode = 'el';
@@ -1182,28 +1212,37 @@ export function autoCheckLoglanFallback(q: string) {
 
 export async function searchEnglishNow(q = app.elQuery) {
   if (!q.trim() || !app.dbOpen) return;
+  const seq = ++_elReqSeq;
+  const langs = [...app.prefs.defLangs];
   app.elSearching = true;
   try {
-    app.elResults = await adapter.searchEnglish({
+    const res = await adapter.searchEnglish({
       query: q,
       use_like: app.prefs.elUseLike,
       use_keywords_only: app.prefs.elUseKeywords,
       limit: 300,
+      languages: langs,
     });
+    if (seq !== _elReqSeq) return;
+    app.elResults = res;
   } catch {
     // FTS may fail on syntax error — re-try with LIKE
     try {
-      app.elResults = await adapter.searchEnglish({
+      const res = await adapter.searchEnglish({
         query: q,
         use_like: true,
         use_keywords_only: app.prefs.elUseKeywords,
         limit: 300,
+        languages: langs,
       });
+      if (seq !== _elReqSeq) return;
+      app.elResults = res;
     } catch {
+      if (seq !== _elReqSeq) return;
       app.elResults = [];
     }
   } finally {
-    app.elSearching = false;
+    if (seq === _elReqSeq) app.elSearching = false;
   }
 
   // Auto-switch E→L to L→E if English returned 0 results and Loglan has matches

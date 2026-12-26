@@ -1415,6 +1415,35 @@ pub fn get_db_stats(conn: &Connection) -> rusqlite::Result<DbStats> {
         sc = wc;
     }
 
+    let mut definitions_by_language = std::collections::BTreeMap::new();
+    if table_exists(conn, "definitions") {
+        let mut stmt = conn.prepare(
+            "SELECT LOWER(COALESCE(NULLIF(TRIM(language), ''), 'en')), COUNT(*)
+             FROM definitions
+             GROUP BY LOWER(COALESCE(NULLIF(TRIM(language), ''), 'en'))
+             ORDER BY 1",
+        )?;
+        let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?;
+        for row in rows.flatten() {
+            definitions_by_language.insert(row.0, row.1);
+        }
+    }
+
+    let mut keys_by_language = std::collections::BTreeMap::new();
+    if table_exists(conn, "keys") {
+        let mut stmt = conn.prepare(
+            "SELECT LOWER(COALESCE(NULLIF(TRIM(language), ''), 'en')), COUNT(*)
+             FROM keys
+             GROUP BY LOWER(COALESCE(NULLIF(TRIM(language), ''), 'en'))
+             ORDER BY 1",
+        )?;
+        let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?;
+        for row in rows.flatten() {
+            keys_by_language.insert(row.0, row.1);
+        }
+    }
+    let key_count: i64 = keys_by_language.values().sum();
+
     let settings = list_settings(conn)?;
     Ok(DbStats {
         db_path: String::new(),
@@ -1425,6 +1454,9 @@ pub fn get_db_stats(conn: &Connection) -> rusqlite::Result<DbStats> {
         author_count: ac,
         affix_count: axc,
         spelling_count: sc,
+        definitions_by_language,
+        key_count,
+        keys_by_language,
         settings,
     })
 }
@@ -1620,10 +1652,13 @@ pub fn rebuild_fts(conn: &Connection) -> rusqlite::Result<()> {
     Ok(())
 }
 
-/// Return all distinct definition language codes present in the database, sorted.
+/// Return all distinct normalized definition language codes present in the database, sorted.
+/// Empty strings and `NULL` values are normalized to `"en"`.
 pub fn get_definition_languages(conn: &Connection) -> rusqlite::Result<Vec<String>> {
     let mut stmt = conn.prepare(
-        "SELECT DISTINCT language FROM definitions WHERE TRIM(language) != '' ORDER BY language",
+        "SELECT DISTINCT COALESCE(NULLIF(LOWER(TRIM(language)), ''), 'en') AS lang
+         FROM definitions
+         ORDER BY lang",
     )?;
     let rows = stmt.query_map([], |r| r.get::<_, String>(0))?;
     rows.collect()
@@ -1765,157 +1800,207 @@ pub fn fts_update(conn: &Connection, def_id: i64, body: &str) -> rusqlite::Resul
     Ok(())
 }
 
-/// FTS5-based E→L search over full definition bodies.
+const NORM_LANG_EXPR: &str = "COALESCE(NULLIF(LOWER(TRIM(d.language)), ''), 'en')";
+
+fn normalize_languages(languages: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = languages
+        .iter()
+        .map(|l| l.trim().to_lowercase())
+        .filter(|l| !l.is_empty())
+        .collect();
+    out.sort();
+    out.dedup();
+    out
+}
+
+fn lang_filter_clause(langs: &[String], start_idx: usize) -> String {
+    if langs.is_empty() {
+        String::new()
+    } else {
+        let placeholders = (0..langs.len())
+            .map(|i| format!("?{}", start_idx + i))
+            .collect::<Vec<_>>()
+            .join(", ");
+        format!(" AND {NORM_LANG_EXPR} IN ({placeholders})")
+    }
+}
+
+fn map_el_result(r: &rusqlite::Row<'_>) -> rusqlite::Result<ELResult> {
+    Ok(ELResult {
+        word_id: r.get(0)?,
+        word_name: r.get(1)?,
+        type_name: r.get(2)?,
+        grammar: r.get(3)?,
+        language: r.get(4)?,
+        snippet: r.get::<_, String>(5).unwrap_or_default(),
+        match_count: r.get(6)?,
+    })
+}
+
+fn bind_and_query_el(
+    conn: &Connection,
+    sql: &str,
+    fixed_params: &[rusqlite::types::Value],
+    langs: &[String],
+) -> rusqlite::Result<Vec<ELResult>> {
+    let mut params: Vec<rusqlite::types::Value> = fixed_params.to_vec();
+    for lang in langs {
+        params.push(rusqlite::types::Value::Text(lang.clone()));
+    }
+    let mut stmt = conn.prepare(sql)?;
+    let rows = stmt.query_map(rusqlite::params_from_iter(params), map_el_result)?;
+    rows.collect()
+}
+
+/// FTS5-based definition-to-Loglan search over full definition bodies.
 pub fn search_english_fts(
     conn: &Connection,
     q: &str,
     limit: i64,
+    languages: &[String],
 ) -> rusqlite::Result<Vec<ELResult>> {
     let fts_query = build_fts_query(q);
-    let sql = "
-        WITH ranked AS (
+    let langs = normalize_languages(languages);
+    let lang_clause = lang_filter_clause(&langs, 3);
+    let sql = format!(
+        "
+        WITH base AS (
             SELECT
                 w.id            AS word_id,
                 w.name          AS word_name,
                 t.type          AS type_name,
                 NULLIF(COALESCE(CAST(d.slots AS TEXT), '') || COALESCE(d.grammar_code, ''), '') AS grammar,
+                {NORM_LANG_EXPR} AS language,
                 snippet(def_fts, 0, '\u{E001}', '\u{E002}', '…', 10) AS snip,
-                fts.rank        AS rank
+                fts.rank        AS rank,
+                d.position      AS pos,
+                d.id            AS def_id
             FROM def_fts fts
             JOIN definitions d ON d.id  = fts.rowid
             JOIN words       w ON w.id  = d.word_id
             LEFT JOIN types  t ON t.id  = w.type
-            WHERE def_fts MATCH ?1
-            ORDER BY rank
-            LIMIT ?2 * 3
+            WHERE def_fts MATCH ?1{lang_clause}
         ),
-        agg AS (
+        ranked AS (
             SELECT
-                word_id, word_name, type_name,
-                MIN(grammar)    AS grammar,
-                MIN(snip)       AS snippet,
-                COUNT(*)        AS match_count,
-                MIN(rank)       AS best_rank
-            FROM ranked
-            GROUP BY word_id
+                word_id, word_name, type_name, grammar, language, snip, rank,
+                ROW_NUMBER() OVER (
+                    PARTITION BY word_id
+                    ORDER BY rank, word_name, pos, def_id
+                ) AS rn,
+                COUNT(*) OVER (PARTITION BY word_id) AS match_count
+            FROM base
         )
-        SELECT word_id, word_name, type_name, grammar, snippet, match_count
-        FROM agg
-        ORDER BY best_rank, word_name
+        SELECT word_id, word_name, type_name, grammar, language, snip, match_count
+        FROM ranked
+        WHERE rn = 1
+        ORDER BY rank, word_name
         LIMIT ?2
-    ";
-    let mut stmt = conn.prepare(sql)?;
-    let rows = stmt.query_map(params![fts_query, limit], |r| {
-        Ok(ELResult {
-            word_id: r.get(0)?,
-            word_name: r.get(1)?,
-            type_name: r.get(2)?,
-            grammar: r.get(3)?,
-            snippet: r.get::<_, String>(4).unwrap_or_default(),
-            match_count: r.get(5)?,
-        })
-    })?;
-    rows.collect()
+        "
+    );
+    let fixed = [
+        rusqlite::types::Value::Text(fts_query),
+        rusqlite::types::Value::Integer(limit),
+    ];
+    bind_and_query_el(conn, &sql, &fixed, &langs)
 }
 
-/// FTS5 keyword-only E→L search (searches only «keyword» terms in definitions).
+/// FTS5 keyword-only definition-to-Loglan search (searches only «keyword» terms in definitions).
 pub fn search_english_keywords_fts(
     conn: &Connection,
     q: &str,
     limit: i64,
+    languages: &[String],
 ) -> rusqlite::Result<Vec<ELResult>> {
     let fts_query = build_fts_query(q);
-    let sql = "
-        WITH ranked AS (
+    let langs = normalize_languages(languages);
+    let lang_clause = lang_filter_clause(&langs, 3);
+    let sql = format!(
+        "
+        WITH base AS (
             SELECT
                 w.id            AS word_id,
                 w.name          AS word_name,
                 t.type          AS type_name,
                 NULLIF(COALESCE(CAST(d.slots AS TEXT), '') || COALESCE(d.grammar_code, ''), '') AS grammar,
-                snippet(def_fts, 0, '\u{E001}', '\u{E002}', '…', 10) AS snip,
-                kw.rank         AS rank
+                {NORM_LANG_EXPR} AS language,
+                COALESCE(snippet(def_fts, 0, '\u{E001}', '\u{E002}', '…', 10), '') AS snip,
+                kw.rank         AS rank,
+                d.position      AS pos,
+                d.id            AS def_id
             FROM def_kw_fts kw
             JOIN definitions d ON d.id  = kw.rowid
             JOIN words       w ON w.id  = d.word_id
             LEFT JOIN types  t ON t.id  = w.type
             LEFT JOIN def_fts ON def_fts.rowid = d.id
-            WHERE def_kw_fts MATCH ?1
-            ORDER BY rank
-            LIMIT ?2 * 3
+            WHERE def_kw_fts MATCH ?1{lang_clause}
         ),
-        agg AS (
+        ranked AS (
             SELECT
-                word_id, word_name, type_name,
-                MIN(grammar)    AS grammar,
-                COALESCE(MIN(snip), '')  AS snippet,
-                COUNT(*)        AS match_count,
-                MIN(rank)       AS best_rank
-            FROM ranked
-            GROUP BY word_id
+                word_id, word_name, type_name, grammar, language, snip, rank,
+                ROW_NUMBER() OVER (
+                    PARTITION BY word_id
+                    ORDER BY rank, word_name, pos, def_id
+                ) AS rn,
+                COUNT(*) OVER (PARTITION BY word_id) AS match_count
+            FROM base
         )
-        SELECT word_id, word_name, type_name, grammar, snippet, match_count
-        FROM agg
-        ORDER BY best_rank, word_name
+        SELECT word_id, word_name, type_name, grammar, language, snip, match_count
+        FROM ranked
+        WHERE rn = 1
+        ORDER BY rank, word_name
         LIMIT ?2
-    ";
-    let mut stmt = conn.prepare(sql)?;
-    let rows = stmt.query_map(params![fts_query, limit], |r| {
-        Ok(ELResult {
-            word_id: r.get(0)?,
-            word_name: r.get(1)?,
-            type_name: r.get(2)?,
-            grammar: r.get(3)?,
-            snippet: r.get::<_, String>(4).unwrap_or_default(),
-            match_count: r.get(5)?,
-        })
-    })?;
-    rows.collect()
+        "
+    );
+    let fixed = [
+        rusqlite::types::Value::Text(fts_query),
+        rusqlite::types::Value::Integer(limit),
+    ];
+    bind_and_query_el(conn, &sql, &fixed, &langs)
 }
 
-/// LIKE-based E→L fallback (no FTS5 required, slower).
+/// LIKE-based definition-to-Loglan fallback (no FTS5 required, slower).
 pub fn search_english_like(
     conn: &Connection,
     q: &str,
     limit: i64,
+    languages: &[String],
 ) -> rusqlite::Result<Vec<ELResult>> {
     let pat = format!("%{}%", q.trim().to_lowercase());
-    let sql = "
+    let langs = normalize_languages(languages);
+    let lang_clause = lang_filter_clause(&langs, 3);
+    let sql = format!(
+        "
         WITH matched AS (
             SELECT
                 w.id            AS word_id,
                 w.name          AS word_name,
                 t.type          AS type_name,
                 NULLIF(COALESCE(CAST(d.slots AS TEXT), '') || COALESCE(d.grammar_code, ''), '') AS grammar,
+                {NORM_LANG_EXPR} AS language,
                 d.body          AS body,
+                ROW_NUMBER() OVER (
+                    PARTITION BY w.id
+                    ORDER BY w.name, d.position, d.id
+                )               AS rn,
                 COUNT(*) OVER (PARTITION BY w.id) AS match_count
             FROM definitions d
             JOIN words       w ON w.id = d.word_id
             LEFT JOIN types  t ON t.id = w.type
-            WHERE LOWER(d.body) LIKE ?1
-            ORDER BY w.name
-            LIMIT ?2
+            WHERE LOWER(d.body) LIKE ?1{lang_clause}
         )
-        SELECT word_id, word_name, type_name, grammar, body, match_count
+        SELECT word_id, word_name, type_name, grammar, language, body, match_count
         FROM matched
-        GROUP BY word_id
+        WHERE rn = 1
         ORDER BY word_name
-    ";
-    let mut stmt = conn.prepare(sql)?;
-    let rows = stmt.query_map(params![pat, limit * 3], |r| {
-        let body: String = r.get(4)?;
-        Ok(ELResult {
-            word_id: r.get(0)?,
-            word_name: r.get(1)?,
-            type_name: r.get(2)?,
-            grammar: r.get(3)?,
-            snippet: body,
-            match_count: r.get(5)?,
-        })
-    })?;
-    let mut results: Vec<ELResult> = rows.filter_map(std::result::Result::ok).collect();
-    let lim: usize = limit.try_into().unwrap_or(0);
-    results.truncate(lim);
-    Ok(results)
+        LIMIT ?2
+        "
+    );
+    let fixed = [
+        rusqlite::types::Value::Text(pat),
+        rusqlite::types::Value::Integer(limit),
+    ];
+    bind_and_query_el(conn, &sql, &fixed, &langs)
 }
 
 /// LIKE-based keyword-only fallback: matches only text inside «» markers.
@@ -1923,46 +2008,44 @@ pub fn search_english_keywords_like(
     conn: &Connection,
     q: &str,
     limit: i64,
+    languages: &[String],
 ) -> rusqlite::Result<Vec<ELResult>> {
     let q_clean = q.trim().to_lowercase();
     let pat = format!("%\u{AB}{q_clean}%\u{BB}%");
-    let sql = "
+    let langs = normalize_languages(languages);
+    let lang_clause = lang_filter_clause(&langs, 3);
+    let sql = format!(
+        "
         WITH matched AS (
             SELECT
                 w.id            AS word_id,
                 w.name          AS word_name,
                 t.type          AS type_name,
                 NULLIF(COALESCE(CAST(d.slots AS TEXT), '') || COALESCE(d.grammar_code, ''), '') AS grammar,
+                {NORM_LANG_EXPR} AS language,
                 d.body          AS body,
+                ROW_NUMBER() OVER (
+                    PARTITION BY w.id
+                    ORDER BY w.name, d.position, d.id
+                )               AS rn,
                 COUNT(*) OVER (PARTITION BY w.id) AS match_count
             FROM definitions d
             JOIN words       w ON w.id = d.word_id
             LEFT JOIN types  t ON t.id = w.type
-            WHERE LOWER(d.body) LIKE ?1
-            ORDER BY w.name
-            LIMIT ?2
+            WHERE LOWER(d.body) LIKE ?1{lang_clause}
         )
-        SELECT word_id, word_name, type_name, grammar, body, match_count
+        SELECT word_id, word_name, type_name, grammar, language, body, match_count
         FROM matched
-        GROUP BY word_id
+        WHERE rn = 1
         ORDER BY word_name
-    ";
-    let mut stmt = conn.prepare(sql)?;
-    let rows = stmt.query_map(params![pat, limit * 3], |r| {
-        let body: String = r.get(4)?;
-        Ok(ELResult {
-            word_id: r.get(0)?,
-            word_name: r.get(1)?,
-            type_name: r.get(2)?,
-            grammar: r.get(3)?,
-            snippet: body,
-            match_count: r.get(5)?,
-        })
-    })?;
-    let mut results: Vec<ELResult> = rows.filter_map(std::result::Result::ok).collect();
-    let lim: usize = limit.try_into().unwrap_or(0);
-    results.truncate(lim);
-    Ok(results)
+        LIMIT ?2
+        "
+    );
+    let fixed = [
+        rusqlite::types::Value::Text(pat),
+        rusqlite::types::Value::Integer(limit),
+    ];
+    bind_and_query_el(conn, &sql, &fixed, &langs)
 }
 
 /// Sanitise a user query string into a valid FTS5 query.

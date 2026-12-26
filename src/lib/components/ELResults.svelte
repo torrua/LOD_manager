@@ -82,6 +82,9 @@
             {#if app.prefs.elShowType && r.type_name}
               <span class="el-type">{r.type_name}</span>
             {/if}
+            {#if r.language && (app.availableDefLangs.length > 1 || app.prefs.defLangs.length !== 1)}
+              <span class="el-lang">{r.language.toUpperCase()}</span>
+            {/if}
             {#if app.prefs.elShowGrammar && r.grammar}
               <span class="el-gram">({r.grammar})</span>
             {/if}
@@ -160,6 +163,14 @@
     background: var(--surf2);
     padding: 1px 4px;
     border-radius: 2px;
+  }
+  .el-lang {
+    font-size: var(--fs-label);
+    color: var(--teal);
+    border: 1px solid var(--border);
+    padding: 0 3px;
+    border-radius: var(--r-sm);
+    font-weight: 600;
   }
   .el-gram {
     font-size: var(--fs-label);

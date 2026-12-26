@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Clone)]
@@ -173,6 +175,9 @@ pub struct DbStats {
     pub author_count: i64,
     pub affix_count: i64,
     pub spelling_count: i64,
+    pub definitions_by_language: BTreeMap<String, i64>,
+    pub key_count: i64,
+    pub keys_by_language: BTreeMap<String, i64>,
     pub settings: Vec<SettingItem>,
 }
 
@@ -184,13 +189,14 @@ pub struct AppInfo {
     pub definition_count: i64,
 }
 
-// ─── English-to-Loglan search result ─────────────────────────────────────────
+// ─── English-to-Loglan / Definition search result ────────────────────────────
 #[derive(Serialize, Clone)]
 pub struct ELResult {
     pub word_id: i64,
     pub word_name: String,
     pub type_name: Option<String>,
     pub grammar: Option<String>,
+    pub language: String, // normalized language code of the winning definition ("en", "ru", ...)
     pub snippet: String,  // highlighted snippet of definition body
     pub match_count: i64, // how many definitions of this word matched
 }
@@ -203,6 +209,10 @@ pub struct ELSearchParams {
     /// Search only within «keyword» markers instead of full definition body.
     pub use_keywords_only: bool,
     pub limit: i64,
+    /// Optional list of normalized definition language codes to restrict results to.
+    /// Empty means search across all languages.
+    #[serde(default)]
+    pub languages: Vec<String>,
 }
 
 // ─── Audit log / undo snapshots ──────────────────────────────────────────────

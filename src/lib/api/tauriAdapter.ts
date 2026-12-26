@@ -43,6 +43,10 @@ export class TauriAdapter implements DataAdapter {
     return tauriInvoke('get_authors');
   }
 
+  async getDefinitionLanguages(): Promise<string[]> {
+    return tauriInvoke('get_definition_languages');
+  }
+
   async searchEnglish(params: ELSearchParams): Promise<ELResult[]> {
     return tauriInvoke('search_english', { params: params as unknown as Record<string, unknown> });
   }

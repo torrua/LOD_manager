@@ -13,26 +13,41 @@ pub fn search_english(state: Db, params: ELSearchParams) -> Res<Vec<ELResult>> {
     if params.use_keywords_only {
         if params.use_like {
             return with_db(&state, |conn| {
-                db::search_english_keywords_like(conn, &params.query, params.limit)
+                db::search_english_keywords_like(
+                    conn,
+                    &params.query,
+                    params.limit,
+                    &params.languages,
+                )
             });
         }
         return with_db(&state, |conn| {
-            match db::search_english_keywords_fts(conn, &params.query, params.limit) {
+            match db::search_english_keywords_fts(
+                conn,
+                &params.query,
+                params.limit,
+                &params.languages,
+            ) {
                 Ok(r) if !r.is_empty() => Ok(r),
-                _ => db::search_english_keywords_like(conn, &params.query, params.limit),
+                _ => db::search_english_keywords_like(
+                    conn,
+                    &params.query,
+                    params.limit,
+                    &params.languages,
+                ),
             }
         });
     }
 
     if params.use_like {
         return with_db(&state, |conn| {
-            db::search_english_like(conn, &params.query, params.limit)
+            db::search_english_like(conn, &params.query, params.limit, &params.languages)
         });
     }
     with_db(&state, |conn| {
-        match db::search_english_fts(conn, &params.query, params.limit) {
+        match db::search_english_fts(conn, &params.query, params.limit, &params.languages) {
             Ok(r) if !r.is_empty() => Ok(r),
-            _ => db::search_english_like(conn, &params.query, params.limit),
+            _ => db::search_english_like(conn, &params.query, params.limit, &params.languages),
         }
     })
 }
