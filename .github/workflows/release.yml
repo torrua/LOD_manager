@@ -126,7 +126,7 @@ jobs:
           '
 
       - name: Upload updater metadata fragment
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: updater-windows
           path: updater-meta/windows.json
@@ -263,7 +263,7 @@ jobs:
           '
 
       - name: Upload updater metadata fragment
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: updater-${{ matrix.platform }}
           path: updater-meta/${{ matrix.platform }}.json
@@ -277,7 +277,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Download updater fragments
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: updater-*
           path: updater-meta
@@ -356,7 +356,7 @@ jobs:
           java-version: '17'
           distribution: temurin
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
 
       - name: Setup Android SDK and NDK
         run: |
