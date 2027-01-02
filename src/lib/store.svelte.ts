@@ -298,7 +298,7 @@ export function toggleDefLang(lang: string) {
   savePrefs();
   scheduleUserSettingsSync();
   if (app.searchMode === 'el' && app.elQuery.trim()) {
-    searchEnglishNow(app.elQuery);
+    searchDefinitionsNow(app.elQuery);
   }
 }
 
@@ -307,7 +307,7 @@ export function clearDefLangs() {
   savePrefs();
   scheduleUserSettingsSync();
   if (app.searchMode === 'el' && app.elQuery.trim()) {
-    searchEnglishNow(app.elQuery);
+    searchDefinitionsNow(app.elQuery);
   }
 }
 
@@ -1203,14 +1203,14 @@ export async function compactDb() {
   }
 }
 
-export function searchEnglishDebounced(q: string) {
+export function searchDefinitionsDebounced(q: string) {
   app.elQuery = q;
   clearTimeout(_elTimer);
   if (!q.trim()) {
     app.elResults = [];
     return;
   }
-  _elTimer = setTimeout(() => searchEnglishNow(q), 250) as unknown as number;
+  _elTimer = setTimeout(() => searchDefinitionsNow(q), 250) as unknown as number;
 }
 
 let _autoSwitchTimer = 0;
@@ -1225,7 +1225,7 @@ export function autoCheckLoglanFallback(q: string) {
       return;
     }
     try {
-      const res = await adapter.searchEnglish({
+      const res = await adapter.searchDefinitions({
         query: trimmed,
         use_like: app.prefs.elUseLike,
         use_keywords_only: app.prefs.elUseKeywords,
@@ -1244,13 +1244,13 @@ export function autoCheckLoglanFallback(q: string) {
   }, 280) as unknown as number;
 }
 
-export async function searchEnglishNow(q = app.elQuery) {
+export async function searchDefinitionsNow(q = app.elQuery) {
   if (!q.trim() || !app.dbOpen) return;
   const seq = ++_elReqSeq;
   const langs = [...app.prefs.defLangs];
   app.elSearching = true;
   try {
-    const res = await adapter.searchEnglish({
+    const res = await adapter.searchDefinitions({
       query: q,
       use_like: app.prefs.elUseLike,
       use_keywords_only: app.prefs.elUseKeywords,
@@ -1262,7 +1262,7 @@ export async function searchEnglishNow(q = app.elQuery) {
   } catch {
     // FTS may fail on syntax error — re-try with LIKE
     try {
-      const res = await adapter.searchEnglish({
+      const res = await adapter.searchDefinitions({
         query: q,
         use_like: true,
         use_keywords_only: app.prefs.elUseKeywords,

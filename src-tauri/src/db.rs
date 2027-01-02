@@ -233,7 +233,33 @@ pub(crate) fn denormalize_word_fields(
     (base_source, canonical_year, base_rank, db_notes)
 }
 
+/// Register Unicode-aware scalar SQL functions (e.g. `u_lower`) on `conn`.
+///
+/// Built-in `SQLite` `LOWER()` only folds ASCII characters; `u_lower` delegates to
+/// Rust's `str::to_lowercase` so Cyrillic and other non-ASCII scripts fold correctly.
+pub fn register_unicode_functions(conn: &Connection) -> rusqlite::Result<()> {
+    use rusqlite::functions::FunctionFlags;
+    conn.create_scalar_function(
+        "u_lower",
+        1,
+        FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
+        |ctx| {
+            let value = ctx.get_raw(0);
+            match value {
+                rusqlite::types::ValueRef::Text(bytes) => {
+                    let s = std::str::from_utf8(bytes)
+                        .map_err(|e| rusqlite::Error::UserFunctionError(Box::new(e)))?;
+                    Ok(Some(s.to_lowercase()))
+                }
+                rusqlite::types::ValueRef::Null => Ok(None),
+                _ => Ok(Some(ctx.get::<String>(0)?.to_lowercase())),
+            }
+        },
+    )
+}
+
 pub fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
+    register_unicode_functions(conn)?;
     conn.execute_batch(
         "PRAGMA foreign_keys=ON;
 
@@ -1853,7 +1879,7 @@ fn bind_and_query_el(
 }
 
 /// FTS5-based definition-to-Loglan search over full definition bodies.
-pub fn search_english_fts(
+pub fn search_definitions_fts(
     conn: &Connection,
     q: &str,
     limit: i64,
@@ -1905,8 +1931,141 @@ pub fn search_english_fts(
     bind_and_query_el(conn, &sql, &fixed, &langs)
 }
 
+/// Returns `true` when both `keys` and `connect_keys` exist and `keys` has at least one row.
+#[must_use]
+pub fn keys_table_populated(conn: &Connection) -> bool {
+    if !table_exists(conn, "keys") || !table_exists(conn, "connect_keys") {
+        return false;
+    }
+    conn.query_row("SELECT 1 FROM keys LIMIT 1", [], |_| Ok(true))
+        .unwrap_or(false)
+}
+
+fn escape_like_literal(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for ch in s.chars() {
+        match ch {
+            '\\' | '%' | '_' => {
+                out.push('\\');
+                out.push(ch);
+            }
+            _ => out.push(ch),
+        }
+    }
+    out
+}
+
+/// Convert a user query into a lowercase SQL `LIKE` pattern (using `ESCAPE '\'`).
+/// - `*` maps to `%`, `?` maps to `_`.
+/// - Without any wildcard (`*` / `?`), appends `%` for prefix matching.
+fn build_keys_like_pattern(q_low: &str) -> String {
+    let has_wildcard = q_low.contains('*') || q_low.contains('?');
+    let mut pat = String::with_capacity(q_low.len() + 2);
+    for ch in q_low.chars() {
+        match ch {
+            '*' => pat.push('%'),
+            '?' => pat.push('_'),
+            '\\' | '%' | '_' => {
+                pat.push('\\');
+                pat.push(ch);
+            }
+            _ => pat.push(ch),
+        }
+    }
+    if !has_wildcard {
+        pat.push('%');
+    }
+    pat
+}
+
+/// Unified `KEYS` search against the `keys` + `connect_keys` tables with wildcard support (`*` / `?`).
+///
+/// - Without wildcards (`текст`): prefix match (`текст%`).
+/// - With wildcards (`*текст*`, `автор * текст*`): `LIKE` pattern match.
+/// - Ranking: exact match → prefix match → wildcard/substring match, then `word_name`, `position`, `def_id`.
+pub fn search_definitions_keywords_table(
+    conn: &Connection,
+    q: &str,
+    limit: i64,
+    languages: &[String],
+) -> rusqlite::Result<Vec<ELResult>> {
+    let q_low = q.trim().to_lowercase();
+    if q_low.is_empty()
+        || q_low
+            .chars()
+            .all(|c| c.is_whitespace() || c == '*' || c == '?')
+    {
+        return Ok(vec![]);
+    }
+    let pat = build_keys_like_pattern(&q_low);
+    let prefix_pat = format!("{}%", escape_like_literal(&q_low));
+    let langs = normalize_languages(languages);
+    let lang_clause = lang_filter_clause(&langs, 5);
+    let sql = format!(
+        "
+        WITH matched_defs AS (
+            SELECT
+                w.id            AS word_id,
+                w.name          AS word_name,
+                t.type          AS type_name,
+                NULLIF(COALESCE(CAST(d.slots AS TEXT), '') || COALESCE(d.grammar_code, ''), '') AS grammar,
+                {NORM_LANG_EXPR} AS language,
+                MIN(
+                    CASE
+                        WHEN u_lower(k.word) = ?2 THEN 0
+                        WHEN u_lower(k.word) LIKE ?3 ESCAPE '\\' THEN 1
+                        ELSE 2
+                    END
+                )               AS match_rank,
+                COALESCE(
+                    MIN(CASE WHEN u_lower(k.word) = ?2 THEN k.word END),
+                    MIN(k.word)
+                )               AS matched_key,
+                d.body          AS body,
+                d.position      AS pos,
+                d.id            AS def_id
+            FROM keys k
+            JOIN connect_keys ck ON ck.\"KID\" = k.id
+            JOIN definitions  d  ON d.id = ck.\"DID\"
+            JOIN words        w  ON w.id = d.word_id
+            LEFT JOIN types   t  ON t.id = w.type
+            WHERE u_lower(k.word) LIKE ?1 ESCAPE '\\'{lang_clause}
+            GROUP BY w.id, d.id
+        ),
+        ranked AS (
+            SELECT
+                word_id,
+                word_name,
+                type_name,
+                grammar,
+                language,
+                '\u{AB}' || matched_key || '\u{BB}: ' || body AS snip,
+                match_rank,
+                ROW_NUMBER() OVER (
+                    PARTITION BY word_id
+                    ORDER BY match_rank, word_name, pos, def_id
+                ) AS rn,
+                COUNT(*) OVER (PARTITION BY word_id) AS match_count
+            FROM matched_defs
+        )
+        SELECT word_id, word_name, type_name, grammar, language, snip, match_count
+        FROM ranked
+        WHERE rn = 1
+        ORDER BY match_rank, word_name
+        LIMIT ?4
+        "
+    );
+    let fixed = [
+        rusqlite::types::Value::Text(pat),
+        rusqlite::types::Value::Text(q_low),
+        rusqlite::types::Value::Text(prefix_pat),
+        rusqlite::types::Value::Integer(limit),
+    ];
+    bind_and_query_el(conn, &sql, &fixed, &langs)
+}
+
 /// FTS5 keyword-only definition-to-Loglan search (searches only «keyword» terms in definitions).
-pub fn search_english_keywords_fts(
+pub fn search_definitions_keywords_fts(
     conn: &Connection,
     q: &str,
     limit: i64,
@@ -1960,7 +2119,7 @@ pub fn search_english_keywords_fts(
 }
 
 /// LIKE-based definition-to-Loglan fallback (no FTS5 required, slower).
-pub fn search_english_like(
+pub fn search_definitions_like(
     conn: &Connection,
     q: &str,
     limit: i64,
@@ -1987,7 +2146,7 @@ pub fn search_english_like(
             FROM definitions d
             JOIN words       w ON w.id = d.word_id
             LEFT JOIN types  t ON t.id = w.type
-            WHERE LOWER(d.body) LIKE ?1{lang_clause}
+            WHERE u_lower(d.body) LIKE ?1{lang_clause}
         )
         SELECT word_id, word_name, type_name, grammar, language, body, match_count
         FROM matched
@@ -2004,7 +2163,7 @@ pub fn search_english_like(
 }
 
 /// LIKE-based keyword-only fallback: matches only text inside «» markers.
-pub fn search_english_keywords_like(
+pub fn search_definitions_keywords_like(
     conn: &Connection,
     q: &str,
     limit: i64,
@@ -2032,7 +2191,7 @@ pub fn search_english_keywords_like(
             FROM definitions d
             JOIN words       w ON w.id = d.word_id
             LEFT JOIN types  t ON t.id = w.type
-            WHERE LOWER(d.body) LIKE ?1{lang_clause}
+            WHERE u_lower(d.body) LIKE ?1{lang_clause}
         )
         SELECT word_id, word_name, type_name, grammar, language, body, match_count
         FROM matched

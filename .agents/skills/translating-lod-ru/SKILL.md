@@ -34,6 +34,8 @@ Manual anomaly log: `scripts/translation/en_anomalies_manual.md`.
 6. **Keep `--` as-is** when used as a headword placeholder (~48 cases). Do not invent a new marker.
 7. **No `@` character** in text or keys (breaks `@`-delimited `.txt` fallback).
 8. **Common-sense / anti-calque filter (mandatory)**: read every Russian definition out loud as a native speaker before accepting it. Never produce tautologies or mechanical calques (e.g. `торговля ... торговли`, `событие ведения банка`, `действие от глагола управлять машиной`). Replace English templates with idiomatic Russian equivalents (`банковская операция`, `торговая сделка`, `отклонение просьбы`, `способность впитывать`).
+9. **Finite verbs in predicate frames (complete sentences)**: after a subject slot variable (`B, C, D, F, G, J, K, N, P, S, V`), ALWAYS use a finite **3rd-person singular** verb (`K «уравновешивает» D`, `K «уравновешивается»`, `K «снимает» C`, `K «побуждает» D`), NEVER a bare English-calqued infinitive (`K «уравновешивать»`). Keep definitions sounding natural, like complete sentences wherever possible.
+10. **Check synonym guillemets**: wrap standalone key synonyms after `/` in `«…»` (e.g. `G более «сфероидальный»/«шарообразный», чем J.`).
 
 ## Canonical Russian Templates
 

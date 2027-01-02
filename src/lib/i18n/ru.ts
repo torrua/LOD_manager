@@ -69,7 +69,7 @@ export const ru: TranslationDict = {
 
   // ── Sidebar & Search ───────────────────────────────────────────────────────
   'sidebar.searchEvents': 'Поиск событий…',
-  'sidebar.searchEnglish': 'Ключевое слово…',
+  'sidebar.searchDefinitions': 'Ключевое слово…',
   'sidebar.searchPrefix': 'Префикс… (* маска)',
   'sidebar.clear': 'Очистить',
   'sidebar.modeAuto': 'Автопереключение ({dir})',

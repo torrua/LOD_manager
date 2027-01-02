@@ -43,3 +43,4 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 env.secrets
+.agents/skills/loglan-api-db-ops/

@@ -6,8 +6,8 @@
     selectWord,
     selectEvent,
     getActiveEvent,
-    searchEnglishDebounced,
-    searchEnglishNow,
+    searchDefinitionsDebounced,
+    searchDefinitionsNow,
     expandMobileList,
     autoCheckLoglanFallback,
   } from '../store.svelte';
@@ -398,7 +398,7 @@
     if (app.searchMode === 'el') {
       if (e.key === 'Enter') {
         e.preventDefault();
-        searchEnglishNow();
+        searchDefinitionsNow();
       }
       return;
     }
@@ -501,7 +501,7 @@
 
   function clearSearch() {
     expandMobileList();
-    if (elMode) searchEnglishDebounced('');
+    if (elMode) searchDefinitionsDebounced('');
     else {
       app.searchQ = '';
       applyFilter();
@@ -583,13 +583,13 @@
     app.tab !== 'words'
       ? t('sidebar.searchEvents')
       : app.searchMode === 'el'
-        ? t('sidebar.searchEnglish')
+        ? t('sidebar.searchDefinitions')
         : t('sidebar.searchPrefix')
   );
 
   function handleInput(v: string) {
     expandMobileList();
-    if (elMode) searchEnglishDebounced(v);
+    if (elMode) searchDefinitionsDebounced(v);
     else {
       app.searchQ = v;
       applyFilter();

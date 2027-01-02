@@ -66,7 +66,7 @@ export const en = {
 
   // ── Sidebar & Search ───────────────────────────────────────────────────────
   'sidebar.searchEvents': 'Search events…',
-  'sidebar.searchEnglish': 'Keyword…',
+  'sidebar.searchDefinitions': 'Keyword…',
   'sidebar.searchPrefix': 'Prefix… (* wildcard)',
   'sidebar.clear': 'Clear',
   'sidebar.modeAuto': 'Auto-switch ({dir})',

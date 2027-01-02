@@ -47,8 +47,10 @@ export class TauriAdapter implements DataAdapter {
     return tauriInvoke('get_definition_languages');
   }
 
-  async searchEnglish(params: ELSearchParams): Promise<ELResult[]> {
-    return tauriInvoke('search_english', { params: params as unknown as Record<string, unknown> });
+  async searchDefinitions(params: ELSearchParams): Promise<ELResult[]> {
+    return tauriInvoke('search_definitions', {
+      params: params as unknown as Record<string, unknown>,
+    });
   }
 
   async saveWord(id: number | null, data: object, actor?: string): Promise<WordDetail> {

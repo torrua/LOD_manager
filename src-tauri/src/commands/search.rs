@@ -5,31 +5,37 @@ use crate::db;
 use crate::models::*;
 
 #[tauri::command]
-pub fn search_english(state: Db, params: ELSearchParams) -> Res<Vec<ELResult>> {
+pub fn search_definitions(state: Db, params: ELSearchParams) -> Res<Vec<ELResult>> {
     if params.query.trim().is_empty() {
         return Ok(vec![]);
     }
 
     if params.use_keywords_only {
-        if params.use_like {
-            return with_db(&state, |conn| {
-                db::search_english_keywords_like(
+        return with_db(&state, |conn| {
+            if db::keys_table_populated(conn) {
+                return db::search_definitions_keywords_table(
                     conn,
                     &params.query,
                     params.limit,
                     &params.languages,
-                )
-            });
-        }
-        return with_db(&state, |conn| {
-            match db::search_english_keywords_fts(
+                );
+            }
+            if params.use_like {
+                return db::search_definitions_keywords_like(
+                    conn,
+                    &params.query,
+                    params.limit,
+                    &params.languages,
+                );
+            }
+            match db::search_definitions_keywords_fts(
                 conn,
                 &params.query,
                 params.limit,
                 &params.languages,
             ) {
                 Ok(r) if !r.is_empty() => Ok(r),
-                _ => db::search_english_keywords_like(
+                _ => db::search_definitions_keywords_like(
                     conn,
                     &params.query,
                     params.limit,
@@ -41,13 +47,13 @@ pub fn search_english(state: Db, params: ELSearchParams) -> Res<Vec<ELResult>> {
 
     if params.use_like {
         return with_db(&state, |conn| {
-            db::search_english_like(conn, &params.query, params.limit, &params.languages)
+            db::search_definitions_like(conn, &params.query, params.limit, &params.languages)
         });
     }
     with_db(&state, |conn| {
-        match db::search_english_fts(conn, &params.query, params.limit, &params.languages) {
+        match db::search_definitions_fts(conn, &params.query, params.limit, &params.languages) {
             Ok(r) if !r.is_empty() => Ok(r),
-            _ => db::search_english_like(conn, &params.query, params.limit, &params.languages),
+            _ => db::search_definitions_like(conn, &params.query, params.limit, &params.languages),
         }
     })
 }

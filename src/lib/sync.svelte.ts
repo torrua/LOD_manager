@@ -440,7 +440,77 @@ export async function runTwoWaySync(opts?: {
 export async function resetAndResync(): Promise<void> {
   if (!isTauri || !app.dbOpen || app.remoteApi || syncState.syncing) return;
 
-  // Determine the lowest valid server cursor without prematurely overwriting
+  const base = getApiBase();
+  if (base) {
+    syncState.syncing = true;
+    syncState.lastError = '';
+    try {
+      const headers: Record<string, string> = {};
+      const token = getApiToken();
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      const exportUrl = `${base}/api/v2/export/db`;
+      logDebug('[SYNC] Downloading full snapshot /api/v2/export/db');
+      const res = await fetch(exportUrl, { headers });
+
+      if (res.status === 404 || res.status === 405) {
+        logDebug(`[SYNC] export/db unavailable (${res.status}), falling back to cursor reset`);
+        syncState.syncing = false;
+      } else if (!res.ok) {
+        const apiErr = await parseApiError(res);
+        syncState.lastError = formatApiError(apiErr);
+        toast(syncState.lastError, 'err');
+        return;
+      } else {
+        const rawCursor = res.headers.get('X-LOD-Latest-Change-Id');
+        const latestChangeId = rawCursor !== null ? Number.parseInt(rawCursor, 10) : Number.NaN;
+        if (!Number.isInteger(latestChangeId) || latestChangeId < 0) {
+          throw new Error('Missing or invalid X-LOD-Latest-Change-Id header');
+        }
+
+        const buf = await res.arrayBuffer();
+        const bytes = Array.from(new Uint8Array(buf));
+        await invoke('replace_database_from_bytes', { bytes });
+
+        const prev = loadSyncState();
+        saveSyncState({
+          ...prev,
+          lastSyncChangeId: latestChangeId,
+          lastPushedLocalId: 0,
+          syncedOpIds: [],
+          resetRequired: false,
+          pendingLocalCount: 0,
+          minAvailableChangeId: null,
+        });
+        syncState.serverLatestId = latestChangeId;
+        syncState.lastSyncTime = new Date().toISOString();
+        syncState.conflicts = [];
+
+        await Promise.allSettled([
+          loadWords(),
+          loadEvents(),
+          loadTypes(),
+          loadAuthors(),
+          loadDbStats(),
+        ]);
+
+        logDebug(`[SYNC] Replaced DB from snapshot (cursor=${latestChangeId})`);
+        toast(t('sync.resetDone'), 'ok');
+        return;
+      }
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      syncState.lastError = msg;
+      logDebug(`[SYNC] Snapshot reset failed: ${msg}`);
+      toast(msg, 'err');
+      return;
+    } finally {
+      syncState.syncing = false;
+    }
+  }
+
+  // Fallback for older API servers without /api/v2/export/db:
+  // determine the lowest valid server cursor without prematurely overwriting
   // local lastSyncChangeId or dismissing the recovery banner on failure.
   let minAvailable = syncState.minAvailableChangeId;
   if (minAvailable === null) {

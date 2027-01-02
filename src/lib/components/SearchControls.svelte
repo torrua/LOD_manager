@@ -3,7 +3,7 @@
     app,
     applyFilter,
     clearDefLangs,
-    searchEnglishNow,
+    searchDefinitionsNow,
     setPref,
     setSearchMode,
     toggleDefLang,
@@ -57,7 +57,7 @@
     setPref('elUseLike', kind === 'like');
     setPref('elUseKeywords', kind === 'keywords');
     elMenuOpen = false;
-    if (app.elQuery) searchEnglishNow();
+    if (app.elQuery) searchDefinitionsNow();
   }
 
   const typeLabel = $derived(

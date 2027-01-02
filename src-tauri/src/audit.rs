@@ -725,6 +725,33 @@ pub fn remap_local_id(
         return Ok(());
     }
     ensure_change_log(conn)?;
+    let target_table = match entity_type {
+        "word" => Some("words"),
+        "definition" => Some("definitions"),
+        "event" => Some("events"),
+        "type" => Some("types"),
+        "author" => Some("authors"),
+        _ => None,
+    };
+    if let Some(table) = target_table {
+        let occupied: bool = conn
+            .query_row(
+                &format!("SELECT EXISTS(SELECT 1 FROM {table} WHERE id = ?1)"),
+                params![server_id],
+                |r| r.get(0),
+            )
+            .unwrap_or(false);
+        if occupied {
+            return Err(rusqlite::Error::ToSqlConversionFailure(Box::new(
+                std::io::Error::new(
+                    std::io::ErrorKind::AlreadyExists,
+                    format!(
+                        "Cannot remap {entity_type} id {local_id} -> {server_id}: target id already exists in {table}"
+                    ),
+                ),
+            )));
+        }
+    }
     // SQLite ignores PRAGMA foreign_keys inside an active transaction, so toggle outside.
     conn.execute_batch("PRAGMA foreign_keys = OFF;")?;
     let res = with_savepoint(conn, "remap_id_sp", || {

@@ -452,7 +452,7 @@ export class HttpAdapter implements DataAdapter {
     }
   }
 
-  async searchEnglish(params: ELSearchParams): Promise<ELResult[]> {
+  async searchDefinitions(params: ELSearchParams): Promise<ELResult[]> {
     const query = new URLSearchParams({
       query: params.query,
       use_like: String(params.use_like),

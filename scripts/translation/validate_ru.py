@@ -32,6 +32,27 @@ CYR_HOMOGLYPHS = {
 }
 CYR_HOMOGLYPH_RE = re.compile(r"(?<![A-Za-zА-Яа-яЁё0-9_])([ВСКР])(?![A-Za-zА-Яа-яЁё0-9_])")
 XREF_RE = re.compile(r"\{[^{}]+\}")
+INF_AFTER_VAR_RE = re.compile(
+    rf"^[{APPROVED_TAGS}]\s+(?:\([^)]*\)\s+|не\s+|всё ещё\s+)?«?([а-яё]+(?:ть|ться|ти|чь))\b"
+)
+INF_FALSE_POSITIVES = {
+    "почти",
+    "часть",
+    "власть",
+    "путь",
+    "мать",
+    "смерть",
+    "суть",
+    "сеть",
+    "нить",
+    "медь",
+    "есть",
+    "ответственность",
+    "обязанность",
+    "плоскость",
+    "шерсть",
+    "должность",
+}
 
 
 def load_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -56,7 +77,8 @@ def norm_opt(val: Any) -> str | None:
 
 
 def strip_xrefs(text: str) -> str:
-    return XREF_RE.sub("", text)
+    # Also ignore English source typo "C.f." (for "Cf.") so 'C' is not counted as a slot variable.
+    return re.sub(r"\bC\.f\.", "Cf.", XREF_RE.sub("", text))
 
 
 def validate_pair(src: dict[str, Any], ru: dict[str, Any]) -> tuple[list[str], list[str]]:
@@ -150,6 +172,12 @@ def validate_pair(src: dict[str, Any], ru: dict[str, Any]) -> tuple[list[str], l
 
     if len(body_ru) > 250:
         warnings.append(f"{tag}: long body ({len(body_ru)} chars)")
+
+    inf_match = INF_AFTER_VAR_RE.match(body_ru)
+    if inf_match and inf_match.group(1) not in INF_FALSE_POSITIVES:
+        warnings.append(
+            f"{tag}: possible infinitive '{inf_match.group(1)}' after slot variable (use 3rd-person finite verb)"
+        )
 
     return errors, warnings
 

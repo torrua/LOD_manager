@@ -31,7 +31,7 @@ export interface DataAdapter {
   getTypes(): Promise<TypeItem[]>;
   getAuthors(): Promise<AuthorItem[]>;
   getDefinitionLanguages?(): Promise<string[]>;
-  searchEnglish(params: ELSearchParams): Promise<ELResult[]>;
+  searchDefinitions(params: ELSearchParams): Promise<ELResult[]>;
   saveWord(id: number | null, data: object, actor?: string): Promise<WordDetail>;
   deleteWord(id: number, actor?: string): Promise<number | void>;
   saveDefinition(

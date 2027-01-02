@@ -64,6 +64,7 @@ pub fn run() {
             commands::database::create_database,
             commands::database::get_db_stats,
             commands::database::get_default_db_path,
+            commands::database::replace_database_from_bytes,
             commands::words::get_words,
             commands::words::get_word,
             commands::words::save_word,
@@ -83,7 +84,7 @@ pub fn run() {
             commands::import::import_lod_contents,
             commands::import::import_lod_files,
             commands::import::convert_text_files,
-            commands::search::search_english,
+            commands::search::search_definitions,
             commands::search::rebuild_fts,
             commands::search::compact_db,
             commands::search::fts_is_ready,
@@ -257,7 +258,7 @@ mod tests {
 
         assert!(db::fts_is_ready(&conn), "FTS should be ready after rebuild");
 
-        let results = db::search_english_fts(&conn, "test", 10, &[]).unwrap();
+        let results = db::search_definitions_fts(&conn, "test", 10, &[]).unwrap();
         assert!(!results.is_empty(), "Should find 'testword' by 'test'");
 
         db::fts_update(
@@ -267,7 +268,7 @@ mod tests {
         )
         .ok();
 
-        let results = db::search_english_fts(&conn, "updated", 10, &[]).unwrap();
+        let results = db::search_definitions_fts(&conn, "updated", 10, &[]).unwrap();
         assert!(
             !results.is_empty(),
             "New term 'updated' should match after FTS update"
@@ -340,7 +341,7 @@ mod tests {
 
         db::rebuild_fts(&conn).unwrap();
 
-        let results = db::search_english_fts(&conn, "desire", 10, &[]).unwrap();
+        let results = db::search_definitions_fts(&conn, "desire", 10, &[]).unwrap();
         assert!(!results.is_empty());
     }
 
@@ -657,11 +658,11 @@ mod tests {
 
         // Verify FTS and LIKE searches and HTML export also return combined "2a"
         db::rebuild_fts(&conn).unwrap();
-        let fts_res = db::search_english_fts(&conn, "act", 10, &[]).unwrap();
+        let fts_res = db::search_definitions_fts(&conn, "act", 10, &[]).unwrap();
         assert_eq!(fts_res[0].grammar.as_deref(), Some("2a"));
-        let kw_res = db::search_english_keywords_fts(&conn, "act", 10, &[]).unwrap();
+        let kw_res = db::search_definitions_keywords_fts(&conn, "act", 10, &[]).unwrap();
         assert_eq!(kw_res[0].grammar.as_deref(), Some("2a"));
-        let like_res = db::search_english_like(&conn, "act", 10, &[]).unwrap();
+        let like_res = db::search_definitions_like(&conn, "act", 10, &[]).unwrap();
         assert_eq!(like_res[0].grammar.as_deref(), Some("2a"));
         let html = crate::export::generate_html(&conn, None, None).unwrap();
         assert!(html.contains("(2a)"));
@@ -1040,11 +1041,11 @@ mod tests {
 
         assert!(db::fts_is_ready(&conn), "FTS should be ready after rebuild");
 
-        let results = db::search_english_fts(&conn, "test", 10, &[]).unwrap();
+        let results = db::search_definitions_fts(&conn, "test", 10, &[]).unwrap();
         assert!(!results.is_empty(), "Should find 'testword' by 'test'");
         assert_eq!(results[0].word_name, "testword");
 
-        let results = db::search_english_like(&conn, "definition", 10, &[]).unwrap();
+        let results = db::search_definitions_like(&conn, "definition", 10, &[]).unwrap();
         assert!(
             !results.is_empty(),
             "LIKE fallback should find 'definition'"
@@ -1087,7 +1088,7 @@ mod tests {
 
         db::fts_update(&conn, def_id, "updated text with newterm").unwrap();
 
-        let results = db::search_english_fts(&conn, "newterm", 10, &[]).unwrap();
+        let results = db::search_definitions_fts(&conn, "newterm", 10, &[]).unwrap();
         assert!(
             !results.is_empty(),
             "Should find updated definition by 'newterm'"
@@ -1095,7 +1096,7 @@ mod tests {
     }
 
     #[test]
-    fn test_search_english_strategies() {
+    fn test_search_definitions_strategies() {
         let conn = rusqlite::Connection::open_in_memory().unwrap();
         db::init_schema(&conn).unwrap();
         db::init_fts(&conn).unwrap();
@@ -1116,7 +1117,7 @@ mod tests {
 
         db::rebuild_fts(&conn).unwrap();
 
-        let results = db::search_english_fts(&conn, "keyword", 10, &[]).unwrap();
+        let results = db::search_definitions_fts(&conn, "keyword", 10, &[]).unwrap();
         assert!(!results.is_empty(), "Should find keyword in definition");
     }
 
@@ -1153,19 +1154,19 @@ mod tests {
         let langs = db::get_definition_languages(&conn).unwrap();
         assert_eq!(langs, vec!["en", "ru"]);
 
-        let en_only = db::search_english_fts(&conn, "house", 10, &["en".to_string()]).unwrap();
+        let en_only = db::search_definitions_fts(&conn, "house", 10, &["en".to_string()]).unwrap();
         assert_eq!(en_only.len(), 1);
         assert_eq!(en_only[0].language, "en");
 
-        let ru_miss = db::search_english_fts(&conn, "house", 10, &["ru".to_string()]).unwrap();
+        let ru_miss = db::search_definitions_fts(&conn, "house", 10, &["ru".to_string()]).unwrap();
         assert!(ru_miss.is_empty());
 
         let ru_only =
-            db::search_english_keywords_like(&conn, "дом", 10, &["ru".to_string()]).unwrap();
+            db::search_definitions_keywords_like(&conn, "дом", 10, &["ru".to_string()]).unwrap();
         assert_eq!(ru_only.len(), 1);
         assert_eq!(ru_only[0].language, "ru");
 
-        let all_res = db::search_english_like(&conn, "house", 10, &[]).unwrap();
+        let all_res = db::search_definitions_like(&conn, "house", 10, &[]).unwrap();
         assert_eq!(all_res.len(), 1);
         assert_eq!(all_res[0].language, "en");
     }
@@ -2439,5 +2440,169 @@ mod tests {
         assert!(db::export_sqlite_by_languages(&conn, &tmp_str, &[]).is_err());
 
         let _ = std::fs::remove_file(&tmp);
+    }
+
+    #[test]
+    fn test_u_lower_cyrillic_like_search() {
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        db::init_schema(&conn).unwrap();
+        conn.execute("INSERT INTO types (id, type) VALUES (1, 'Prim')", [])
+            .unwrap();
+        conn.execute(
+            "INSERT INTO words (id, name, type) VALUES (1, 'testa', 1)",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO definitions (id, word_id, position, body, language) VALUES (1, 1, 1, 'B — «Текст» или Слово.', 'ru')",
+            [],
+        )
+        .unwrap();
+
+        let like_res =
+            db::search_definitions_like(&conn, "текст", 10, &["ru".to_string()]).unwrap();
+        assert_eq!(like_res.len(), 1);
+        assert_eq!(like_res[0].word_name, "testa");
+
+        let like_upper =
+            db::search_definitions_like(&conn, "СЛОВО", 10, &["ru".to_string()]).unwrap();
+        assert_eq!(like_upper.len(), 1);
+
+        let kw_res =
+            db::search_definitions_keywords_like(&conn, "текст", 10, &["ru".to_string()]).unwrap();
+        assert_eq!(kw_res.len(), 1);
+        assert_eq!(kw_res[0].word_name, "testa");
+    }
+
+    #[test]
+    fn test_keys_table_wildcard_search_and_ranking() {
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        db::init_schema(&conn).unwrap();
+        assert!(!db::keys_table_populated(&conn));
+
+        conn.execute("INSERT INTO types (id, type) VALUES (1, '2-Cpx')", [])
+            .unwrap();
+        conn.execute_batch(
+            "
+            INSERT INTO words (id, name, type) VALUES
+                (1, 'gripua', 1),
+                (2, 'roamra', 1),
+                (3, 'toa', 1),
+                (4, 'seornursri', 1),
+                (5, 'englishw', 1);
+            INSERT INTO definitions (id, word_id, position, body, slots, grammar_code, language) VALUES
+                (10, 1, 1, 'B — «текст»/«слова».', 2, 'n', 'ru'),
+                (11, 1, 2, '«текстовый».', NULL, 'a', 'ru'),
+                (12, 2, 1, 'B — «текстура».', 1, 'n', 'ru'),
+                (13, 3, 1, '«фрагмент текста».', NULL, 'p', 'ru'),
+                (14, 4, 1, '«священные тексты».', 1, 'n', 'ru'),
+                (15, 5, 1, 'B — «text».', 1, 'n', 'en');
+            INSERT INTO keys (id, word, language) VALUES
+                (1, 'Текст', 'ru'),
+                (2, 'текстовый', 'ru'),
+                (3, 'текстура', 'ru'),
+                (4, 'фрагмент текста', 'ru'),
+                (5, 'священные тексты', 'ru'),
+                (6, 'text', 'en');
+            INSERT INTO connect_keys (\"KID\", \"DID\") VALUES
+                (1, 10),
+                (2, 11),
+                (3, 12),
+                (4, 13),
+                (5, 14),
+                (6, 15);
+            ",
+        )
+        .unwrap();
+        assert!(db::keys_table_populated(&conn));
+
+        // 1. Default prefix search (case-insensitive Cyrillic): only exact/prefix keys
+        let prefix =
+            db::search_definitions_keywords_table(&conn, "текст", 20, &["ru".to_string()]).unwrap();
+        assert_eq!(prefix.len(), 2);
+        assert_eq!(prefix[0].word_name, "gripua");
+        assert_eq!(prefix[0].grammar.as_deref(), Some("2n"));
+        assert_eq!(prefix[0].match_count, 2);
+        assert!(prefix[0].snippet.starts_with("\u{AB}Текст\u{BB}: "));
+        assert_eq!(prefix[1].word_name, "roamra");
+
+        // 2. Substring wildcard (*текст*): also finds mid-phrase keys
+        let wild = db::search_definitions_keywords_table(&conn, "*текст*", 20, &["ru".to_string()])
+            .unwrap();
+        let names: Vec<&str> = wild.iter().map(|r| r.word_name.as_str()).collect();
+        assert_eq!(names, vec!["gripua", "roamra", "seornursri", "toa"]);
+
+        // 3. Single-char wildcard (?) and language filter
+        let en =
+            db::search_definitions_keywords_table(&conn, "te?t", 20, &["en".to_string()]).unwrap();
+        assert_eq!(en.len(), 1);
+        assert_eq!(en[0].word_name, "englishw");
+
+        // 4. SQL LIKE metacharacters are escaped
+        let pct = db::search_definitions_keywords_table(&conn, "%", 20, &[]).unwrap();
+        assert!(pct.is_empty());
+
+        // 5. Wildcard-only queries return empty immediately
+        for only_wild in ["*", "***", "??", " * ? "] {
+            let res = db::search_definitions_keywords_table(&conn, only_wild, 20, &[]).unwrap();
+            assert!(res.is_empty(), "expected empty for {only_wild:?}");
+        }
+    }
+
+    #[test]
+    fn test_validate_sqlite_snapshot() {
+        let dir = std::env::temp_dir();
+        let bad_path = dir.join("lod_bad_snapshot_test.db");
+        std::fs::write(&bad_path, b"not a sqlite db").unwrap();
+        assert!(crate::commands::database::validate_sqlite_snapshot(&bad_path).is_err());
+        let _ = std::fs::remove_file(&bad_path);
+
+        let good_path = dir.join("lod_good_snapshot_test.db");
+        let _ = std::fs::remove_file(&good_path);
+        {
+            let conn = rusqlite::Connection::open(&good_path).unwrap();
+            db::init_schema(&conn).unwrap();
+            conn.execute("INSERT INTO types (id, type) VALUES (1, 'Prim')", [])
+                .unwrap();
+            conn.execute(
+                "INSERT INTO words (id, name, type) VALUES (1, 'kliri', 1)",
+                [],
+            )
+            .unwrap();
+        }
+        assert_eq!(
+            crate::commands::database::validate_sqlite_snapshot(&good_path).unwrap(),
+            1
+        );
+        let _ = std::fs::remove_file(&good_path);
+    }
+
+    #[test]
+    fn test_remap_local_id_rejects_collision() {
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        db::init_schema(&conn).unwrap();
+        conn.execute("INSERT INTO types (id, type) VALUES (1, 'Prim')", [])
+            .unwrap();
+        conn.execute(
+            "INSERT INTO words (id, name, type) VALUES (10, 'alpha', 1), (20, 'beta', 1)",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO definitions (id, word_id, position, body, language) VALUES (100, 10, 1, 'def a', 'en')",
+            [],
+        )
+        .unwrap();
+
+        let err = audit::remap_local_id(&conn, "word", 10, 20).unwrap_err();
+        assert!(err.to_string().contains("already exists"));
+
+        // Verify child link was NOT moved to word 20
+        let owner: i64 = conn
+            .query_row("SELECT word_id FROM definitions WHERE id = 100", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(owner, 10);
     }
 }
