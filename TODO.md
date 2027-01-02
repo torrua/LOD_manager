@@ -40,8 +40,15 @@
   - Озвучка по чистому IPA через локальные движки (`Kokoro-82M`, `Piper`, `eSpeak NG` для фонетической проверки) или облачный SSML `<phoneme alphabet="ipa">` (`Azure AI Speech` / `Amazon Polly`), с постобработкой в `ffmpeg` (`.opus` для `loglan_bot`, `.mp3` для веба/Anki).
 - [x] **Полуавтоматический подбор и лемматизация русских ключей (идея `translator`)**:
   - Добавлен скрипт [`scripts/translation/refresh_ru_keys.py`](file:///c:/Users/User/OneDrive/JS/LOD%20Manager/scripts/translation/refresh_ru_keys.py): извлекает `«...»` (или нормализует существующие `keys` с `--from-existing`), лемматизирует одиночные кириллические слова через `pymorphy3` (многословные фразы не ломаются), соблюдает лимит `<= 64` символов и уникальность, пишет отчёт-diff (`--report`) без перезаписи исходного файла.
-- [ ] **Расширение HTML-экспорта в `LOD Manager` (идея `loglan_generator`)**:
-  - Добавить в [export.rs](file:///c:/Users/User/OneDrive/JS/LOD%20Manager/src-tauri/src/export.rs) генерацию обратного раздела **English → Loglan** (по таблице `keys`), алфавитный индекс (`A, B, C…`), компактный режим (`ultra`) и шапку с метаданными релиза (`Database`, `LexEvent`, дата генерации).
+- [ ] **Расширение HTML-экспорта в `LOD Manager` — обратный словарь E → L (наработки из архивного `torrua/loglan_generator` @ `7e38ec1`)**:
+  - Реализовать в обоих экспортёрах — [`src-tauri/src/export.rs`](src-tauri/src/export.rs) (Tauri/desktop) и [`src/lib/api/htmlExport.ts`](src/lib/api/htmlExport.ts) (web) на базе общего [`src/lib/api/export-template.html`](src/lib/api/export-template.html).
+  - **Выборка и группировка E → L (и мультиязычно `<Lang> → L`):**
+    - Брать ключи из таблицы `keys` с фильтром по `language` (`en`, `ru` и т.д.), сортировать и группировать по первой букве (`A–Z` / `А–Я`) с алфавитной навигацией.
+    - Привязывать определения, отфильтрованные по выбранному `Lexical Event` (`event_start <= event_id AND (event_end IS NULL OR event_end > event_id)`), с сортировкой по `word.name`.
+  - **Форматирование статьи (перенос логики `compose/english_item.py` + `compose/definition_formatter.py`):**
+    - Структура строки: `word_name` (если есть `usage`, подставить `usage.replace("%", word.name)`), `<origin_x>` (только для `Cpx` при наличии `origin_x`), `[case_tags]` (неразрывные дефисы `&zwj;-&zwj;`), `(slots + grammar_code)` и тело определения.
+    - **Подсветка только текущего ключа (`highlight_key`):** в теле определения снять `«...»` у посторонних ключей и выделить только текущий ключ (case-insensitive, поддержка `*` → `.*`); сохранить форматирование `{loglan}`, `...` → `…`, `--` → `—`.
+  - **Дополнительно:** опциональный компактный режим (`ultra`) и футер/шапка с метаданными релиза (`Database` / `db_release`, `LexEvent`, дата генерации).
 - [ ] **Разобраться с названиями типов слов в исходном словаре (`loglan_core` / `types.type` и `types.type_x`)**:
   - В исходной схеме `type` хранит краткий код (`Acr.`, `Afx`, `C-Prim`), а `type_x` — полное название (`Acronym`, `Affix`, `Little Word`). Проверить согласованность названий в исходном словаре, `loglan_core`, `loglan_convert`, `loglan_api` и докстрингах. (В UI временно выровнено как `Код` / `Расшифровка` и `Code` / `Full name`.)
 - [ ] **Синхронизировать версии словаря с TDR `4-Apr-2026` (`randall-holmes.github.io/Loglan/Dictionary/`)**:
