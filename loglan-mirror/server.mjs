@@ -6,7 +6,10 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
-const UPSTREAM_ORIGIN = (process.env.UPSTREAM_ORIGIN || 'https://www.loglan.org').replace(/\/+$/, '');
+const UPSTREAM_ORIGIN = (process.env.UPSTREAM_ORIGIN || 'https://www.loglan.org').replace(
+  /\/+$/,
+  ''
+);
 const UPSTREAM_HOST = new URL(UPSTREAM_ORIGIN).host;
 const CACHE_TTL_HTML_MS = Number(process.env.CACHE_TTL_HTML_MS || 15 * 60 * 1000);
 const CACHE_TTL_ASSET_MS = Number(process.env.CACHE_TTL_ASSET_MS || 60 * 60 * 1000);
@@ -73,7 +76,10 @@ function stripLegacyPresentation(html) {
   let out = html.replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '');
   out = out.replace(/<link\b[^>]*rel=["']?stylesheet["']?[^>]*\/?>/gi, '');
   // Remove legacy color/background attributes on body/table/td/th/tr
-  out = out.replace(/\s(?:bgcolor|text|link|vlink|alink|background)=(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+  out = out.replace(
+    /\s(?:bgcolor|text|link|vlink|alink|background)=(?:"[^"]*"|'[^']*'|[^\s>]+)/gi,
+    ''
+  );
   return out;
 }
 
@@ -237,7 +243,10 @@ const server = http.createServer(async (req, res) => {
 
   // Built-in mirror endpoints
   if (pathname === '/_mirror/health') {
-    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+    });
     res.end(
       JSON.stringify({
         ok: true,
@@ -362,7 +371,12 @@ const server = http.createServer(async (req, res) => {
     res.end(body);
   } catch (err) {
     console.error(`[mirror] Error fetching ${pathWithSearch}:`, err?.message || err);
-    sendErrorPage(res, 502, `Could not reach ${UPSTREAM_ORIGIN}: ${err?.message || 'Unknown error'}`, pathWithSearch);
+    sendErrorPage(
+      res,
+      502,
+      `Could not reach ${UPSTREAM_ORIGIN}: ${err?.message || 'Unknown error'}`,
+      pathWithSearch
+    );
   }
 });
 
