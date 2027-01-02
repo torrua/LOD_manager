@@ -1,0 +1,38 @@
+services:
+  loglan-mirror:
+    build:
+      context: .
+    image: loglan-mirror:latest
+    restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      PORT: "3000"
+      UPSTREAM_ORIGIN: "https://www.loglan.org"
+    expose:
+      - "3000"
+    networks:
+      - dokploy-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/_mirror/health >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
+        reservations:
+          memory: 32M
+
+networks:
+  dokploy-network:
+    external: true
